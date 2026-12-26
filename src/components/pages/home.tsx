@@ -1,4 +1,5 @@
 import { PageHero } from "@/components/layout/page-hero";
+import { FloorSection } from "@/components/sections/floor-section";
 import { HeroStage } from "@/components/three/hero/hero-stage";
 import { ButtonLink } from "@/components/ui/button";
 import { Figure } from "@/components/ui/card";
@@ -6,7 +7,7 @@ import { Section } from "@/components/ui/section";
 import { dictionaries } from "@/lib/dictionary";
 import { routes, type Locale } from "@/lib/routes";
 
-/** Opening only. The remaining homepage sections are the next step. */
+/** Hero, floor viewer and key figures. Further sections follow. */
 export function HomePage({ locale }: { locale: Locale }) {
   const text = dictionaries[locale];
   return (
@@ -27,6 +28,7 @@ export function HomePage({ locale }: { locale: Locale }) {
           </>
         }
       />
+      <FloorSection locale={locale} />
       <Section space="tight">
         <dl className="grid gap-8 sm:grid-cols-3">
           {text.figures.map((figure) => (

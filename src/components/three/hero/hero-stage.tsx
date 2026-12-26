@@ -2,21 +2,11 @@
 
 import clsx from "clsx";
 import dynamic from "next/dynamic";
-import { Component, useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Quiet } from "@/components/three/quiet";
 import { detectQuality, type Quality } from "@/lib/three-support";
 
 const HeroScene = dynamic(() => import("./hero-scene"), { ssr: false });
-
-/** Any 3D failure leaves the still picture in place. */
-class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
 
 /**
  * Live 3D layer over the hero picture. Nothing is downloaded until the page has

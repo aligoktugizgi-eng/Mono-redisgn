@@ -20,6 +20,12 @@ npm run build && npm start
 | `src/lib/routes.ts` | All URLs and menus |
 | `src/components/layout/logo.tsx` | The official white logo |
 | `src/components/three/hero` | Live 3D hero |
+| `src/components/three/floor` | Interactive floor cross-section |
+
+## Floor cross-section
+
+`FloorViewer` loads its scene after the first scroll, close to the section. It rotates by mouse, touch and arrow keys.
+A vertical swipe on a phone still scrolls the page. The same rules as the hero decide who sees the still picture.
 
 ## 3D hero
 

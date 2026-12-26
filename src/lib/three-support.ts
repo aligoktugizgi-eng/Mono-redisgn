@@ -5,6 +5,13 @@ export type Quality = "low" | "high";
  * Returns null when the static picture is the better experience.
  */
 export function detectQuality(): Quality | null {
+  detected ??= { quality: detect() };
+  return detected.quality;
+}
+
+let detected: { quality: Quality | null } | undefined;
+
+function detect(): Quality | null {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
 
   const device = navigator as Navigator & {

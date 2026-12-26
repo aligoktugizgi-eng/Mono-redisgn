@@ -1,0 +1,10 @@
+import { chromium } from 'playwright-core';import fs from 'fs';
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const c=await b.newContext({viewport:{width:1300,height:900},deviceScaleFactor:2});const p=await c.newPage();
+await p.addInitScript(()=>{Object.defineProperty(navigator,'hardwareConcurrency',{value:12});const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,a){return g.call(this,t,a?{...a,preserveDrawingBuffer:true}:a)};
+ const r=requestAnimationFrame.bind(window);let n=0;r(function f(){n++;r(f)});const o=performance.now.bind(performance),s=o();performance.now=()=>s+n*32});
+p.on('pageerror',e=>console.log(String(e)));
+await p.goto('http://localhost:3111/en/');await p.addStyleTag({content:'main>section:first-child{display:none!important}[data-floor-3d]{width:600px!important;height:600px!important;margin:auto}'});
+await p.evaluate(()=>document.querySelector('[data-floor-3d]').scrollIntoView({block:'center'}));
+await p.waitForSelector('[data-floor-3d=live]',{timeout:60000});await p.waitForTimeout(45000);
+const d=await p.evaluate(()=>document.querySelector('[data-floor-3d] canvas').toDataURL('image/png'));fs.writeFileSync('poster.png',Buffer.from(d.split(',')[1],'base64'));await b.close();
