@@ -1,0 +1,37 @@
+import { PageHero } from "@/components/layout/page-hero";
+import { ButtonLink } from "@/components/ui/button";
+import { Figure } from "@/components/ui/card";
+import { Section } from "@/components/ui/section";
+import { dictionaries } from "@/lib/dictionary";
+import { routes, type Locale } from "@/lib/routes";
+
+/** Opening only. The remaining homepage sections are the next step. */
+export function HomePage({ locale }: { locale: Locale }) {
+  const text = dictionaries[locale];
+  return (
+    <>
+      <PageHero
+        size="full"
+        title={text.hero.title}
+        lead={text.hero.lead}
+        actions={
+          <>
+            <ButtonLink href={routes.contact[locale]} size="lg" arrow>
+              {text.hero.primary}
+            </ButtonLink>
+            <ButtonLink href={routes.expertise[locale]} size="lg" variant="secondary">
+              {text.hero.secondary}
+            </ButtonLink>
+          </>
+        }
+      />
+      <Section space="tight">
+        <dl className="grid gap-8 sm:grid-cols-3">
+          {text.figures.map((figure) => (
+            <Figure key={figure.label} {...figure} />
+          ))}
+        </dl>
+      </Section>
+    </>
+  );
+}

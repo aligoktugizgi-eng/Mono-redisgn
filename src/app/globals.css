@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ */
+/* Tokens                                                              */
+/* ------------------------------------------------------------------ */
+@theme {
+  /* Only the project palette exists: Tailwind's default colours are removed. */
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* Ground: jet black */
+  --color-jet: #050505;
+  --color-jet-soft: #0a0a0a;
+
+  /* Surfaces: deep navy, from lowest to highest */
+  --color-navy-1: #0a1628;
+  --color-navy-2: #0f1c2e;
+  --color-navy-3: #152238;
+
+  /* Lines. "control" passes 3:1 on every surface, so inputs and outlines use it. */
+  --color-line: #1c2b42;
+  --color-line-strong: #30435f;
+  --color-control: #64799a;
+
+  /* Text */
+  --color-soft: #e8eef5;
+  --color-muted: #9aabc0;
+
+  /* The single accent. Use for the datum line, focus and current state only. */
+  --color-ice: #86c5de;
+  --color-error: #e3a3a3;
+
+  --font-sans: var(--font-archivo, system-ui), var(--font-plex-arabic, system-ui), system-ui, sans-serif;
+
+  /* Fluid type: 360px to 1440px viewports */
+  --text-display: clamp(2.625rem, 1.75rem + 3.9vw, 5.25rem);
+  --text-display--line-height: 1.02;
+  --text-display--letter-spacing: -0.025em;
+  --text-h1: clamp(2.25rem, 1.67rem + 2.6vw, 4rem);
+  --text-h1--line-height: 1.05;
+  --text-h1--letter-spacing: -0.022em;
+  --text-h2: clamp(1.75rem, 1.42rem + 1.5vw, 2.75rem);
+  --text-h2--line-height: 1.12;
+  --text-h2--letter-spacing: -0.018em;
+  --text-h3: clamp(1.25rem, 1.17rem + 0.37vw, 1.5rem);
+  --text-h3--line-height: 1.25;
+  --text-h3--letter-spacing: -0.01em;
+  --text-lead: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  --text-lead--line-height: 1.6;
+  --text-body: 1rem;
+  --text-body--line-height: 1.65;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.55;
+
+  /* Layout rhythm */
+  --spacing-gutter: clamp(1.25rem, 0.6rem + 2.9vw, 3.5rem);
+  --spacing-section: clamp(4.5rem, 3rem + 6.6vw, 9rem);
+  --spacing-section-tight: clamp(3rem, 2.3rem + 3.1vw, 5rem);
+  --spacing-header: 4.5rem;
+
+  --container-page: 82.5rem;
+
+  /* Cut edges, not soft ones: one radius for the whole site */
+  --radius-cut: 2px;
+
+  --ease-level: cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-jet);
+    scroll-padding-top: calc(var(--spacing-header) + 1rem);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  body {
+    background: var(--color-jet);
+    color: var(--color-soft);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-stretch: 112%;
+    font-weight: 560;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ice);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: var(--color-ice);
+    color: var(--color-jet);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Signature utilities                                                 */
+/* ------------------------------------------------------------------ */
+
+/* The laser datum: a levelling line with measured graduations. */
+@utility datum {
+  height: 9px;
+  background:
+    linear-gradient(var(--color-line-strong), var(--color-line-strong)) 0 0 / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--color-line-strong) 0 1px, transparent 1px 80px) 0 0 / 100% 9px no-repeat,
+    repeating-linear-gradient(90deg, var(--color-line-strong) 0 1px, transparent 1px 16px) 0 0 / 100% 4px no-repeat;
+}
+
+/* Cards sit together as one slab. The gap is a saw-cut joint showing the ground. */
+@utility slab {
+  display: grid;
+  gap: 3px;
+}
+
+@utility link-line {
+  text-decoration: underline;
+  text-decoration-color: var(--color-line-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.35em;
+  transition: text-decoration-color 200ms;
+  &:hover {
+    text-decoration-color: var(--color-ice);
+  }
+}
+
+/* Mobile menu sheet: native dialog, CSS-only transition */
+@layer components {
+  .menu-sheet {
+    transition:
+      opacity 240ms var(--ease-level),
+      translate 240ms var(--ease-level),
+      overlay 240ms allow-discrete,
+      display 240ms allow-discrete;
+    opacity: 0;
+    translate: 0 -12px;
+  }
+  .menu-sheet[open] {
+    opacity: 1;
+    translate: 0 0;
+  }
+  @starting-style {
+    .menu-sheet[open] {
+      opacity: 0;
+      translate: 0 -12px;
+    }
+  }
+}
+
+/* Arabic letters join: tracking breaks them, and they need more line height.
+   Unlayered on purpose, so it wins over the type utilities. */
+html[lang="ar"] :is(h1, h2, h3, p, a, span, button, dd) {
+  letter-spacing: 0;
+}
+html[lang="ar"] :is(h1, h2, h3) {
+  line-height: 1.35;
+}
