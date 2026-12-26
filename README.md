@@ -19,3 +19,12 @@ npm run build && npm start
 | `src/lib/dictionary.ts` | All text, in three languages |
 | `src/lib/routes.ts` | All URLs and menus |
 | `src/components/layout/logo.tsx` | Temporary wordmark, to be replaced by the official logo |
+| `src/components/three/hero` | Live 3D hero |
+
+## 3D hero
+
+`HeroStage` draws over the still picture in `public/images`, and only after the page has loaded.
+Visitors keep the still picture if they prefer reduced motion, save data, have little memory, lack WebGL 2 or get slow frames.
+Drawing stops when nothing moves and when the hero is off screen.
+
+`public/models/aisle.glb` and the stills come from one Blender scene in `assets/hero`, which is why they line up.

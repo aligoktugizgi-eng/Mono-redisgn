@@ -6,28 +6,30 @@ interface PageHeroProps {
   title: ReactNode;
   lead?: ReactNode;
   actions?: ReactNode;
+  /** Live layer drawn over the still picture, under the text. */
+  stage?: ReactNode;
   /** "full" for the home page, "page" for inner pages. */
   size?: "full" | "page";
 }
 
-/** Opening picture: a polished floor in a narrow aisle. Art-directed for phones and desktops. */
+/** Opening picture: a polished floor in a narrow aisle. Framed separately for upright and wide screens. */
 function AislePicture() {
   const common = { alt: "", sizes: "100vw", priority: true, quality: 75 };
   const { props: wide } = getImageProps({ ...common, src: "/images/aisle-wide.webp", width: 1920, height: 1080 });
   const { props: tall } = getImageProps({ ...common, src: "/images/aisle-tall.webp", width: 960, height: 1440 });
   return (
     <picture>
-      <source media="(min-width: 64rem)" srcSet={wide.srcSet} sizes="100vw" />
+      <source media="(orientation: landscape)" srcSet={wide.srcSet} sizes="100vw" />
       <img
         {...tall}
         alt=""
-        className="absolute inset-0 size-full object-cover object-[50%_40%] lg:object-[50%_45%] rtl:lg:-scale-x-100"
+        className="absolute inset-0 size-full object-cover object-[50%_40%] landscape:object-[50%_45%] rtl:landscape:-scale-x-100"
       />
     </picture>
   );
 }
 
-export function PageHero({ title, lead, actions, size = "page" }: PageHeroProps) {
+export function PageHero({ title, lead, actions, stage, size = "page" }: PageHeroProps) {
   const full = size === "full";
   return (
     <section
@@ -37,9 +39,10 @@ export function PageHero({ title, lead, actions, size = "page" }: PageHeroProps)
     >
       <div className="absolute inset-0 -z-10">
         <AislePicture />
+        {stage}
         {/* Keeps the navigation and text readable over the picture. */}
-        <div className="absolute inset-0 bg-linear-to-t from-jet from-15% via-jet/70 via-50% to-transparent lg:bg-linear-to-r lg:from-jet/90 lg:from-10% lg:via-jet/55 lg:via-45% lg:to-transparent lg:to-80% rtl:lg:bg-linear-to-l" />
-        <div className="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-jet/80 to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-t from-jet from-15% via-jet/70 via-48% to-transparent to-72% lg:bg-linear-to-r lg:from-jet/95 lg:from-15% lg:via-jet/70 lg:via-42% lg:to-transparent lg:to-80% rtl:lg:bg-linear-to-l" />
+        <div className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-jet/70 lg:h-32 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-linear-to-t from-jet to-transparent" />
       </div>
       <Container className={full ? "pt-40 pb-14 lg:pb-20" : "pt-36 pb-12 lg:pb-16"}>

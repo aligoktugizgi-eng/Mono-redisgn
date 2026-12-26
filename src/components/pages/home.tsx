@@ -1,4 +1,5 @@
 import { PageHero } from "@/components/layout/page-hero";
+import { HeroStage } from "@/components/three/hero/hero-stage";
 import { ButtonLink } from "@/components/ui/button";
 import { Figure } from "@/components/ui/card";
 import { Section } from "@/components/ui/section";
@@ -12,6 +13,7 @@ export function HomePage({ locale }: { locale: Locale }) {
     <>
       <PageHero
         size="full"
+        stage={<HeroStage />}
         title={text.hero.title}
         lead={text.hero.lead}
         actions={
