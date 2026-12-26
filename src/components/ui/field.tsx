@@ -3,7 +3,7 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 const control =
   "block w-full rounded-cut border border-control bg-jet-soft px-4 py-3 text-base text-soft placeholder:text-muted " +
-  "transition-colors hover:border-muted focus:border-ice aria-invalid:border-error";
+  "transition-colors hover:border-muted focus:border-soft aria-invalid:border-error";
 
 interface FieldProps {
   id: string;

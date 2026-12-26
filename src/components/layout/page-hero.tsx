@@ -1,5 +1,6 @@
 import { getImageProps } from "next/image";
 import type { ReactNode } from "react";
+import { Drift } from "@/components/motion/marks";
 import { Container } from "@/components/ui/section";
 
 interface PageHeroProps {
@@ -38,19 +39,23 @@ export function PageHero({ title, lead, actions, stage, size = "page" }: PageHer
       } items-end lg:items-center`}
     >
       <div className="absolute inset-0 -z-10">
-        <AislePicture />
-        {stage}
+        <Drift by={14} className="absolute inset-0">
+          <AislePicture />
+          {stage}
+        </Drift>
         {/* Keeps the navigation and text readable over the picture. */}
         <div className="absolute inset-0 bg-linear-to-t from-jet from-15% via-jet/70 via-48% to-transparent to-72% lg:bg-linear-to-r lg:from-jet/95 lg:from-15% lg:via-jet/70 lg:via-42% lg:to-transparent lg:to-80% rtl:lg:bg-linear-to-l" />
         <div className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-jet/70 lg:h-32 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-linear-to-t from-jet to-transparent" />
       </div>
       <Container className={full ? "pt-40 pb-14 lg:pb-20" : "pt-36 pb-12 lg:pb-16"}>
-        <div className="max-w-2xl">
-          <h1 className={full ? "text-display" : "text-h1"}>{title}</h1>
-          {lead && <p className="mt-6 max-w-xl text-lead text-soft/85">{lead}</p>}
-          {actions && <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap">{actions}</div>}
-        </div>
+        <Drift by={-34} to={0} className="max-w-2xl">
+          <h1 className={`animate-focus ${full ? "text-display" : "text-h1"}`}>{title}</h1>
+          {lead && <p className="mt-6 max-w-xl animate-focus text-lead text-soft/85 [animation-delay:140ms]">{lead}</p>}
+          {actions && (
+            <div className="mt-9 flex animate-focus flex-col gap-3 [animation-delay:260ms] sm:flex-row sm:flex-wrap">{actions}</div>
+          )}
+        </Drift>
       </Container>
     </section>
   );

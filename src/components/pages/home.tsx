@@ -1,4 +1,5 @@
 import { PageHero } from "@/components/layout/page-hero";
+import { Reveal } from "@/components/motion/marks";
 import { FloorSection } from "@/components/sections/floor-section";
 import { HeroStage } from "@/components/three/hero/hero-stage";
 import { ButtonLink } from "@/components/ui/button";
@@ -30,11 +31,13 @@ export function HomePage({ locale }: { locale: Locale }) {
       />
       <FloorSection locale={locale} />
       <Section space="tight">
-        <dl className="grid gap-8 sm:grid-cols-3">
-          {text.figures.map((figure) => (
-            <Figure key={figure.label} {...figure} />
-          ))}
-        </dl>
+        <Reveal>
+          <dl className="grid gap-8 sm:grid-cols-3">
+            {text.figures.map((figure) => (
+              <Figure key={figure.label} data-reveal {...figure} />
+            ))}
+          </dl>
+        </Reveal>
       </Section>
     </>
   );

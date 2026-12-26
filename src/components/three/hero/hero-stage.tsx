@@ -4,7 +4,7 @@ import clsx from "clsx";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { Quiet } from "@/components/three/quiet";
-import { detectQuality, type Quality } from "@/lib/three-support";
+import { detectQuality, prefersReducedMotion, type Quality } from "@/lib/three-support";
 
 const HeroScene = dynamic(() => import("./hero-scene"), { ssr: false });
 
@@ -22,7 +22,8 @@ export function HeroStage() {
     const start = () => {
       const run = () => {
         setFlip(document.documentElement.dir === "rtl" && window.matchMedia("(orientation: landscape)").matches);
-        setQuality(detectQuality());
+        // The aisle is all movement, so visitors who prefer less of it keep the picture.
+        setQuality(prefersReducedMotion() ? null : detectQuality());
       };
       // Safari has no requestIdleCallback.
       if ("requestIdleCallback" in window) idle = window.requestIdleCallback(run, { timeout: 2000 });

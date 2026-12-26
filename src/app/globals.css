@@ -9,26 +9,24 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* Ground: jet black */
+  /* Ground and surfaces: jet black in three depths */
   --color-jet: #050505;
   --color-jet-soft: #0a0a0a;
+  --color-jet-raised: #0f0f0f;
 
-  /* Surfaces: deep navy, from lowest to highest */
+  /* The single accent: navy that reads as black until something is picked, hovered or pressed. */
   --color-navy-1: #0a1628;
   --color-navy-2: #0f1c2e;
-  --color-navy-3: #152238;
+  --color-navy-3: #1a2740;
 
   /* Lines. "control" passes 3:1 on every surface, so inputs and outlines use it. */
-  --color-line: #1c2b42;
-  --color-line-strong: #30435f;
-  --color-control: #64799a;
+  --color-line: #1d1e20;
+  --color-line-strong: #34363a;
+  --color-control: #767a81;
 
-  /* Text */
-  --color-soft: #e8eef5;
-  --color-muted: #9aabc0;
-
-  /* The single accent. Use for the datum line, focus and current state only. */
-  --color-ice: #86c5de;
+  /* Text. Soft white also marks focus and the current page. */
+  --color-soft: #e9eaec;
+  --color-muted: #9c9fa5;
   --color-error: #e3a3a3;
 
   --font-sans: var(--font-archivo, system-ui), var(--font-plex-arabic, system-ui), system-ui, sans-serif;
@@ -65,6 +63,23 @@
   --radius-cut: 2px;
 
   --ease-level: cubic-bezier(0.22, 0.8, 0.2, 1);
+
+  /* CSS entrances, for what must move before scripts run. Scroll entrances live in page-motion.tsx. */
+  --animate-rise: rise 700ms var(--ease-level) both;
+  --animate-focus: focus-pull 1400ms var(--ease-level) both;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 0.75rem;
+    }
+  }
+  @keyframes focus-pull {
+    from {
+      opacity: 0;
+      filter: blur(14px);
+      translate: 0 1.25rem;
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -105,13 +120,13 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-ice);
+    outline: 2px solid var(--color-soft);
     outline-offset: 3px;
   }
 
   ::selection {
-    background: var(--color-ice);
-    color: var(--color-jet);
+    background: var(--color-navy-3);
+    color: var(--color-soft);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -119,7 +134,9 @@
     ::before,
     ::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
       transition-duration: 0.01ms !important;
+      transition-delay: 0s !important;
       scroll-behavior: auto !important;
     }
   }
@@ -151,7 +168,7 @@
   text-underline-offset: 0.35em;
   transition: text-decoration-color 200ms;
   &:hover {
-    text-decoration-color: var(--color-ice);
+    text-decoration-color: var(--color-soft);
   }
 }
 
@@ -176,6 +193,12 @@
       translate: 0 -12px;
     }
   }
+}
+
+/* Room below the baseline, so a line rising from behind its mask keeps its descenders. */
+.reveal-line-mask {
+  margin-bottom: -0.16em;
+  padding-bottom: 0.16em;
 }
 
 /* Arabic letters join: tracking breaks them, and they need more line height.

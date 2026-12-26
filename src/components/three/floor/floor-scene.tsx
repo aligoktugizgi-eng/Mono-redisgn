@@ -1,216 +1,226 @@
 "use client";
 
-import { Environment, Lightformer, useTexture } from "@react-three/drei";
+import { useGLTF, useTexture } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import {
-  ACESFilmicToneMapping,
-  MathUtils,
-  PCFSoftShadowMap,
-  Raycaster,
-  Vector2,
-  type DirectionalLight,
-  type Group,
-  type PerspectiveCamera,
-} from "three";
-import type { LayerId } from "@/lib/floor-layers";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Color, CustomToneMapping, MathUtils, Raycaster, Vector2, Vector3, type PerspectiveCamera } from "three";
+import type { SystemId } from "@/lib/floor-systems";
+import { gsap, ScrollTrigger, scrollMotionOk, useGSAP } from "@/lib/gsap";
 import type { Quality } from "@/lib/three-support";
-import { buildFloor, modelCentre, textureFiles } from "./model";
-import { useTurntable } from "./use-turntable";
+import { Director } from "./director";
+import type { Surfaces } from "./materials";
+import { buildFloor, HALF, surfaceFiles } from "./model";
+import { connectHands } from "./rig";
+import { systems } from "./systems";
 
 const settings = {
-  low: { dpr: 1.5, shadow: 1024, env: 128, anisotropy: 4 },
-  high: { dpr: 2, shadow: 2048, env: 512, anisotropy: 8 },
+  low: { dpr: 1.5, size: "-sm", anisotropy: 4 },
+  high: { dpr: 2, size: "", anisotropy: 8 },
 } satisfies Record<Quality, object>;
 
-const FOV = 26;
-const DISTANCE = 12.5;
-const REST = { yaw: -0.62, pitch: 0.47, zoom: 1 };
-/** Turn made while the layers separate for the first time. */
-const ENTRANCE_TURN = 1.15;
+/** Same as --color-jet-soft. The studio floor fades into it, so the canvas has no visible edge. */
+const PANEL = "#0a0a0a";
+
+export interface Point {
+  x: number;
+  y: number;
+}
 
 export interface FloorSceneProps {
   quality: Quality;
   surface: RefObject<HTMLDivElement | null>;
-  selected: LayerId | null;
+  system: SystemId;
+  /** Picked layer, counted from the surface down. */
+  row: number;
   exploded: boolean;
-  /** True once the section has scrolled into view. */
+  /** True once the section is well in view: the entrance may play. */
   entered: boolean;
-  onSelect: (id: LayerId | null) => void;
+  /** For visitors who prefer reduced motion: still interactive, but nothing travels. */
+  calm: boolean;
+  onSelect: (row: number) => void;
+  onGrab: () => void;
+  /** Left and right ends of the picked layer on screen, for the line to the list. */
+  onOutline: (left: Point, right: Point, seconds: number) => void;
   onReady: () => void;
   onLost: () => void;
 }
 
-function Floor({ quality, surface, selected, exploded, entered, onSelect, onReady, onLost }: FloorSceneProps) {
-  const { gl, size, invalidate, setDpr } = useThree();
-  const camera = useThree((state) => state.camera) as PerspectiveCamera;
-  const { anisotropy, dpr } = settings[quality];
-  const textures = useTexture(textureFiles(quality));
-  const floor = useMemo(() => buildFloor(textures, quality, anisotropy), [textures, quality, anisotropy]);
-  useEffect(() => () => floor.dispose(), [floor]);
-
-  const pivot = useRef<Group>(null);
-  const hovered = useRef<LayerId | null>(null);
-  const caster = useMemo(() => new Raycaster(), []);
-  const pick = (x: number, y: number) => {
-    caster.setFromCamera(new Vector2(x, y), camera);
-    const [first] = caster.intersectObjects(
-      floor.parts.map((part) => part.hit),
-      false,
-    );
-    return (first?.object.userData.id as LayerId | undefined) ?? null;
-  };
-  const hover = (id: LayerId | null) => {
-    if (hovered.current === id) return;
-    hovered.current = id;
-    if (surface.current) surface.current.style.cursor = id ? "pointer" : "";
-    invalidate();
-  };
-
-  const goal = useTurntable({
-    surface,
-    start: REST,
-    onMove: invalidate,
-    onTap: (x, y) => {
-      const id = pick(x, y);
-      onSelect(id === selected ? null : id);
-    },
-    onHover: (x, y) => hover(pick(x, y)),
-    onLeave: () => hover(null),
-  });
-
-  const now = useRef({ yaw: REST.yaw - ENTRANCE_TURN, pitch: 0.3, zoom: 1, open: 0, focus: 0, frames: 0, slow: 0 });
-
-  // A square around the model always fits, so the canvas lines up with the still picture.
-  useEffect(() => {
-    const aspect = size.width / size.height;
-    const half = Math.tan(MathUtils.degToRad(FOV / 2));
-    camera.fov = MathUtils.radToDeg(2 * Math.atan(aspect < 1 ? half / aspect : half));
-    camera.updateProjectionMatrix();
-    invalidate();
-  }, [camera, size, invalidate]);
-
-  useEffect(() => {
-    invalidate();
-  }, [selected, exploded, entered, invalidate]);
-
-  useFrame((_, rawDelta) => {
-    const state = now.current;
-    const first = state.frames === 0;
-    const delta = first ? 0 : Math.min(rawDelta, 1 / 20);
-    state.frames += 1;
-
-    // Same safeguard as the hero: fewer pixels first, then the still picture.
-    if (state.frames > 8 && rawDelta > 1 / 22 && rawDelta < 0.5) {
-      state.slow += 1;
-      if (state.slow === 24) setDpr(Math.max(0.75, dpr * 0.65));
-      if (state.slow === 110) onLost();
-    }
-
-    const target = goal.current;
-    const openGoal = entered && exploded ? 1 : 0;
-    const yawGoal = target.yaw - (entered ? 0 : ENTRANCE_TURN);
-    let moving = 0;
-    const ease = (key: "yaw" | "pitch" | "zoom" | "open" | "focus", to: number, rate: number) => {
-      state[key] = MathUtils.damp(state[key], to, rate, delta);
-      moving = Math.max(moving, Math.abs(state[key] - to));
-    };
-    ease("open", openGoal, 2.4);
-    ease("yaw", yawGoal, target.dragging ? 16 : 4.2);
-    ease("pitch", target.pitch, target.dragging ? 16 : 5);
-    ease("zoom", target.zoom * MathUtils.lerp(0.86, 1, openGoal), 4);
-
-    // Look a little towards the selected layer.
-    const active = selected && floor.parts.find((part) => part.id === selected);
-    ease("focus", active ? (active.lift * openGoal - 0.12) * 0.22 : -0.1 * openGoal, 4);
-
-    // Layers part from the top, one shortly after another.
-    floor.parts.forEach((part, index) => {
-      const lag = ((floor.parts.length - 1 - index) / floor.parts.length) * 0.35;
-      const amount = MathUtils.smootherstep(state.open, lag * 0.6, 1 - 0.02 * index);
-      part.group.position.y = part.y + part.lift * amount;
-
-      const isActive = part.id === selected;
-      const isHovered = part.id === hovered.current;
-      const fx = floor.fx[part.id];
-      const dim = selected ? (isActive ? 1.12 : isHovered ? 0.55 : 0.3) : isHovered ? 1.18 : 1;
-      const glow = isActive ? 1 : isHovered ? 0.45 : 0;
-      fx.uDim.value = MathUtils.damp(fx.uDim.value, dim, 9, delta);
-      fx.uGlow.value = MathUtils.damp(fx.uGlow.value, glow, 9, delta);
-      moving = Math.max(moving, Math.abs(fx.uDim.value - dim), Math.abs(fx.uGlow.value - glow));
-      if (part.edge) {
-        part.edge.opacity = MathUtils.damp(part.edge.opacity, isActive ? 1 : 0, 9, delta);
-        moving = Math.max(moving, Math.abs(part.edge.opacity - (isActive ? 1 : 0)));
-      }
-    });
-
-    if (pivot.current) pivot.current.rotation.y = state.yaw;
-    const distance = DISTANCE * state.zoom;
-    camera.position.set(0, state.focus + Math.sin(state.pitch) * distance, Math.cos(state.pitch) * distance);
-    camera.lookAt(0, state.focus, 0);
-
-    gl.shadowMap.needsUpdate = true;
-    if (state.frames === 3) onReady();
-    if (state.frames < 4 || moving > 0.0008) invalidate();
-  });
-
-  return (
-    <group ref={pivot}>
-      <primitive object={floor.root} position-y={-modelCentre} />
-    </group>
+function useFloor(quality: Quality) {
+  const { size, anisotropy } = settings[quality];
+  // Second and third arguments: no Draco, Meshopt decoder bundled with the page.
+  const model = useGLTF("/models/floor.glb", false, true);
+  const surfaces: Surfaces = useTexture(useMemo(() => surfaceFiles(size), [size]));
+  const floor = useMemo(
+    () => buildFloor(model.scene, surfaces, anisotropy, new Color(PANEL)),
+    [model, surfaces, anisotropy],
   );
+  useEffect(() => () => floor.dispose(), [floor]);
+  return floor;
 }
 
-function Lights({ quality }: { quality: Quality }) {
-  const key = useRef<DirectionalLight>(null);
-  const { shadow, env } = settings[quality];
-  return (
-    <>
-      <directionalLight
-        ref={key}
-        position={[-3.6, 6.4, 3.2]}
-        intensity={2.9}
-        color="#f3f6fb"
-        castShadow
-        shadow-mapSize={[shadow, shadow]}
-        shadow-radius={5}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.012}
-        shadow-camera-left={-3.4}
-        shadow-camera-right={3.4}
-        shadow-camera-top={3.4}
-        shadow-camera-bottom={-3.4}
-        shadow-camera-near={1}
-        shadow-camera-far={15}
-      />
-      <directionalLight position={[5, 1.5, -4]} intensity={0.9} color="#6fa8ff" />
-      <directionalLight position={[3, -4, 3]} intensity={0.35} color="#3c6aa8" />
-      {/* A dark studio with strip lights, drawn once: the reflections of a warehouse ceiling. */}
-      <Environment frames={1} resolution={env} environmentIntensity={0.9}>
-        <color attach="background" args={["#03060b"]} />
-        {/* Placed where flat, glossy layers mirror them towards the camera. */}
-        {[-5.2, -3.1, -1.2, 0.9, 2.7, 4.8].map((x, index) => (
-          <Lightformer
-            key={x}
-            form="rect"
-            intensity={[2, 5, 9, 4, 8, 2.5][index]}
-            color="#dcebff"
-            position={[x, 5.5, -9]}
-            scale={[[0.2, 0.3, 0.5, 0.16, 0.34, 0.2][index]!, 9, 1]}
-          />
-        ))}
-        <Lightformer form="rect" intensity={1.6} color="#a9c8f5" position={[0, 7, 3]} scale={[9, 4, 1]} rotation-x={Math.PI / 2} />
-        <Lightformer form="rect" intensity={2.2} color="#cfe2ff" position={[-7, 1.5, 2]} scale={[5, 3, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={1.3} color="#4a8cff" position={[7, 1, -3]} scale={[6, 1.4, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={1.1} color="#c6d8ef" position={[3, 0.5, 9]} scale={[12, 2, 1]} target={[0, 0, 0]} />
-      </Environment>
-    </>
+interface StageProps extends FloorSceneProps {
+  onCompiled: () => void;
+  /** Frames take too long: draw fewer pixels. */
+  onSlow: () => void;
+}
+
+function Stage(props: StageProps) {
+  const { quality, surface, system, row, exploded, entered, calm } = props;
+  const { gl, scene, size, frameloop, invalidate } = useThree();
+  const camera = useThree((state) => state.camera) as PerspectiveCamera;
+  const floor = useFloor(quality);
+  const director = useMemo(() => new Director(floor, invalidate, calm), [floor, invalidate, calm]);
+  useEffect(() => () => director.dispose(), [director]);
+
+  const latest = useRef(props);
+  useEffect(() => {
+    latest.current = props;
+  });
+
+  useEffect(() => director.show(system, row), [director, system, row]);
+  useEffect(() => director.part(exploded), [director, exploded]);
+  useEffect(() => {
+    // Already on screen: take over from the still picture exactly as it is. Otherwise wait in the dark.
+    const box = surface.current?.getBoundingClientRect();
+    if (box && (box.top > window.innerHeight * 0.75 || box.bottom < 0)) director.hide();
+  }, [director, surface]);
+  useEffect(() => {
+    if (entered) director.enter();
+  }, [director, entered]);
+  useEffect(() => invalidate(), [size, frameloop, invalidate]);
+
+  useEffect(() => {
+    let current = true;
+    gl.compileAsync(scene, camera).then(
+      () => current && latest.current.onCompiled(),
+      () => current && latest.current.onLost(),
+    );
+    return () => {
+      current = false;
+    };
+  }, [gl, scene, camera, director]);
+
+  useEffect(() => {
+    const element = surface.current;
+    if (!element) return;
+    const caster = new Raycaster();
+    const at = (x: number, y: number) => {
+      caster.setFromCamera(new Vector2(x, y), camera);
+      return director.hit(caster.ray);
+    };
+    const hover = (part: ReturnType<typeof at>) => {
+      director.hover(part);
+      element.style.cursor = part ? "pointer" : "";
+    };
+    return connectHands(element, director.rig, {
+      onGrab: () => {
+        hover(null);
+        director.grab();
+        latest.current.onGrab();
+      },
+      onMove: invalidate,
+      onTap: (x, y) => {
+        const part = at(x, y);
+        const picked = part ? systems[latest.current.system].rows.indexOf(part) : -1;
+        if (picked >= 0) latest.current.onSelect(picked);
+      },
+      onHover: (x, y) => hover(at(x, y)),
+      onLeave: () => hover(null),
+    });
+  }, [director, surface, camera, invalidate]);
+
+  // The camera tips slightly as the section travels up the screen.
+  useGSAP(
+    () => {
+      if (calm) return;
+      gsap.matchMedia().add(scrollMotionOk, () => {
+        ScrollTrigger.create({
+          trigger: surface.current,
+          start: "top bottom",
+          end: "bottom top",
+          onUpdate: ({ progress }) => {
+            director.rig.lean = progress * 2 - 1;
+            invalidate();
+          },
+        });
+      });
+    },
+    { dependencies: [director, calm] },
   );
+
+  const now = useRef({ frames: 0, slow: 0, reduced: false, flowing: false, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
+  const corner = useMemo(() => new Vector3(), []);
+
+  useFrame((_, delta) => {
+    const state = now.current;
+    const seconds = Math.min(delta, 1 / 20);
+    state.frames += 1;
+
+    // Slow devices first get fewer pixels, then the still picture.
+    if (state.flowing && state.frames > 8 && delta < 0.5) {
+      state.slow = Math.max(0, state.slow + (delta > 1 / 22 ? 1 : -0.5));
+      if (state.slow > 60) props.onLost();
+      else if (state.slow > 24 && !state.reduced) {
+        state.reduced = true;
+        state.slow = 0;
+        props.onSlow();
+      }
+    }
+
+    const { rig } = director;
+    if (calm) rig.settle();
+    const travelling = rig.step(seconds) && !calm;
+    director.frame(camera, size.width / size.height);
+
+    // Ends of the picked layer. Weighted, so the point slides round a corner instead of jumping.
+    const part = floor.parts[systems[system].rows[row] ?? "coating"];
+    const width = part.group.scale.x;
+    const reach = HALF.x + HALF.z - part.cut;
+    const points = (
+      [
+        [-HALF.x, -HALF.z],
+        [HALF.x, -HALF.z],
+        [HALF.x, reach - HALF.x],
+        [reach - HALF.z, HALF.z],
+        [-HALF.x, HALF.z],
+      ] as const
+    ).map(([x, z]) => {
+      corner.set(x * width, part.group.position.y + part.setup.tall, z * width).project(camera);
+      return { x: ((corner.x + 1) / 2) * size.width, y: ((1 - corner.y) / 2) * size.height };
+    });
+    let sliding = false;
+    for (const [side, sign] of [["left", -1], ["right", 1]] as const) {
+      const far = Math.max(...points.map((point) => point.x * sign));
+      const sum = { x: 0, y: 0, weight: 0 };
+      for (const point of points) {
+        const weight = Math.exp((point.x * sign - far) / 9);
+        sum.x += point.x * weight;
+        sum.y += point.y * weight;
+        sum.weight += weight;
+      }
+      const end = state[side];
+      const rate = calm || state.frames < 4 ? 1e3 : 14;
+      const goal = { x: sum.x / sum.weight, y: sum.y / sum.weight };
+      end.x = MathUtils.damp(end.x, goal.x, rate, seconds);
+      end.y = MathUtils.damp(end.y, goal.y, rate, seconds);
+      sliding ||= Math.abs(end.x - goal.x) + Math.abs(end.y - goal.y) > 0.2;
+    }
+    props.onOutline(state.left, state.right, seconds);
+
+    state.flowing = travelling || sliding;
+    if (state.frames === 3) props.onReady();
+    if (state.flowing || state.frames < 4) invalidate();
+  });
+
+  return <primitive object={floor.root} />;
 }
 
 export default function FloorScene(props: FloorSceneProps) {
+  const { surface, quality, onReady, onLost } = props;
+  const { dpr } = settings[quality];
+  const [phase, setPhase] = useState<"compiling" | "warming" | "ready">("compiling");
   const [onScreen, setOnScreen] = useState(true);
-  const { surface, quality, onLost } = props;
+  const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
     const element = surface.current;
@@ -222,24 +232,31 @@ export default function FloorScene(props: FloorSceneProps) {
     return () => observer.disconnect();
   }, [surface]);
 
+  const compiled = useCallback(() => setPhase((now) => (now === "compiling" ? "warming" : now)), []);
+  const slow = useCallback(() => setReduced(true), []);
+  const ready = useCallback(() => {
+    setPhase("ready");
+    onReady();
+  }, [onReady]);
+  // Nothing is drawn before the shaders are compiled, or while the model is off screen.
+  const drawing = phase === "warming" || (phase === "ready" && onScreen);
+
   return (
     <Canvas
-      frameloop={onScreen ? "demand" : "never"}
-      dpr={[1, settings[quality].dpr]}
+      frameloop={drawing ? "demand" : "never"}
+      dpr={reduced ? Math.min(window.devicePixelRatio, dpr) * 0.65 : [1, dpr]}
       resize={{ scroll: false }}
       // Pointer input is handled on the surrounding element, so page scrolling keeps working.
       style={{ pointerEvents: "none" }}
-      camera={{ fov: FOV, near: 1, far: 40, position: [0, 4, DISTANCE] }}
-      shadows={{ type: PCFSoftShadowMap, autoUpdate: false }}
-      gl={{ antialias: true, alpha: true, stencil: false, powerPreference: "high-performance" }}
-      onCreated={({ gl }) => {
-        gl.toneMapping = ACESFilmicToneMapping;
-        gl.toneMappingExposure = 1.05;
+      camera={{ fov: 26, near: 0.5, far: 40 }}
+      gl={{ antialias: true, alpha: false, stencil: false, powerPreference: "high-performance" }}
+      onCreated={({ gl, scene }) => {
+        gl.toneMapping = CustomToneMapping;
+        scene.background = new Color(PANEL);
         gl.domElement.addEventListener("webglcontextlost", onLost, { once: true });
       }}
     >
-      <Lights quality={quality} />
-      <Floor {...props} />
+      <Stage {...props} onReady={ready} onCompiled={compiled} onSlow={slow} />
     </Canvas>
   );
 }

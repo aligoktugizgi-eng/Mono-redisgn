@@ -7,4 +7,11 @@ SPP=384 python bake.py && python export.py                  # baked model, raw.g
 npx gltfpack -i raw.glb -o ../../public/models/aisle.glb -cc -vp 14 -vc 12 -kn -km
 ```
 
-Save the stills as WebP in `public/images`. If you change the lens or shift, update `src/components/three/hero/framing.ts`.
+Then take the blue out of the stills, as the live scene does (`pip install numpy pillow`):
+
+```bash
+python grade.py wide.png ../../public/images/aisle-wide.webp
+python grade.py tall.png ../../public/images/aisle-tall.webp
+```
+
+If you change the lens or shift, update `src/components/three/hero/framing.ts`.

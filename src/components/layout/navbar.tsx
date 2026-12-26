@@ -1,8 +1,6 @@
 "use client";
 
 import clsx from "clsx";
-import { AnimatePresence } from "framer-motion";
-import * as m from "framer-motion/m";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -70,13 +68,14 @@ export function Navbar({ locale, text }: { locale: Locale; text: NavText }) {
         solid ? "border-line bg-jet" : "border-transparent",
       )}
     >
-      <Container className="flex h-header items-center justify-between gap-6">
-        <Link href={routes.home[locale]} aria-label={`Monoblok, ${text.routes.home}`} className="flex min-h-11 items-center">
-          <Logo />
+      <Container className="flex h-header items-center justify-between gap-5 xl:gap-6">
+        <Link href={routes.home[locale]} aria-label={`Monoblok, ${text.routes.home}`} className="flex min-h-11 shrink-0 items-center">
+          {/* Between 1024 and 1280px the Turkish menu needs the room. */}
+          <Logo className="lg:max-xl:w-[124px]" />
         </Link>
 
         <nav aria-label={text.nav.label} className="hidden lg:block">
-          <ul className="flex items-center gap-5 xl:gap-8">
+          <ul className="flex items-center gap-4 xl:gap-8">
             {mainNav.map((key) => {
               const active = isWithin(pathname, key, locale);
               const hasPanel = key === "expertise";
@@ -90,8 +89,8 @@ export function Navbar({ locale, text }: { locale: Locale; text: NavText }) {
                     href={routes[key][locale]}
                     aria-current={active ? "page" : undefined}
                     className={clsx(
-                      "relative flex h-header items-center text-[0.9375rem] font-medium transition-colors hover:text-soft",
-                      "after:absolute after:inset-x-0 after:bottom-[-1px] after:h-px after:bg-ice after:transition-[scale] after:duration-300",
+                      "relative flex h-header items-center text-small font-medium transition-colors hover:text-soft xl:text-[0.9375rem]",
+                      "after:absolute after:inset-x-0 after:bottom-[-1px] after:h-px after:bg-soft after:transition-[scale] after:duration-300",
                       active ? "text-soft" : "text-muted after:scale-x-0",
                     )}
                   >
@@ -136,35 +135,31 @@ export function Navbar({ locale, text }: { locale: Locale; text: NavText }) {
         </div>
       </Container>
 
-      <AnimatePresence>
-        {panel && (
-          <m.div
-            id="expertise-panel"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
-            className="absolute inset-x-0 top-full -z-10 hidden border-y border-line bg-navy-1 lg:block"
-          >
-            <Container className="py-8">
-              <ul className="-mx-4 grid grid-cols-3 gap-x-4 gap-y-1 xl:grid-cols-4">
-                {expertiseNav.map((key) => (
-                  <li key={key}>
-                    <Link
-                      href={routes[key][locale]}
-                      className="block h-full rounded-cut p-4 transition-colors hover:bg-navy-3"
-                      aria-current={isWithin(pathname, key, locale) ? "page" : undefined}
-                    >
-                      <span className="block font-medium">{text.routes[key]}</span>
-                      <span className="mt-1 block text-small text-muted">{text.expertise[key]}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Container>
-          </m.div>
+      {/* Hidden by visibility, which also takes its links out of the tab order. */}
+      <div
+        id="expertise-panel"
+        className={clsx(
+          "absolute inset-x-0 top-full -z-10 hidden border-y border-line bg-jet-soft transition-[opacity,translate,visibility] duration-250 ease-level lg:block",
+          !panel && "invisible -translate-y-2 opacity-0",
         )}
-      </AnimatePresence>
+      >
+        <Container className="py-8">
+          <ul className="-mx-4 grid grid-cols-3 gap-x-4 gap-y-1 xl:grid-cols-4">
+            {expertiseNav.map((key) => (
+              <li key={key}>
+                <Link
+                  href={routes[key][locale]}
+                  className="block h-full rounded-cut p-4 transition-colors hover:bg-navy-2"
+                  aria-current={isWithin(pathname, key, locale) ? "page" : undefined}
+                >
+                  <span className="block font-medium">{text.routes[key]}</span>
+                  <span className="mt-1 block text-small text-muted">{text.expertise[key]}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Container>
+      </div>
 
       <MobileMenu ref={menu} locale={locale} text={text} pathname={pathname} />
     </header>

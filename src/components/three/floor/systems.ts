@@ -1,0 +1,120 @@
+import { Color, Vector2 } from "three";
+import type { SystemId } from "@/lib/floor-systems";
+import type { SheetLook } from "./materials";
+import type { View } from "./rig";
+
+/** The objects the model is made of. Each system arranges and dresses them differently. */
+export const partIds = ["topcoat", "coating", "primer", "base", "underlay"] as const;
+export type PartId = (typeof partIds)[number];
+
+export interface Setup {
+  /** Height of the underside with the floor assembled. */
+  rest: number;
+  /** How far it rises when the layers separate. */
+  lift: number;
+  tall: number;
+  /** How much light it keeps from the layers below, 0 to 1. */
+  stops: number;
+  /** 0 shows the three pours of the coating, 1 joins them into one body. */
+  joined: number;
+}
+
+export interface System {
+  /** Which part stands for each row of the list, from the surface down. */
+  rows: readonly [PartId, PartId, PartId, PartId];
+  parts: Partial<Record<PartId, Setup>>;
+  looks: Partial<Record<PartId, SheetLook>>;
+}
+
+/** The whole model, layers apart. */
+export const wide: View = { az: 0.62, pol: 1.1, dist: 7.9, x: 0, y: 0.77, z: 0 };
+/** The finished floor, layers together. */
+export const whole: Partial<View> = { pol: 1.15, dist: 7.3, x: 0, y: 0.3, z: 0 };
+/** Low and close to the broken corner. The entrance starts here. */
+export const opening: View = { az: 1.42, pol: 1.4, dist: 4.5, x: 0.42, y: 0.3, z: 0.34 };
+/** Each part from its best side. The whole model stays in the panel, slow travel included. */
+export const shots: Record<PartId, Partial<View>> = {
+  topcoat: { az: 0.36, pol: 0.96, dist: 7.65, x: 0, y: 0.94, z: 0 },
+  coating: { az: 0.8, pol: 1.17, dist: 7.6, x: 0.02, y: 0.8, z: -0.03 },
+  primer: { az: 0.46, pol: 1.0, dist: 7.6, x: 0, y: 0.79, z: 0 },
+  base: { az: 0.95, pol: 1.22, dist: 7.3, x: 0.05, y: 0.7, z: -0.07 },
+  underlay: { az: 0.44, pol: 1.26, dist: 7.35, x: 0, y: 0.62, z: 0 },
+};
+
+const look = (values: Partial<SheetLook> & Pick<SheetLook, "body">): SheetLook => ({
+  density: 1,
+  rough: 0.1,
+  peel: new Vector2(0, 0),
+  mineral: 0,
+  ground: 0,
+  strata: 0,
+  edge: 0,
+  ...values,
+});
+
+const clear = look({ body: new Color(0.016, 0.018, 0.022), density: 0.06, rough: 0.04, peel: new Vector2(0.005, 0), edge: 1.25 });
+const smoked = look({ body: new Color(0.0085, 0.0105, 0.0145), density: 0.55, rough: 0.2, peel: new Vector2(0.008, 0.007), edge: 0.8 });
+const slab: Setup = { rest: 0, lift: 0, tall: 0.44, stops: 1, joined: 0 };
+
+export const systems: Record<SystemId, System> = {
+  /** RINOL epoxy build-up: primer, quartz-filled epoxy, clear top coat. */
+  coating: {
+    rows: ["topcoat", "coating", "primer", "base"],
+    parts: {
+      base: slab,
+      primer: { rest: 0.44, lift: 0.39, tall: 0.03, stops: 0.42, joined: 0 },
+      coating: { rest: 0.47, lift: 0.82, tall: 0.15, stops: 1, joined: 0 },
+      topcoat: { rest: 0.62, lift: 1.3, tall: 0.045, stops: 0.1, joined: 0 },
+    },
+    looks: {
+      primer: smoked,
+      coating: look({ body: new Color(0.0036, 0.0049, 0.0078), rough: 0.085, peel: new Vector2(0.007, 0.0008), strata: 1 }),
+      topcoat: clear,
+    },
+  },
+  /** One deep, mirror-bright body over the existing floor. */
+  xcoat: {
+    rows: ["topcoat", "coating", "primer", "base"],
+    parts: {
+      base: slab,
+      primer: { rest: 0.44, lift: 0.4, tall: 0.022, stops: 0.42, joined: 0 },
+      coating: { rest: 0.462, lift: 0.86, tall: 0.115, stops: 1, joined: 1 },
+      topcoat: { rest: 0.577, lift: 1.32, tall: 0.024, stops: 0.08, joined: 0 },
+    },
+    looks: {
+      primer: smoked,
+      coating: look({ body: new Color(0.0021, 0.0025, 0.0033), rough: 0.05, peel: new Vector2(0.0045, 0) }),
+      topcoat: look({ ...clear, density: 0.04, rough: 0.025, peel: new Vector2(0.003, 0), edge: 1.4 }),
+    },
+  },
+  /** The same concrete after each diamond step, then the chemical protection. */
+  polishing: {
+    rows: ["topcoat", "coating", "primer", "base"],
+    parts: {
+      base: slab,
+      primer: { rest: 0.44, lift: 0.38, tall: 0.052, stops: 1, joined: 0 },
+      coating: { rest: 0.492, lift: 0.8, tall: 0.052, stops: 1, joined: 1 },
+      topcoat: { rest: 0.544, lift: 1.24, tall: 0.02, stops: 0.08, joined: 0 },
+    },
+    looks: {
+      primer: look({ body: new Color(0.1, 0.1, 0.1), rough: 0.46, mineral: 1, ground: 0.55 }),
+      coating: look({ body: new Color(0.1, 0.1, 0.1), rough: 0.075, peel: new Vector2(0.003, 0), mineral: 1, ground: 1 }),
+      topcoat: look({ ...clear, density: 0.035, rough: 0.02, peel: new Vector2(0.002, 0), edge: 1.4 }),
+    },
+  },
+  /** From the underlay up: steel fibre concrete, laser screeding, power trowelling. */
+  concrete: {
+    rows: ["topcoat", "coating", "base", "underlay"],
+    parts: {
+      underlay: { rest: 0, lift: 0, tall: 0.014, stops: 1, joined: 0 },
+      base: { rest: 0.014, lift: 0.34, tall: 0.44, stops: 1, joined: 0 },
+      coating: { rest: 0.454, lift: 0.78, tall: 0.07, stops: 1, joined: 1 },
+      topcoat: { rest: 0.524, lift: 1.2, tall: 0.028, stops: 1, joined: 0 },
+    },
+    looks: {
+      underlay: look({ body: new Color(0.0045, 0.005, 0.006), rough: 0.26, peel: new Vector2(0.05, 0.05) }),
+      coating: look({ body: new Color(0.1, 0.1, 0.1), rough: 0.72, mineral: 1 }),
+      topcoat: look({ body: new Color(0.03, 0.031, 0.0325), rough: 0.22, peel: new Vector2(0.012, 0.005), mineral: 0.12 }),
+    },
+  },
+};

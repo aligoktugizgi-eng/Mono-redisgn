@@ -1,20 +1,25 @@
-import { Color, DoubleSide, ShaderChunk, ShaderMaterial, Vector2, type Texture } from "three";
+import { Color, DoubleSide, MeshBasicMaterial, ShaderMaterial, Vector2, type Texture } from "three";
+import "../tone";
 
 /**
- * AgX with a contrast grade, matched to the path-traced still so both share one look.
- * Three.js reserves CustomToneMapping for this purpose.
+ * Jet black with a trace of navy: most of the colour goes, the light stays. assets/hero/grade.py does
+ * the same to the still pictures, so keep the two numbers equal. The mirror image is left as it is,
+ * because the floor grades its own result.
  */
-const slot = "vec3 CustomToneMapping( vec3 color ) { return color; }";
-ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace(
-  slot,
-  /* glsl */ `
-  vec3 CustomToneMapping( vec3 color ) {
-    color = AgXToneMapping( color );
-    float luma = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
-    float graded = pow( luma, 1.1 ) * 1.05;
-    return clamp( color * ( graded / max( luma, 1e-5 ) ), 0.0, 1.0 );
-  }`,
-);
+const grade = /* glsl */ `
+  #include <tonemapping_fragment>
+  #if defined( TONE_MAPPING )
+    gl_FragColor.rgb = mix( vec3( dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ), gl_FragColor.rgb, 0.35 );
+  #endif`;
+
+/** Lamps and the lit doorway. */
+export function createLampMaterial(color: Color) {
+  const material = new MeshBasicMaterial({ color });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <tonemapping_fragment>", grade);
+  };
+  return material;
+}
 
 /** The levelling laser: a thin vertical plane of light across the aisle. */
 const laser = /* glsl */ `
@@ -27,7 +32,7 @@ const laser = /* glsl */ `
     float facing = 1.0 - smoothstep( 0.6, 0.95, abs( normal.z ) );
     float d = abs( z - uLaserZ );
     float w = max( fwidth( z ) * 1.1, 0.006 );
-    return vec3( 0.05, 0.30, 1.0 ) * uLaser * facing * ( exp( -d * d / ( w * w ) ) * 3.0 + exp( -d * 7.0 ) * 0.05 );
+    return vec3( 0.30, 0.38, 0.50 ) * uLaser * facing * ( exp( -d * d / ( w * w ) ) * 3.0 + exp( -d * 7.0 ) * 0.05 );
   }`;
 
 export interface LaserUniforms {
@@ -57,7 +62,7 @@ export function createBakedMaterial(shared: LaserUniforms) {
       void main() {
         // Stored as sqrt( light / 8 ) to keep precision in the dark tones.
         gl_FragColor = vec4( vLight * vLight * 8.0 + laserLight( vWorld ) * 0.6, 1.0 );
-        #include <tonemapping_fragment>
+        ${grade}
         #include <colorspace_fragment>
       }`,
   });
@@ -138,7 +143,7 @@ export function createFloorMaterial(shared: LaserUniforms, mirror: Texture, haze
 
         vec3 color = uBase + mirrored * fresnel + laserLight( vWorld );
         gl_FragColor = vec4( color, 1.0 );
-        #include <tonemapping_fragment>
+        ${grade}
         #include <colorspace_fragment>
       }`,
   });

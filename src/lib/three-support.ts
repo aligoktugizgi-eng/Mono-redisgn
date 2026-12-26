@@ -1,5 +1,7 @@
 export type Quality = "low" | "high";
 
+export const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /**
  * Decides whether this device should get live 3D, and at which quality.
  * Returns null when the static picture is the better experience.
@@ -12,8 +14,6 @@ export function detectQuality(): Quality | null {
 let detected: { quality: Quality | null } | undefined;
 
 function detect(): Quality | null {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
-
   const device = navigator as Navigator & {
     deviceMemory?: number;
     connection?: { saveData?: boolean; effectiveType?: string };

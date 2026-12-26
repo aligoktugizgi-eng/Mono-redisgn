@@ -20,7 +20,7 @@ import {
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import type { Quality } from "@/lib/three-support";
 import { applyFraming, cameraHome, framings } from "./framing";
-import { createBakedMaterial, createFloorMaterial, createHazeMaterial } from "./materials";
+import { createBakedMaterial, createFloorMaterial, createHazeMaterial, createLampMaterial } from "./materials";
 
 const MODEL = "/models/aisle.glb";
 const AISLE_END = -73;
@@ -43,7 +43,7 @@ interface SceneProps {
 function buildLights() {
   const group = new Group();
   const strip = new PlaneGeometry(0.3, 4.2).rotateX(Math.PI / 2);
-  const stripMaterial = new MeshBasicMaterial({ color: new Color(0.62, 0.82, 1).multiplyScalar(60) });
+  const stripMaterial = createLampMaterial(new Color(0.62, 0.82, 1).multiplyScalar(60));
   for (let i = 0; i < 12; i++) {
     const mesh = new Mesh(strip, stripMaterial);
     mesh.position.set(0, 13.6, -(i * 5.6 + 1.2));
@@ -51,7 +51,7 @@ function buildLights() {
   }
   const door = new Mesh(
     new PlaneGeometry(1.7, 4.2),
-    new MeshBasicMaterial({ color: new Color(0.45, 0.72, 1).multiplyScalar(2.2) }),
+    createLampMaterial(new Color(0.45, 0.72, 1).multiplyScalar(2.2)),
   );
   door.position.set(0, 2.1, AISLE_END + 0.2);
   group.add(door);
@@ -254,7 +254,7 @@ export default function HeroScene({ quality, flip, onReady, onLost }: SceneProps
           gl.domElement.addEventListener("webglcontextlost", onLost, { once: true });
         }}
       >
-        <color attach="background" args={["#010204"]} />
+        <color attach="background" args={["#020203"]} />
         <AisleScene quality={quality} flip={flip} onReady={onReady} onLost={onLost} />
       </Canvas>
     </div>

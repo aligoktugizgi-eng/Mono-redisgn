@@ -15,7 +15,7 @@ interface StyleProps {
 }
 
 const variants: Record<Variant, string> = {
-  primary: "bg-soft text-jet hover:bg-ice active:bg-ice",
+  primary: "bg-soft text-jet hover:bg-soft/85 active:bg-soft/75",
   secondary: "border border-control text-soft hover:border-soft hover:bg-navy-2 active:bg-navy-3",
   quiet: "text-soft hover:bg-navy-2 active:bg-navy-3",
 };

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Reveal } from "@/components/motion/marks";
 import { ButtonLink } from "@/components/ui/button";
+import { Name } from "@/components/ui/name";
 import { Container, DatumLine } from "@/components/ui/section";
 import type { Dictionary } from "@/lib/dictionary";
 import { expertiseNav, routes, type Locale, type RouteKey } from "@/lib/routes";
@@ -22,17 +24,26 @@ function Column({ title, children }: { title: string; children: ReactNode }) {
 export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
   return (
     <footer>
-      <section aria-labelledby="footer-cta" className="bg-navy-1 py-section-tight">
-        <Container className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
-          <div className="max-w-2xl">
-            <h2 id="footer-cta" className="text-h2">
-              {text.cta.title}
-            </h2>
-            <p className="mt-4 text-lead text-muted">{text.cta.lead}</p>
-          </div>
-          <ButtonLink href={routes.contact[locale]} size="lg" arrow className="max-sm:w-full">
-            {text.cta.action}
-          </ButtonLink>
+      <section
+        aria-labelledby="footer-cta"
+        className="bg-jet-soft bg-[radial-gradient(70%_160%_at_78%_100%,var(--color-navy-1),transparent)] py-section-tight"
+      >
+        <Container>
+          <Reveal className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
+            <div className="max-w-2xl">
+              <h2 id="footer-cta" data-reveal="lines" className="text-h2">
+                {text.cta.title}
+              </h2>
+              <p data-reveal className="mt-4 text-lead text-muted">
+                {text.cta.lead}
+              </p>
+            </div>
+            <div data-reveal className="max-sm:w-full">
+              <ButtonLink href={routes.contact[locale]} size="lg" arrow className="max-sm:w-full">
+                {text.cta.action}
+              </ButtonLink>
+            </div>
+          </Reveal>
         </Container>
       </section>
 
@@ -48,7 +59,9 @@ export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
               {expertiseNav.map((key) => (
                 <li key={key}>
                   <Link href={routes[key][locale]} className={linkClass}>
-                    {text.routes[key]}
+                    <span>
+                      <Name>{text.routes[key]}</Name>
+                    </span>
                   </Link>
                 </li>
               ))}
@@ -69,7 +82,7 @@ export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
 
           <div className="col-span-2 sm:col-span-1">
             <Column title={text.routes.contact}>
-              <a href={site.phone.href} dir="ltr" className="flex min-h-11 w-fit items-center text-h3 font-medium hover:text-ice">
+              <a href={site.phone.href} dir="ltr" className="flex min-h-11 w-fit items-center text-h3 font-medium link-line decoration-transparent">
                 {site.phone.label}
               </a>
               <a href={site.email.href} className="flex min-h-11 w-fit items-center link-line">
@@ -94,7 +107,11 @@ export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
           </div>
         </div>
 
-        <DatumLine className="mt-12" />
+        <Reveal className="mt-12">
+          <div data-reveal="rule">
+            <DatumLine />
+          </div>
+        </Reveal>
 
         <div className="mt-6 flex flex-col gap-x-10 gap-y-4 text-small text-muted lg:flex-row lg:items-center lg:justify-between">
           <p>© {new Date().getFullYear()} Monoblok</p>

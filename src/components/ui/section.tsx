@@ -1,10 +1,10 @@
 import clsx from "clsx";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
-type Tone = "jet" | "navy" | "raised";
+type Tone = "jet" | "soft" | "raised";
 type Space = "normal" | "tight" | "none";
 
-const tones: Record<Tone, string> = { jet: "bg-jet", navy: "bg-navy-1", raised: "bg-navy-2" };
+const tones: Record<Tone, string> = { jet: "bg-jet", soft: "bg-jet-soft", raised: "bg-jet-raised" };
 const spaces: Record<Space, string> = { normal: "py-section", tight: "py-section-tight", none: "" };
 
 export function Container({ className, ...props }: ComponentPropsWithoutRef<"div">) {

@@ -1,6 +1,6 @@
 # Monoblok website
 
-Next.js 15 (App Router), TypeScript, Tailwind CSS 4 and Framer Motion.
+Next.js 15 (App Router), TypeScript, Tailwind CSS 4, GSAP, Lenis and three.js.
 
 ```bash
 npm install
@@ -16,16 +16,33 @@ npm run build && npm start
 | `src/app/globals.css` | Design tokens: colour, type, spacing |
 | `src/components/ui` | Button, Card, Slab, Section, fields |
 | `src/components/layout` | Navbar, mobile menu, footer, page hero |
+| `src/components/motion` | Smooth scrolling and scroll entrances |
 | `src/lib/dictionary.ts` | All text, in three languages |
+| `src/lib/floor-systems.ts` | Text of the four floor systems |
 | `src/lib/routes.ts` | All URLs and menus |
 | `src/components/layout/logo.tsx` | The official white logo |
 | `src/components/three/hero` | Live 3D hero |
-| `src/components/three/floor` | Interactive floor cross-section |
+| `src/components/three/floor` | Interactive floor systems |
 
-## Floor cross-section
+## Motion
 
-`FloorViewer` loads its scene after the first scroll, close to the section. It rotates by mouse, touch and arrow keys.
-A vertical swipe on a phone still scrolls the page. The same rules as the hero decide who sees the still picture.
+`page-motion.tsx` loads after the page is interactive. It runs Lenis, ScrollTrigger and all tweens on GSAP's clock.
+Server components only mark what should move:
+
+```tsx
+<Reveal>
+  <h2 data-reveal="lines">Heading, line by line</h2>
+  <p data-reveal>Rises and fades</p>
+</Reveal>
+```
+
+Touch screens keep their native scrolling. With reduced motion, or without scripts, everything is simply there.
+
+## Floor systems
+
+`FloorViewer` shows Monoblok's four systems: coating, X-COAT, polishing and floor concrete. The scene loads after the
+first scroll, close to the section. It turns by mouse, touch and arrow keys, and a vertical swipe still scrolls the page.
+With reduced motion it stays interactive, but the camera does not travel. How the model is made: `assets/floor/README.md`.
 
 ## 3D hero
 

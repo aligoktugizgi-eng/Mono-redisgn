@@ -55,7 +55,7 @@ export function MobileMenu({ ref, locale, text, pathname }: MobileMenuProps) {
                     <Link
                       href={routes[key][locale]}
                       aria-current={active ? "page" : undefined}
-                      className={clsx(row, active && "text-ice")}
+                      className={clsx(row, active ? "text-soft" : "text-soft/70")}
                     >
                       {text.routes[key]}
                     </Link>
@@ -65,7 +65,7 @@ export function MobileMenu({ ref, locale, text, pathname }: MobileMenuProps) {
               return (
                 <li key={key}>
                   <details className="group">
-                    <summary className={clsx(row, "cursor-pointer list-none justify-between [&::-webkit-details-marker]:hidden", active && "text-ice")}>
+                    <summary className={clsx(row, "cursor-pointer list-none justify-between [&::-webkit-details-marker]:hidden", active ? "text-soft" : "text-soft/70")}>
                       {text.routes[key]}
                       <ChevronIcon className="text-muted transition-[rotate] duration-200 group-open:rotate-180" />
                     </summary>

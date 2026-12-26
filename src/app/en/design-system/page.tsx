@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PageHero } from "@/components/layout/page-hero";
-import { Reveal } from "@/components/motion/reveal";
+import { Reveal } from "@/components/motion/marks";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, Figure, LinkCard, Slab } from "@/components/ui/card";
 import { TextArea, TextField } from "@/components/ui/field";
@@ -14,18 +14,19 @@ const text = dictionaries.en;
 
 const ground = [
   { name: "jet", hex: "#050505", use: "Page background", bg: "bg-jet" },
-  { name: "jet-soft", hex: "#0A0A0A", use: "Inputs", bg: "bg-jet-soft" },
-  { name: "navy-1", hex: "#0A1628", use: "Cards, bands", bg: "bg-navy-1" },
-  { name: "navy-2", hex: "#0F1C2E", use: "Raised cards", bg: "bg-navy-2" },
-  { name: "navy-3", hex: "#152238", use: "Hover, top level", bg: "bg-navy-3" },
+  { name: "jet-soft", hex: "#0A0A0A", use: "Cards, bands, inputs", bg: "bg-jet-soft" },
+  { name: "jet-raised", hex: "#0F0F0F", use: "Raised cards", bg: "bg-jet-raised" },
+  { name: "navy-1", hex: "#0A1628", use: "Soft glow, top card", bg: "bg-navy-1" },
+  { name: "navy-2", hex: "#0F1C2E", use: "Picked and hovered", bg: "bg-navy-2" },
+  { name: "navy-3", hex: "#1A2740", use: "Pressed, text selection", bg: "bg-navy-3" },
 ];
 
 const marks = [
-  { name: "soft", hex: "#E8EEF5", use: "Main text, primary button", bg: "bg-soft" },
-  { name: "muted", hex: "#9AABC0", use: "Supporting text", bg: "bg-muted" },
-  { name: "ice", hex: "#86C5DE", use: "Focus, current page, hover line", bg: "bg-ice" },
-  { name: "control", hex: "#64799A", use: "Input and button outlines", bg: "bg-control" },
-  { name: "line", hex: "#1C2B42", use: "Dividers", bg: "bg-line" },
+  { name: "soft", hex: "#E9EAEC", use: "Text, main button, focus", bg: "bg-soft" },
+  { name: "muted", hex: "#9C9FA5", use: "Supporting text", bg: "bg-muted" },
+  { name: "control", hex: "#767A81", use: "Input and button outlines", bg: "bg-control" },
+  { name: "line-strong", hex: "#34363A", use: "Datum line, samples", bg: "bg-line-strong" },
+  { name: "line", hex: "#1D1E20", use: "Dividers", bg: "bg-line" },
 ];
 
 const type = [
@@ -43,7 +44,7 @@ const spacing = [
 
 function Swatches({ items }: { items: typeof ground }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+    <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
       {items.map((item) => (
         <li key={item.name}>
           <div className={`h-28 rounded-cut border border-line lg:h-36 ${item.bg}`} />
@@ -77,8 +78,8 @@ export default function DesignSystemPage() {
       <Section id="colour" aria-labelledby="colour-title">
         <SectionHeading
           id="colour-title"
-          title="Jet black ground, navy surfaces"
-          lead="Height is shown by a lighter navy, never by a shadow. Soft white is kept for text and one main action per view."
+          title="Jet black throughout, navy only on touch"
+          lead="Three depths of black carry the page. Navy appears when something is picked, hovered or pressed, and stays close to black. Soft white is kept for text and one main action per view."
         />
         <Swatches items={ground} />
         <div className="mt-12">
@@ -86,7 +87,7 @@ export default function DesignSystemPage() {
         </div>
       </Section>
 
-      <Section tone="navy" aria-labelledby="type-title">
+      <Section tone="soft" aria-labelledby="type-title">
         <SectionHeading
           id="type-title"
           title="One typeface, set wide for headings"
@@ -171,9 +172,11 @@ export default function DesignSystemPage() {
         <Reveal>
           <Slab className="sm:grid-cols-2 lg:grid-cols-3">
             {expertiseNav.slice(0, 6).map((key) => (
-              <LinkCard key={key} href={routes[key].en} title={text.routes[key]}>
-                {text.expertise[key]}
-              </LinkCard>
+              <div key={key} data-reveal className="grid">
+                <LinkCard href={routes[key].en} title={text.routes[key]}>
+                  {text.expertise[key]}
+                </LinkCard>
+              </div>
             ))}
           </Slab>
         </Reveal>
@@ -190,7 +193,7 @@ export default function DesignSystemPage() {
         <SectionHeading
           id="space-title"
           title="Spacing scales with the screen"
-          lead="Three named steps set the rhythm of every page. Sections come in three tones: jet, navy and raised, which this band uses."
+          lead="Three named steps set the rhythm of every page. Sections come in three tones: jet, soft and raised, which this band uses."
         />
         <ul className="grid gap-6">
           {spacing.map((step) => (

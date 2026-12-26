@@ -3,24 +3,37 @@
 import clsx from "clsx";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Quiet } from "@/components/three/quiet";
 import { buttonStyles } from "@/components/ui/button";
-import { layerIds, type FloorText, type LayerId } from "@/lib/floor-layers";
-import { detectQuality, type Quality } from "@/lib/three-support";
+import { Slab } from "@/components/ui/card";
+import { ArrowIcon } from "@/components/ui/icons";
+import { Name } from "@/components/ui/name";
+import { stars, systemIds, type FloorText, type SystemId } from "@/lib/floor-systems";
+import { detectQuality, prefersReducedMotion, type Quality } from "@/lib/three-support";
+import { useConnector } from "./connector";
 
 const FloorScene = dynamic(() => import("./floor-scene"), { ssr: false });
 
 type View = "still" | "loading" | "live";
 
-export function FloorViewer({ text, children }: { text: FloorText; children: ReactNode }) {
+interface FloorViewerProps {
+  text: FloorText;
+  /** Name and page of each system, from the site's own menu. */
+  systems: Record<SystemId, { name: string; href: string }>;
+}
+
+export function FloorViewer({ text, systems }: FloorViewerProps) {
   const surface = useRef<HTMLDivElement>(null);
   const [quality, setQuality] = useState<Quality | null>(null);
+  const [calm, setCalm] = useState(false);
   const [view, setView] = useState<View>("still");
   const [entered, setEntered] = useState(false);
-  const [exploded, setExploded] = useState(true);
-  const [selected, setSelected] = useState<LayerId | null>(null);
   const [touched, setTouched] = useState(false);
+  const [exploded, setExploded] = useState(true);
+  const [{ system, row }, setShown] = useState<{ system: SystemId; row: number }>({ system: "coating", row: stars.coating });
+  const { frame, line, onOutline } = useConnector(row, calm);
 
   // Load shortly before the section is reached. Start the entrance once it is in view.
   useEffect(() => {
@@ -28,6 +41,7 @@ export function FloorViewer({ text, children }: { text: FloorText; children: Rea
     if (!element) return;
     const load = () => {
       const found = detectQuality();
+      setCalm(prefersReducedMotion());
       setQuality(found);
       if (found) setView("loading");
     };
@@ -63,119 +77,233 @@ export function FloorViewer({ text, children }: { text: FloorText; children: Rea
     setView("still");
     setQuality(null);
   }, []);
+  const onGrab = useCallback(() => setTouched(true), []);
+  const pick = useCallback((next: number) => setShown((now) => ({ ...now, row: next })), []);
   const live = view === "live";
+  const { layers } = text.systems[system];
 
   return (
-    <div className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,23rem)] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] xl:gap-x-14">
-      <div className="lg:col-start-2">{children}</div>
-      <div className="relative -mx-gutter mt-4 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:ms-[calc(var(--spacing-gutter)*-1)] lg:me-0 lg:mt-0 lg:self-center">
-        <div
-          ref={surface}
-          role={live ? "group" : undefined}
-          aria-label={live ? text.viewer : undefined}
-          tabIndex={live ? 0 : undefined}
-          data-floor-3d={view}
-          onPointerDown={() => setTouched(true)}
-          className={clsx(
-            "relative h-[min(64svh,30rem)] rounded-cut select-none lg:h-[min(76svh,50rem)]",
-            "bg-[radial-gradient(closest-side,var(--color-navy-1),transparent)]",
-            live && "touch-pan-y cursor-grab active:cursor-grabbing",
-          )}
-        >
-          <Image
-            src="/images/floor-layers.webp"
-            alt={text.image}
-            fill
-            sizes="(min-width: 64rem) 46rem, 100vw"
-            draggable={false}
-            className={clsx("object-contain transition-opacity duration-700", live && "opacity-0")}
-          />
-          {quality && (
-            <div className={clsx("absolute inset-0 transition-opacity duration-700", live ? "opacity-100" : "opacity-0")}>
-              <Quiet onFail={onLost}>
-                <FloorScene
-                  quality={quality}
-                  surface={surface}
-                  selected={selected}
-                  exploded={exploded}
-                  entered={entered && live}
-                  onSelect={setSelected}
-                  onReady={onReady}
-                  onLost={onLost}
-                />
-              </Quiet>
-            </div>
-          )}
-        </div>
-
-        <div
-          className={clsx(
-            "flex min-h-11 items-center justify-between gap-4 px-gutter transition-opacity duration-500",
-            live ? "opacity-100" : "invisible opacity-0",
-          )}
-        >
-          <p className={clsx("text-small text-muted transition-opacity duration-500", touched && "opacity-0")}>{text.hint}</p>
-          <button
-            type="button"
-            onClick={() => setExploded((value) => !value)}
-            className={buttonStyles({ variant: "secondary" })}
-          >
-            {exploded ? text.assemble : text.explode}
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-6 min-w-0 lg:col-start-2 lg:mt-8">
-        <ol
-          aria-label={text.list}
-          className="-mx-gutter flex snap-x gap-2 overflow-x-auto px-gutter pb-2 [scrollbar-width:none] lg:mx-0 lg:block lg:border-t lg:border-line lg:px-0 lg:pb-0"
-        >
-          {layerIds.map((id) => {
-            const active = selected === id;
-            return (
-              <li key={id} className="shrink-0 snap-start scroll-ms-5 lg:border-b lg:border-line">
-                <button
-                  type="button"
-                  aria-pressed={active}
-                  onClick={(event) => {
-                    setSelected(active ? null : id);
-                    event.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-                  }}
-                  className={clsx(
-                    "relative flex min-h-11 w-full items-center rounded-cut border px-4 text-start font-medium transition-colors duration-200",
-                    "lg:rounded-none lg:border-0 lg:px-0 lg:text-[1.0625rem]",
-                    "lg:before:me-0 lg:before:h-px lg:before:w-0 lg:before:bg-ice lg:before:transition-[width,margin] lg:before:duration-300 lg:before:ease-level",
-                    active
-                      ? "border-ice text-soft lg:before:me-4 lg:before:w-8"
-                      : "border-line-strong text-muted hover:text-soft",
-                  )}
-                >
-                  {text.layers[id].name}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-
-        {/* Every text shares one grid cell, so the height never changes. */}
-        <div aria-live="polite" className="mt-5 grid lg:mt-6">
-          <p className={clsx("text-muted transition-opacity duration-300 [grid-area:1/1]", selected && "invisible opacity-0")}>
-            {text.prompt}
-          </p>
-          {layerIds.map((id) => (
-            <p
+    <div ref={frame} data-reveal-block className="relative -mx-gutter lg:mx-0">
+      <Slab role="group" aria-label={text.systemsLabel} className="mb-[3px] grid-cols-2 max-lg:rounded-none lg:grid-cols-4 lg:rounded-b-none">
+        {systemIds.map((id) => {
+          const active = id === system;
+          return (
+            <button
               key={id}
+              type="button"
+              data-reveal
+              aria-pressed={active}
+              onClick={() => setShown({ system: id, row: stars[id] })}
               className={clsx(
-                "text-soft transition-opacity duration-300 [grid-area:1/1]",
-                selected !== id && "invisible opacity-0",
+                "relative px-gutter py-4 text-start transition-colors duration-300 focus-visible:outline-offset-[-4px] lg:px-8 lg:py-6",
+                active ? "bg-navy-1" : "bg-jet-soft hover:bg-jet-raised",
               )}
             >
-              {text.layers[id].text}
-            </p>
-          ))}
+              <span
+                aria-hidden="true"
+                className={clsx(
+                  "absolute inset-x-0 top-0 h-px origin-left bg-soft transition-[scale] duration-700 ease-level rtl:origin-right",
+                  active ? "scale-x-100" : "scale-x-0",
+                )}
+              />
+              <span className={clsx("block leading-snug font-medium transition-colors duration-300", active ? "text-soft" : "text-soft/75")}>
+                <Name>{systems[id].name}</Name>
+              </span>
+              <span className="mt-1 block text-small text-muted">{text.systems[id].tag}</span>
+            </button>
+          );
+        })}
+      </Slab>
+
+      <Slab className="max-lg:rounded-none lg:grid-cols-5 lg:rounded-t-none">
+        <div
+          data-floor-panel
+          className="@container-[size] relative h-[min(56svh,28rem)] overflow-hidden bg-jet-soft md:h-[min(58svh,38rem)] lg:col-span-3 lg:h-auto lg:min-h-[clamp(33rem,66svh,44rem)]"
+        >
+          <div
+            ref={surface}
+            role={live ? "group" : undefined}
+            aria-label={live ? text.viewer : undefined}
+            tabIndex={live ? 0 : undefined}
+            data-floor-3d={view}
+            className={clsx(
+              "absolute inset-0 select-none focus-visible:outline-offset-[-4px]",
+              live && "cursor-grab touch-pan-y active:cursor-grabbing",
+            )}
+          >
+            <Stills system={system} alt={text.systems[system].image} hidden={live} />
+            {quality && (
+              <div className={clsx("absolute inset-0 transition-opacity duration-1000", live ? "opacity-100" : "opacity-0")}>
+                <Quiet onFail={onLost}>
+                  <FloorScene
+                    quality={quality}
+                    surface={surface}
+                    system={system}
+                    row={row}
+                    exploded={exploded}
+                    entered={live && entered}
+                    calm={calm}
+                    onSelect={pick}
+                    onGrab={onGrab}
+                    onOutline={onOutline}
+                    onReady={onReady}
+                    onLost={onLost}
+                  />
+                </Quiet>
+              </div>
+            )}
+          </div>
+
+          {/* The button stays on the left in every language: the broken corner is on the right. */}
+          <div
+            className={clsx(
+              "pointer-events-none absolute inset-x-0 bottom-0 flex flex-row-reverse items-center justify-between gap-4 px-gutter pb-4 transition-opacity duration-700 lg:px-8 lg:pb-7 rtl:flex-row",
+              live ? "opacity-100" : "invisible opacity-0",
+            )}
+          >
+            <p className={clsx("text-small text-muted transition-opacity duration-500", touched && "opacity-0")}>{text.hint}</p>
+            <button
+              type="button"
+              onClick={() => setExploded((value) => !value)}
+              className={clsx(buttonStyles({ variant: "secondary" }), "pointer-events-auto shrink-0 bg-jet-soft/70")}
+            >
+              {exploded ? text.assemble : text.explode}
+            </button>
+          </div>
         </div>
-        <p className="mt-5 text-small text-muted">{text.scale}</p>
-      </div>
+
+        <div className="slab lg:col-span-2 lg:grid-rows-[auto_1fr]">
+          <ol aria-label={text.list} className="slab grid-cols-4 lg:grid-cols-1">
+            {layers.map((layer, index) => {
+              const active = index === row;
+              return (
+                <li key={index} data-reveal className="grid">
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => pick(index)}
+                    className={clsx(
+                      "relative flex flex-col items-center gap-2.5 px-1 py-4 text-center transition-colors duration-300 focus-visible:outline-offset-[-4px]",
+                      "lg:flex-row-reverse lg:justify-between lg:gap-6 lg:px-8 lg:py-5 lg:text-start",
+                      active ? "bg-navy-1" : "bg-jet-soft hover:bg-jet-raised",
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={clsx(
+                        "absolute inset-x-0 bottom-0 h-px origin-left bg-soft/70 transition-[scale] duration-700 ease-level rtl:origin-right",
+                        active ? "scale-x-100" : "scale-x-0",
+                      )}
+                    />
+                    <Sample system={system} row={index} />
+                    <span className={clsx("text-small font-medium lg:hidden", active ? "text-soft" : "text-muted")}>{layer.short}</span>
+                    {/* A new system brings new rows. The key restarts their entrance. */}
+                    <span key={system} className="hidden animate-rise lg:block" style={{ animationDelay: `${index * 60}ms` }}>
+                      <span className="block text-[1.0625rem] font-medium text-soft">{layer.name}</span>
+                      <span className="mt-0.5 block text-small text-muted">{layer.role}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div data-reveal className="flex flex-col justify-between gap-7 bg-jet-soft px-gutter py-7 lg:px-8 lg:py-8">
+            {/* Every text shares one grid cell, so the height never changes. */}
+            <div aria-live="polite" className="grid">
+              {systemIds.flatMap((id) =>
+                text.systems[id].layers.map((layer, index) => {
+                  const shown = id === system && index === row;
+                  return (
+                    <div
+                      key={`${id}-${index}`}
+                      className={clsx(
+                        "[grid-area:1/1] *:transition-[opacity,translate] *:duration-500 *:ease-level",
+                        shown
+                          ? "*:nth-2:delay-75 *:nth-3:delay-150"
+                          : "invisible *:translate-y-3 *:opacity-0 *:duration-0",
+                      )}
+                    >
+                      <h3 className="text-h3">{layer.name}</h3>
+                      <p className="mt-1 text-small text-muted lg:hidden">{layer.role}</p>
+                      <p className="mt-3 text-muted">{layer.text}</p>
+                    </div>
+                  );
+                }),
+              )}
+            </div>
+            <div>
+              <Link
+                href={systems[system].href}
+                className="group/link inline-flex min-h-11 items-center gap-3 font-medium text-soft"
+              >
+                <span className="link-line">
+                  {text.open}
+                  <span className="sr-only">: {systems[system].name}</span>
+                </span>
+                <ArrowIcon className="shrink-0 text-muted transition-[translate,color] duration-300 group-hover/link:translate-x-1 group-hover/link:text-soft rtl:group-hover/link:-translate-x-1" />
+              </Link>
+              <p className="mt-3 text-small text-muted">{text.scale}</p>
+            </div>
+          </div>
+        </div>
+      </Slab>
+
+      <svg
+        aria-hidden="true"
+        className={clsx(
+          "pointer-events-none absolute inset-0 hidden size-full text-soft/70 transition-opacity duration-1000 lg:block",
+          live && entered ? "opacity-100 delay-[1.8s]" : "opacity-0",
+        )}
+      >
+        <g ref={line} fill="none" stroke="currentColor" className="transition-opacity duration-300">
+          <path />
+          <circle r="2.5" fill="currentColor" stroke="none" />
+        </g>
+      </svg>
     </div>
+  );
+}
+
+/** Pictures of the same model, for the moments before the 3D is ready and for devices without it. */
+function Stills({ system, alt, hidden }: { system: SystemId; alt: string; hidden: boolean }) {
+  const [loaded, setLoaded] = useState<readonly SystemId[]>([]);
+  const [shown, setShown] = useState<SystemId>("coating");
+  // The last picture stays until the next one has arrived.
+  useEffect(() => {
+    if (loaded.includes(system)) setShown(system);
+  }, [loaded, system]);
+  const wanted = systemIds.filter((id) => id === "coating" || id === shown || (id === system && !hidden));
+
+  return wanted.map((id) => (
+    <Image
+      key={id}
+      src={`/images/floor-${id}.webp`}
+      alt={id === shown ? alt : ""}
+      width={1800}
+      height={1500}
+      sizes="(min-width: 64rem) 62rem, 150vw"
+      draggable={false}
+      onLoad={() => setLoaded((now) => (now.includes(id) ? now : [...now, id]))}
+      className={clsx(
+        // The middle square, four fifths of its height, always fits the panel, exactly like the 3D view.
+        "pointer-events-none absolute top-1/2 left-1/2 h-[125cqmin] w-auto max-w-none -translate-1/2 transition-opacity duration-700",
+        (hidden || id !== shown) && "opacity-0",
+      )}
+    />
+  ));
+}
+
+/** A cut of the real material, from one sheet of sixteen. */
+function Sample({ system, row }: { system: SystemId; row: number }) {
+  const { length } = systemIds;
+  return (
+    <span
+      aria-hidden="true"
+      className="size-9 shrink-0 rounded-cut border border-line-strong bg-[url(/images/floor-samples.webp)] bg-[length:400%_400%] lg:size-11"
+      style={{
+        backgroundPosition: `${(row / 3) * 100}% ${(systemIds.indexOf(system) / (length - 1)) * 100}%`,
+      }}
+    />
   );
 }

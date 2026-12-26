@@ -4,3 +4,8 @@ out
 next-env.d.ts
 *.tsbuildinfo
 .env*
+
+# Made by the scripts in assets/
+assets/floor/raw.glb
+assets/floor/fracture.npz
+__pycache__
