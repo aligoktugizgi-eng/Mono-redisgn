@@ -30,13 +30,13 @@ export interface System {
 export const wide: View = { az: 0.62, pol: 1.1, dist: 7.9, x: 0, y: 0.77, z: 0 };
 /** The finished floor, layers together. */
 export const whole: Partial<View> = { pol: 1.15, dist: 7.3, x: 0, y: 0.3, z: 0 };
-/** Low and close to the broken corner. The entrance starts here. */
-export const opening: View = { az: 1.42, pol: 1.4, dist: 4.5, x: 0.42, y: 0.3, z: 0.34 };
+/** Low and close, with the broken corner in the left third. The entrance starts here. */
+export const opening: View = { az: 1.42, pol: 1.4, dist: 4.5, x: 0.3, y: 0.3, z: 0 };
 /** Each part from its best side. The whole model stays in the panel, slow travel included. */
 export const shots: Record<PartId, Partial<View>> = {
   topcoat: { az: 0.36, pol: 0.96, dist: 7.65, x: 0, y: 0.94, z: 0 },
   coating: { az: 0.8, pol: 1.17, dist: 7.6, x: 0.02, y: 0.8, z: -0.03 },
-  primer: { az: 0.46, pol: 1.0, dist: 7.6, x: 0, y: 0.79, z: 0 },
+  primer: { az: 0.46, pol: 1.0, dist: 7.65, x: 0, y: 0.84, z: 0 },
   base: { az: 0.95, pol: 1.22, dist: 7.3, x: 0.05, y: 0.7, z: -0.07 },
   underlay: { az: 0.44, pol: 1.26, dist: 7.35, x: 0, y: 0.62, z: 0 },
 };

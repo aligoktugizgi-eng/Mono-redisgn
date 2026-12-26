@@ -2,7 +2,7 @@
 
 import { useGLTF, useTexture } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Color, CustomToneMapping, MathUtils, Raycaster, Vector2, Vector3, type PerspectiveCamera } from "three";
 import type { SystemId } from "@/lib/floor-systems";
 import { gsap, ScrollTrigger, scrollMotionOk, useGSAP } from "@/lib/gsap";
@@ -66,7 +66,7 @@ interface StageProps extends FloorSceneProps {
 
 function Stage(props: StageProps) {
   const { quality, surface, system, row, exploded, entered, calm } = props;
-  const { gl, scene, size, frameloop, invalidate } = useThree();
+  const { gl, scene, size, viewport, frameloop, invalidate } = useThree();
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const floor = useFloor(quality);
   const director = useMemo(() => new Director(floor, invalidate, calm), [floor, invalidate, calm]);
@@ -87,7 +87,16 @@ function Stage(props: StageProps) {
   useEffect(() => {
     if (entered) director.enter();
   }, [director, entered]);
-  useEffect(() => invalidate(), [size, frameloop, invalidate]);
+  useEffect(() => invalidate(), [frameloop, invalidate]);
+
+  const now = useRef({ frames: 0, slow: 0, reduced: false, flowing: false, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
+  // A new size or resolution empties the canvas, so draw again before the browser can show that.
+  useLayoutEffect(() => {
+    if (now.current.frames < 4) return;
+    director.frame(camera, size.width / size.height);
+    gl.render(scene, camera);
+    invalidate();
+  }, [director, gl, scene, camera, size, viewport.dpr, invalidate]);
 
   useEffect(() => {
     let current = true;
@@ -148,7 +157,6 @@ function Stage(props: StageProps) {
     { dependencies: [director, calm] },
   );
 
-  const now = useRef({ frames: 0, slow: 0, reduced: false, flowing: false, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
   const corner = useMemo(() => new Vector3(), []);
 
   useFrame((_, delta) => {
@@ -159,8 +167,10 @@ function Stage(props: StageProps) {
     // Slow devices first get fewer pixels, then the still picture.
     if (state.flowing && state.frames > 8 && delta < 0.5) {
       state.slow = Math.max(0, state.slow + (delta > 1 / 22 ? 1 : -0.5));
-      if (state.slow > 60) props.onLost();
-      else if (state.slow > 24 && !state.reduced) {
+      if (state.slow > 60) {
+        state.slow = 0;
+        props.onLost();
+      } else if (state.slow > 24 && !state.reduced) {
         state.reduced = true;
         state.slow = 0;
         props.onSlow();

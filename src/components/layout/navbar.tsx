@@ -103,7 +103,10 @@ export function Navbar({ locale, text }: { locale: Locale; text: NavText }) {
                       aria-expanded={panel}
                       aria-controls="expertise-panel"
                       aria-label={text.nav.submenu}
-                      onClick={() => setPanel((open) => !open)}
+                      // Hovering has already opened it for a mouse, so only touch and keyboard toggle.
+                      onClick={({ nativeEvent }) =>
+                        setPanel((open) => (nativeEvent as PointerEvent).pointerType === "mouse" || !open)
+                      }
                       className="-me-3 grid size-9 place-items-center text-muted transition-colors hover:text-soft"
                     >
                       <ChevronIcon className={clsx("size-4 transition-[rotate] duration-200", panel && "rotate-180")} />

@@ -73,9 +73,10 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
   }, []);
 
   const onReady = useCallback(() => setView("live"), []);
+  // The still picture fades in over the last frame, and only then does the scene go.
   const onLost = useCallback(() => {
     setView("still");
-    setQuality(null);
+    setTimeout(() => setQuality(null), 1000);
   }, []);
   const onGrab = useCallback(() => setTouched(true), []);
   const pick = useCallback((next: number) => setShown((now) => ({ ...now, row: next })), []);
