@@ -39,7 +39,7 @@ export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
       <Container className="pt-section-tight pb-8">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-[1.5fr_1fr_0.9fr_1.3fr] lg:gap-x-12">
           <div className="col-span-2 lg:col-span-1">
-            <Logo className="text-[1.75rem]" />
+            <Logo />
             <p className="mt-5 max-w-sm text-muted">{text.footer.about}</p>
           </div>
 

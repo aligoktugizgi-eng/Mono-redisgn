@@ -18,7 +18,7 @@ npm run build && npm start
 | `src/components/layout` | Navbar, mobile menu, footer, page hero |
 | `src/lib/dictionary.ts` | All text, in three languages |
 | `src/lib/routes.ts` | All URLs and menus |
-| `src/components/layout/logo.tsx` | Temporary wordmark, to be replaced by the official logo |
+| `src/components/layout/logo.tsx` | The official white logo |
 | `src/components/three/hero` | Live 3D hero |
 
 ## 3D hero

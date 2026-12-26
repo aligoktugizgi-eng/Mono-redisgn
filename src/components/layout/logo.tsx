@@ -1,14 +1,19 @@
+import Image from "next/image";
+
 /**
- * Temporary wordmark set in the site typeface.
- * Replace the contents with the official Monoblok logo: every use reads from this file.
+ * The official white logo from monoblok.com.tr. The file is 300px wide,
+ * so keep it at 150px or less to stay sharp on high-density screens.
  */
 export function Logo({ className = "" }: { className?: string }) {
   return (
-    <span
-      dir="ltr"
-      className={`inline-block text-[1.375rem] leading-none font-bold tracking-[-0.03em] [font-stretch:125%] ${className}`}
-    >
-      Monoblok
-    </span>
+    <Image
+      src="/images/monoblok-logo-white.png"
+      alt="Monoblok"
+      width={300}
+      height={77}
+      unoptimized
+      loading="eager"
+      className={`h-auto w-[148px] ${className}`}
+    />
   );
 }

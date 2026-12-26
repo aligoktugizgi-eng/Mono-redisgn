@@ -19,7 +19,7 @@ function AislePicture() {
   const { props: tall } = getImageProps({ ...common, src: "/images/aisle-tall.webp", width: 960, height: 1440 });
   return (
     <picture>
-      <source media="(orientation: landscape)" srcSet={wide.srcSet} sizes="100vw" />
+      <source media="(orientation: landscape)" srcSet={wide.srcSet ?? wide.src} sizes="100vw" />
       <img
         {...tall}
         alt=""
