@@ -3,12 +3,13 @@
  *
  * Real floors look real because long ceiling lights stretch across them. Each light here is a
  * rectangle in space: a surface finds where its reflection lands and how far the finish blurs it.
- * Layers shade each other the same way, so shadows soften with height and never show pixels.
- * There is no environment map, no shadow map and no extra pass, which keeps phones fast.
+ * Layers shade and mirror each other the same way, so shadows soften with height and never show
+ * pixels. There is no environment map, no shadow map and no extra pass, which keeps phones fast.
+ *
+ * Positions, sizes and strengths are those of the path-traced picture in assets/floor/reference.py.
  */
 export const studio = /* glsl */ `
   #define HALF vec2( 1.2, 0.85 )
-  #define CEILING 5.2
 
   /** Cosine and sine of the studio's angle. The lights turn with the camera, as around a turntable. */
   uniform vec2 uRig;
@@ -16,17 +17,27 @@ export const studio = /* glsl */ `
   #if ABOVE > 0
     /** Slabs overhead: corner cut, underside, top side, how much light they stop. */
     uniform vec4 uAbove[ ABOVE ];
+    /** What their cut edges look like in a mirror. */
+    uniform vec3 uBrink[ ABOVE ];
   #endif
 
   const vec3 WHITE = vec3( 1.0, 0.985, 0.965 );
   const vec3 COOL = vec3( 0.80, 0.89, 1.0 );
-  const vec3 KEY = vec3( -0.505, 0.785, 0.359 );
-  const vec3 RIM = vec3( 0.770, 0.330, -0.546 );
+
+  // Soft key from the front left, cool light from behind on the right, a small lamp for the broken corner.
+  const vec3 KEY_AT = vec3( -3.6, 5.6, 2.2 );
+  const vec3 KEY_TO = vec3( 0.4604, -0.8372, -0.2930 );
+  const vec3 RIM_AT = vec3( 5.6, 2.4, -3.0 );
+  const vec3 RIM_TO = vec3( -0.8805, -0.1761, 0.4402 );
+  const vec3 KICK_AT = vec3( 3.6, 0.9, 5.2 );
+  const vec3 KICK_TO = vec3( -0.4818, -0.0175, -0.8761 );
+  /** The long lights of a hall: first one, spacing, height, half width. They run away from the camera. */
+  const vec4 LINES = vec4( -4.9, 3.1, 5.4, 0.10 );
 
   vec3 toRig( vec3 v ) { return vec3( uRig.x * v.x - uRig.y * v.z, v.y, uRig.y * v.x + uRig.x * v.z ); }
   vec3 fromRig( vec3 v ) { return vec3( uRig.x * v.x + uRig.y * v.z, v.y, uRig.x * v.z - uRig.y * v.x ); }
 
-  /** Share of a soft spot of size h that lies past an edge d away. */
+  /** Share of a soft spot of size h that lies past an edge d away. Exactly how a rough finish spreads a line. */
   float past( float d, float h ) { return 0.5 + 0.5 * d / sqrt( d * d + h * h + 1e-7 ); }
   float band( float x, float half_, float h ) { return past( half_ - x, h ) + past( half_ + x, h ) - 1.0; }
 
@@ -39,69 +50,118 @@ export const studio = /* glsl */ `
     return s.x * s.y * s.z * s.w * past( e, e < 0.0 ? far : near );
   }
 
-  /** Light arriving at a matte point, per unit of colour. */
+  /** Light from a lamp, by angle and distance. Close things get more, as in any real studio. */
+  float lamp( vec3 l, vec3 n, vec3 to ) {
+    float d = dot( l, l );
+    l *= inversesqrt( d );
+    return max( dot( n, l ), 0.0 ) * max( - dot( l, to ), 0.0 ) / d;
+  }
+
+  /** Light arriving at an open matte point, per unit of colour. */
+  vec3 lit( vec3 p, vec3 n ) {
+    vec3 o = toRig( p );
+    vec3 m = toRig( n );
+    vec3 light = WHITE * ( 62.0 * lamp( KEY_AT - o, m, KEY_TO ) + 5.0 * lamp( KICK_AT - o, m, KICK_TO ) + 0.2 * max( n.y, 0.0 ) );
+    return ( light + COOL * ( 23.0 * lamp( RIM_AT - o, m, RIM_TO ) + 0.03 ) ) * uPower;
+  }
+
+  /** The same below other layers, with their shadows. */
   vec3 received( vec3 p, vec3 n ) {
-    vec3 key = fromRig( KEY );
-    vec3 rim = fromRig( RIM );
-    float open = 1.0;
-    float lit = 1.0;
+    vec3 o = toRig( p );
+    vec3 m = toRig( n );
+    vec3 toKey = KEY_AT - o;
+    vec3 toRim = RIM_AT - o;
+    float sky = 1.0;
+    float key = 1.0;
+    float rim = 1.0;
     #if ABOVE > 0
+      vec2 alongKey = fromRig( toKey ).xz / max( toKey.y, 0.2 );
+      vec2 alongRim = fromRig( toRim ).xz / max( toRim.y, 0.2 );
+      vec2 alongSky = fromRig( vec3( 0.0, 1.0, -0.9 ) ).xz;
       for ( int i = 0; i < ABOVE; i ++ ) {
         vec4 slab = uAbove[ i ];
         float near = max( slab.y - p.y, 0.0 );
         float far = max( slab.z - p.y, 0.0 );
-        open *= 1.0 - slab.w * onSlab( p.xz, slab.x, near, far );
-        lit *= 1.0 - slab.w * onSlab( p.xz + key.xz / key.y * 0.5 * ( near + far ), slab.x, near * 0.3, far * 0.3 );
+        float mid = 0.5 * ( near + far );
+        key *= 1.0 - slab.w * onSlab( p.xz + alongKey * mid, slab.x, near * 0.13, far * 0.13 );
+        rim *= 1.0 - slab.w * onSlab( p.xz + alongRim * mid, slab.x, near * 0.5, far * 0.5 );
+        sky *= 1.0 - slab.w * onSlab( p.xz + alongSky * mid, slab.x, near * 0.8, far * 0.8 );
       }
     #endif
-    float up = max( n.y, 0.0 );
-    vec3 light = vec3( 0.44, 0.465, 0.51 ) * ( 0.5 + 0.5 * n.y ) * mix( 1.0, open, up );
-    light += WHITE * 1.95 * max( dot( n, key ), 0.0 ) * lit;
-    light += COOL * 0.62 * max( dot( n, rim ), 0.0 ) * mix( 1.0, open, up );
+    // A slab overhead only hides what is above. Walls keep part of the sky.
+    sky = mix( 0.5 + 0.5 * sky, sky, max( n.y, 0.0 ) );
+    vec3 light = WHITE * 62.0 * lamp( toKey, m, KEY_TO ) * key;
+    light += COOL * 23.0 * lamp( toRim, m, RIM_TO ) * rim;
+    light += WHITE * 5.0 * lamp( KICK_AT - o, m, KICK_TO );
+    light += WHITE * 0.25 * clamp( ( dot( m, vec3( 0.0, 0.707, -0.707 ) ) + 0.25 ) * 1.05, 0.0, 1.0 ) * sky;
+    light += COOL * 0.035 * ( 0.6 + 0.4 * n.y ) * sky;
     return light * uPower;
   }
 
-  /** What a ray sees: ceiling lines, a key softbox, two side panels and a faint horizon. */
-  vec3 seen( vec3 p, vec3 r, float rough ) {
+  /** A square lamp in a mirror. */
+  float glint( vec3 o, vec3 d, vec3 at, vec3 to, vec2 half_, float a ) {
+    float t = dot( at - o, to ) / dot( d, to );
+    vec3 q = o + d * t - at;
+    vec3 side = normalize( vec3( to.z, 0.0, - to.x ) );
+    float s = t * ( 0.003 + a );
+    return t > 0.0 ? band( dot( q, side ), half_.x, s ) * band( dot( q, cross( to, side ) ), half_.y, s ) : 0.0;
+  }
+
+  /** The hall in a mirror: its long lights and faint daylight at the far end. Flat tops see nothing else. */
+  vec3 hall( vec3 p, vec3 r, float rough, float facing ) {
     float a = rough * rough;
     vec3 o = toRig( p );
     vec3 d = toRig( r );
-    vec3 light = COOL * 0.055 * exp( -abs( d.y - 0.05 ) * 5.0 ) + vec3( 0.010, 0.011, 0.013 );
+    float y = o.y + d.y * ( 20.0 + o.z ) / max( - d.z, 1e-3 );
+    vec3 light = vec3( 0.0060, 0.0070, 0.0086 );
+    light += COOL * 0.10 * ( 1.0 - smoothstep( -20.0 * a, 12.0 + 20.0 * a, y ) ) * smoothstep( 0.0, 0.25, - d.z );
 
-    float rise = max( d.y, 0.02 );
-    float t = ( CEILING - o.y ) / rise;
+    // Seen flat, a finish spreads light less sideways than along the line of sight.
+    float t = ( LINES.z - o.y ) / max( d.y, 0.02 );
     vec2 q = o.xz + d.xz * t;
-    float s = t * ( 0.0022 + a );
-    float lines = 0.0;
-    for ( int i = 0; i < 4; i ++ ) lines += band( q.x - ( float( i ) * 2.5 - 3.95 ), 0.11, s );
-    lines *= band( q.y + 17.0, 15.5, s );
-    vec3 above = WHITE * 14.0 * lines * exp( -t * 0.05 );
-    above += WHITE * 5.5 * band( q.x + 3.6, 1.5, s ) * band( q.y - 2.4, 1.5, s );
-    light += above * smoothstep( 0.0, 0.09 + a, d.y + a * 0.4 );
+    float s = t * ( 0.0008 + 2.0 * a * max( facing, 0.12 ) );
+    vec4 from = q.x - LINES.x - vec4( 0.0, 1.0, 2.0, 3.0 ) * LINES.y;
+    vec4 left = LINES.w - from, right = LINES.w + from;
+    float lines = 0.5 * dot( left / sqrt( left * left + s * s ) + right / sqrt( right * right + s * s ), vec4( 1.0 ) );
+    lines *= band( q.y + 16.0, 14.5, t * ( 0.004 + 2.0 * a ) );
+    return ( light + WHITE * 15.0 * lines ) * mix( 0.10, 1.0, smoothstep( -0.03 - a, 0.03 + a, d.y ) ) * uPower;
+  }
 
-    // Upright panels at both sides give every edge a clean highlight.
-    float tx = ( sign( d.x ) * 5.5 - o.x ) / ( abs( d.x ) < 1e-3 ? 1e-3 : d.x );
-    vec3 w = o + d * tx;
-    float sx = tx * ( 0.004 + a );
-    light += ( d.x > 0.0 ? COOL * 1.35 : WHITE * 0.95 ) * band( w.z + 1.0, 3.2, sx ) * band( w.y - 2.6, 1.7, sx );
+  /** The three lamps in a mirror. Rounded edges, grains and steel catch them. */
+  vec3 lamps( vec3 p, vec3 r, float rough ) {
+    float a = 2.0 * rough * rough;
+    vec3 o = toRig( p );
+    vec3 d = toRig( r );
+    vec3 light = WHITE * 34.0 * glint( o, d, KEY_AT, KEY_TO, vec2( 1.2 ), a );
+    light += COOL * 14.0 * glint( o, d, RIM_AT, RIM_TO, vec2( 0.8, 1.6 ), a );
+    light += WHITE * 9.0 * glint( o, d, KICK_AT, KICK_TO, vec2( 0.6 ), a );
     return light * uPower;
   }
 
-  /** Reflections are hidden where another layer is in the way. Resins in contact share no surface at all. */
-  float clear( vec3 p, vec3 r, float rough ) {
+  vec3 seen( vec3 p, vec3 r, float rough, float facing ) { return hall( p, r, rough, facing ) + lamps( p, r, rough ); }
+
+  /** What layers overhead do to a reflection. x: share that stays free. yzw: light from their cut edges. */
+  vec4 between( vec3 p, vec3 r, float rough ) {
     float free = 1.0;
+    vec3 brink = vec3( 0.0 );
     #if ABOVE > 0
-      float a = 0.01 + rough * rough;
+      float a = 0.004 + rough * rough;
       float rise = max( r.y, 0.04 );
       for ( int i = 0; i < ABOVE; i ++ ) {
         vec4 slab = uAbove[ i ];
         float near = max( slab.y - p.y, 0.0 ) / rise;
         float far = max( slab.z - p.y, 0.0 ) / rise;
-        float stops = max( slab.w, 0.94 - 0.94 * smoothstep( 0.004, 0.09, slab.y - p.y ) ) * step( 0.0005, slab.z - slab.y );
-        free *= 1.0 - stops * onSlab( p.xz + r.xz * 0.5 * ( near + far ), slab.x, near * a, far * a );
+        float exists = step( 0.0005, slab.z - slab.y );
+        // Resins in contact share no surface at all.
+        float apart = smoothstep( 0.004, 0.09, slab.y - p.y );
+        float under = onSlab( p.xz + r.xz * near, slab.x, near * a, near * a );
+        float over = onSlab( p.xz + r.xz * far, slab.x, far * a, far * a );
+        float wall = abs( under - over ) * exists * apart;
+        brink = mix( brink, uBrink[ i ], wall );
+        free *= ( 1.0 - max( slab.w, 0.94 - 0.94 * apart ) * exists * min( under, over ) ) * ( 1.0 - wall );
       }
     #endif
-    return free;
+    return vec4( free, brink * uPower );
   }
 
   float fresnel( float f0, float facing ) { return f0 + ( 1.0 - f0 ) * pow( 1.0 - facing, 5.0 ); }
@@ -111,11 +171,4 @@ export const studio = /* glsl */ `
     vec2 d = HALF - abs( p );
     return min( min( d.x, d.y ), ( HALF.x + HALF.y - cut - p.x - p.y ) * 0.70711 );
   }
-`;
-
-/** Fine noise below one tone step keeps long dark gradients free of bands. */
-export const finish = /* glsl */ `
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-  gl_FragColor.rgb += ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5 ) / 255.0;
 `;

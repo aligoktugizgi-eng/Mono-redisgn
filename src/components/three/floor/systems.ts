@@ -52,8 +52,8 @@ const look = (values: Partial<SheetLook> & Pick<SheetLook, "body">): SheetLook =
   ...values,
 });
 
-const clear = look({ body: new Color(0.016, 0.018, 0.022), density: 0.06, rough: 0.04, peel: new Vector2(0.005, 0), edge: 1.25 });
-const smoked = look({ body: new Color(0.0085, 0.0105, 0.0145), density: 0.55, rough: 0.2, peel: new Vector2(0.008, 0.007), edge: 0.8 });
+const clear = look({ body: new Color(0.016, 0.018, 0.022), density: 0.06, rough: 0.022, peel: new Vector2(0.0034, 0), edge: 1.25 });
+const smoked = look({ body: new Color(0.0085, 0.0105, 0.0145), density: 0.4, rough: 0.19, peel: new Vector2(0.009, 0.0026), edge: 0.5 });
 const slab: Setup = { rest: 0, lift: 0, tall: 0.44, stops: 1, joined: 0 };
 
 export const systems: Record<SystemId, System> = {
@@ -62,13 +62,13 @@ export const systems: Record<SystemId, System> = {
     rows: ["topcoat", "coating", "primer", "base"],
     parts: {
       base: slab,
-      primer: { rest: 0.44, lift: 0.39, tall: 0.03, stops: 0.42, joined: 0 },
+      primer: { rest: 0.44, lift: 0.39, tall: 0.03, stops: 0.72, joined: 0 },
       coating: { rest: 0.47, lift: 0.82, tall: 0.15, stops: 1, joined: 0 },
       topcoat: { rest: 0.62, lift: 1.3, tall: 0.045, stops: 0.1, joined: 0 },
     },
     looks: {
       primer: smoked,
-      coating: look({ body: new Color(0.0036, 0.0049, 0.0078), rough: 0.085, peel: new Vector2(0.007, 0.0008), strata: 1 }),
+      coating: look({ body: new Color(0.0036, 0.0054, 0.0098), rough: 0.055, peel: new Vector2(0.004, 0.0005), strata: 1 }),
       topcoat: clear,
     },
   },
@@ -77,7 +77,7 @@ export const systems: Record<SystemId, System> = {
     rows: ["topcoat", "coating", "primer", "base"],
     parts: {
       base: slab,
-      primer: { rest: 0.44, lift: 0.4, tall: 0.022, stops: 0.42, joined: 0 },
+      primer: { rest: 0.44, lift: 0.4, tall: 0.022, stops: 0.72, joined: 0 },
       coating: { rest: 0.462, lift: 0.86, tall: 0.115, stops: 1, joined: 1 },
       topcoat: { rest: 0.577, lift: 1.32, tall: 0.024, stops: 0.08, joined: 0 },
     },

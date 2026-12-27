@@ -6,10 +6,11 @@ import { Director } from "@/components/three/floor/director";
 import type { Surfaces } from "@/components/three/floor/materials";
 import { buildFloor, surfaceFiles } from "@/components/three/floor/model";
 import { systems } from "@/components/three/floor/systems";
+import { Lens } from "@/components/three/lens";
 import { stars, type SystemId } from "@/lib/floor-systems";
 
 const panel = new Color("#0a0a0a");
-const gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const gl = new WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
 gl.setPixelRatio(devicePixelRatio);
 gl.setSize(innerWidth, innerHeight);
 gl.toneMapping = CustomToneMapping;
@@ -22,9 +23,11 @@ const [model, ...pictures] = await Promise.all([
   ...files.map(([, file]) => loader.loadAsync(file)),
 ]);
 const surfaces = Object.fromEntries(files.map(([name], i) => [name, pictures[i] as Texture])) as unknown as Surfaces;
-const floor = buildFloor(model.scene, surfaces, 8, panel);
+const floor = buildFloor(model.scene, surfaces, 8);
+const lens = new Lens(gl, { page: panel, taps: 32, reach: 5 });
+const square = Math.min(innerWidth, innerHeight) * devicePixelRatio;
 const scene = new Scene();
-scene.background = panel;
+scene.background = new Color(0, 0, 0);
 scene.add(floor.root);
 const camera = new PerspectiveCamera(26, innerWidth / innerHeight, 0.05, 40);
 
@@ -35,7 +38,8 @@ function still(system: SystemId) {
   director.frame(camera, camera.aspect);
   camera.zoom *= 0.8;
   camera.updateProjectionMatrix();
-  gl.render(scene, camera);
+  lens.setSize(innerWidth * devicePixelRatio, innerHeight * devicePixelRatio, square * 0.8);
+  lens.render(scene, camera, director.optics, 0);
   director.dispose();
 }
 
@@ -58,7 +62,8 @@ function sample(system: SystemId, row: number) {
   camera.zoom = 1;
   camera.updateProjectionMatrix();
   floor.shared.uRig.value.set(Math.cos(0.62), Math.sin(0.62));
-  gl.render(scene, camera);
+  lens.setSize(innerWidth * devicePixelRatio, innerHeight * devicePixelRatio, square * 1.4);
+  lens.render(scene, camera, { distance: 1.3, aperture: 0 }, 0);
 }
 
 Object.assign(window, { still, sample, floor, camera, Director, systems });

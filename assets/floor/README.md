@@ -20,11 +20,15 @@ cd ../.. && npm install --no-save esbuild playwright && node assets/floor/render
 Run it again whenever the model, its materials or the opening camera view change. The page fades from the still
 to the live scene, so the two must match.
 
+`reference.py` draws the same model, light and camera with Blender's path tracer. It is the picture the live
+materials and lights are measured against.
+
 | Where (`src/components/three/floor`) | What |
 | --- | --- |
 | `systems.ts` | The four systems: layers, heights, materials, camera shots |
 | `model.ts` | Builds the model and changes it from one system to another |
 | `materials.ts`, `studio.ts` | Materials, and the studio light they reflect |
+| `../lens.ts` | What a camera adds: focus, glow, film tones, grain |
 | `rig.ts` | The camera, and turning it by hand |
 | `director.ts` | GSAP timelines: entrance, layer picks, system changes |
 

@@ -7,6 +7,7 @@ import { Color, CustomToneMapping, MathUtils, Raycaster, Vector2, Vector3, type 
 import type { SystemId } from "@/lib/floor-systems";
 import { gsap, ScrollTrigger, scrollMotionOk, useGSAP } from "@/lib/gsap";
 import type { Quality } from "@/lib/three-support";
+import { Lens } from "../lens";
 import { Director } from "./director";
 import type { Surfaces } from "./materials";
 import { buildFloor, HALF, surfaceFiles } from "./model";
@@ -14,11 +15,11 @@ import { connectHands } from "./rig";
 import { systems } from "./systems";
 
 const settings = {
-  low: { dpr: 1.5, size: "-sm", anisotropy: 4 },
-  high: { dpr: 2, size: "", anisotropy: 8 },
+  low: { dpr: 1.5, size: "-sm", anisotropy: 4, taps: 30, reach: 4 },
+  high: { dpr: 2, size: "", anisotropy: 8, taps: 40, reach: 5 },
 } satisfies Record<Quality, object>;
 
-/** Same as --color-jet-soft. The studio floor fades into it, so the canvas has no visible edge. */
+/** Same as --color-jet-soft. The corners of the picture fall off into it. */
 const PANEL = "#0a0a0a";
 
 export interface Point {
@@ -51,7 +52,7 @@ function useFloor(quality: Quality) {
   const model = useGLTF("/models/floor.glb", false, true);
   const surfaces: Surfaces = useTexture(useMemo(() => surfaceFiles(size), [size]));
   const floor = useMemo(
-    () => buildFloor(model.scene, surfaces, anisotropy, new Color(PANEL)),
+    () => buildFloor(model.scene, surfaces, anisotropy),
     [model, surfaces, anisotropy],
   );
   useEffect(() => () => floor.dispose(), [floor]);
@@ -59,18 +60,22 @@ function useFloor(quality: Quality) {
 }
 
 interface StageProps extends FloorSceneProps {
+  /** Fewer pixels, after a slow start. */
+  reduced: boolean;
   onCompiled: () => void;
   /** Frames take too long: draw fewer pixels. */
   onSlow: () => void;
 }
 
 function Stage(props: StageProps) {
-  const { quality, surface, system, row, exploded, entered, calm } = props;
+  const { quality, surface, system, row, exploded, entered, calm, reduced } = props;
   const { gl, scene, size, viewport, frameloop, invalidate } = useThree();
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const floor = useFloor(quality);
   const director = useMemo(() => new Director(floor, invalidate, calm), [floor, invalidate, calm]);
   useEffect(() => () => director.dispose(), [director]);
+  const lens = useMemo(() => new Lens(gl, { ...settings[quality], page: new Color(PANEL) }), [gl, quality]);
+  useEffect(() => () => lens.dispose(), [lens]);
 
   const latest = useRef(props);
   useEffect(() => {
@@ -89,25 +94,28 @@ function Stage(props: StageProps) {
   }, [director, entered]);
   useEffect(() => invalidate(), [frameloop, invalidate]);
 
-  const now = useRef({ frames: 0, slow: 0, reduced: false, flowing: false, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
+  const now = useRef({ time: 0, frames: 0, slow: 0, flowing: false, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
   // A new size or resolution empties the canvas, so draw again before the browser can show that.
   useLayoutEffect(() => {
+    // Screens with large pixels get extra ones inside the lens, for smooth edges.
+    const extra = quality === "high" && viewport.dpr < 1.5 && !reduced ? 1.5 : 1;
+    lens.setSize(Math.round(size.width * viewport.dpr * extra), Math.round(size.height * viewport.dpr * extra));
     if (now.current.frames < 4) return;
     director.frame(camera, size.width / size.height);
-    gl.render(scene, camera);
+    lens.render(scene, camera, director.optics, now.current.time);
     invalidate();
-  }, [director, gl, scene, camera, size, viewport.dpr, invalidate]);
+  }, [director, lens, quality, reduced, scene, camera, size, viewport.dpr, invalidate]);
 
   useEffect(() => {
     let current = true;
-    gl.compileAsync(scene, camera).then(
+    lens.compile(scene, camera).then(
       () => current && latest.current.onCompiled(),
       () => current && latest.current.onLost(),
     );
     return () => {
       current = false;
     };
-  }, [gl, scene, camera, director]);
+  }, [lens, scene, camera, director]);
 
   useEffect(() => {
     const element = surface.current;
@@ -159,10 +167,12 @@ function Stage(props: StageProps) {
 
   const corner = useMemo(() => new Vector3(), []);
 
+  // Priority 1 takes over drawing, so the picture goes through the lens.
   useFrame((_, delta) => {
     const state = now.current;
     const seconds = Math.min(delta, 1 / 20);
     state.frames += 1;
+    state.time += seconds;
 
     // Slow devices first get fewer pixels, then the still picture.
     if (state.flowing && state.frames > 8 && delta < 0.5) {
@@ -170,8 +180,7 @@ function Stage(props: StageProps) {
       if (state.slow > 60) {
         state.slow = 0;
         props.onLost();
-      } else if (state.slow > 24 && !state.reduced) {
-        state.reduced = true;
+      } else if (state.slow > 24 && !reduced) {
         state.slow = 0;
         props.onSlow();
       }
@@ -180,7 +189,8 @@ function Stage(props: StageProps) {
     const { rig } = director;
     if (calm) rig.settle();
     const travelling = rig.step(seconds) && !calm;
-    director.frame(camera, size.width / size.height);
+    const focusing = director.frame(camera, size.width / size.height, calm ? Infinity : seconds);
+    lens.render(scene, camera, director.optics, state.time);
 
     // Ends of the picked layer. Weighted, so the point slides round a corner instead of jumping.
     const part = floor.parts[systems[system].rows[row] ?? "coating"];
@@ -217,10 +227,10 @@ function Stage(props: StageProps) {
     }
     props.onOutline(state.left, state.right, seconds);
 
-    state.flowing = travelling || sliding;
+    state.flowing = travelling || sliding || focusing;
     if (state.frames === 3) props.onReady();
     if (state.flowing || state.frames < 4) invalidate();
-  });
+  }, 1);
 
   return <primitive object={floor.root} />;
 }
@@ -259,14 +269,15 @@ export default function FloorScene(props: FloorSceneProps) {
       // Pointer input is handled on the surrounding element, so page scrolling keeps working.
       style={{ pointerEvents: "none" }}
       camera={{ fov: 26, near: 0.5, far: 40 }}
-      gl={{ antialias: true, alpha: false, stencil: false, powerPreference: "high-performance" }}
+      // The lens smooths edges itself, before it blurs and grades.
+      gl={{ antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" }}
       onCreated={({ gl, scene }) => {
         gl.toneMapping = CustomToneMapping;
-        scene.background = new Color(PANEL);
+        scene.background = new Color(0, 0, 0);
         gl.domElement.addEventListener("webglcontextlost", onLost, { once: true });
       }}
     >
-      <Stage {...props} onReady={ready} onCompiled={compiled} onSlow={slow} />
+      <Stage {...props} reduced={reduced} onReady={ready} onCompiled={compiled} onSlow={slow} />
     </Canvas>
   );
 }

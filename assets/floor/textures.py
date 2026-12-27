@@ -289,7 +289,8 @@ def broken_face(args):
     h = np.clip(h + relief, -0.028, 0.105)
     # Paste stays lighter on ridges and darker in the hollows.
     cavity = h - ndi.gaussian_filter(h, 0.012 / px); rgb *= np.clip(1 + cavity * 14, 0.7, 1.2)[..., None]
-    rgb *= (0.12 + 0.88 * sky(h, px))[..., None]
+    # A lamp from above leaves the hollows darker than an even sky would.
+    rgb *= (0.05 + 0.95 * sky(h, px) ** 2.1)[..., None]
     return "broken", rgb, np.clip(rough, 0.3, 0.98), h, px
 
 # ---------------------------------------------------------------- resin

@@ -120,7 +120,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
         <div
           data-floor-panel
           // On a laptop the whole viewer fits below the header.
-          className="@container-[size] relative h-[min(56svh,28rem)] overflow-hidden bg-jet-soft md:h-[min(58svh,38rem)] lg:col-span-3 lg:h-auto lg:min-h-[clamp(33rem,66svh,44rem)] laptop:min-h-[calc(100svh-11rem)]"
+          className="relative h-[min(56svh,28rem)] overflow-hidden bg-jet-soft md:h-[min(58svh,38rem)] lg:col-span-3 lg:h-auto lg:min-h-[clamp(33rem,66svh,44rem)] laptop:min-h-[calc(100svh-11rem)]"
         >
           <div
             ref={surface}
@@ -129,7 +129,8 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
             tabIndex={live ? 0 : undefined}
             data-floor-3d={view}
             className={clsx(
-              "absolute inset-0 select-none focus-visible:outline-offset-[-4px]",
+              // The still is measured against this box. The panel itself has no fixed height, which Chrome reports as 0.
+              "@container-[size] absolute inset-0 select-none focus-visible:outline-offset-[-4px]",
               live && "cursor-grab touch-pan-y active:cursor-grabbing",
             )}
           >
@@ -290,6 +291,8 @@ function Stills({ system, alt, hidden }: { system: SystemId; alt: string; hidden
       className={clsx(
         // The middle square, four fifths of its height, always fits the panel, exactly like the 3D view.
         "pointer-events-none absolute top-1/2 left-1/2 h-[125cqmin] w-auto max-w-none -translate-1/2 transition-opacity duration-700",
+        // On a panel wider than the picture its sides fade out.
+        "mask-[linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]",
         (hidden || id !== shown) && "opacity-0",
       )}
     />

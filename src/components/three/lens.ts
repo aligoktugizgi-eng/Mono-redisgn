@@ -1,0 +1,355 @@
+import {
+  BufferGeometry,
+  Camera,
+  DepthTexture,
+  Float32BufferAttribute,
+  HalfFloatType,
+  LinearFilter,
+  Mesh,
+  NoBlending,
+  NormalBlending,
+  ShaderMaterial,
+  Vector2,
+  Vector3,
+  WebGLRenderTarget,
+  type Color,
+  type IUniform,
+  type PerspectiveCamera,
+  type Scene,
+  type WebGLRenderer,
+} from "three";
+import "./tone";
+
+export interface LensOptions {
+  /** Colour of the page around the picture. The corners fall off into it. */
+  page: Color;
+  /** Samples per blurred pixel. More is smoother, fewer is faster. */
+  taps: number;
+  /** Halvings of the picture for the glow, three or more. Each one doubles its reach. */
+  reach: number;
+}
+
+export interface Optics {
+  /** Distance to what is sharp, in metres. */
+  distance: number;
+  /** Blur far behind it, as a share of the square. 0 keeps everything sharp. */
+  aperture: number;
+}
+
+const triangle = new BufferGeometry().setAttribute(
+  "position",
+  new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3),
+);
+const still = new Camera();
+
+/**
+ * Last lines of every shader in front of the lens. Edges are smoothed by averaging samples, and one
+ * sample on a lamp would drown all others and leave dotted outlines. Squeezed below 1, samples weigh
+ * about as much as the eye gives them. The lens then stretches the light back to full strength.
+ * Squeezed light cannot simply be added up, so a bright film also holds back what lies behind it.
+ */
+export const expose = /* glsl */ `
+  float peak_ = 1.0 + max( gl_FragColor.r, max( gl_FragColor.g, gl_FragColor.b ) );
+  gl_FragColor = vec4( gl_FragColor.rgb / peak_, 1.0 - ( 1.0 - gl_FragColor.a ) / peak_ );
+`;
+const stretch = /* glsl */ `
+  vec3 stretch( vec3 c ) { return c / max( 1.0 - max( c.r, max( c.g, c.b ) ), 0.01 ); }
+`;
+
+const vertex = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = position.xy * 0.5 + 0.5;
+    gl_Position = vec4( position.xy, 0.0, 1.0 );
+  }
+`;
+
+const pass = (fragmentShader: string, uniforms: Record<string, IUniform>, defines = {}) =>
+  new ShaderMaterial({
+    vertexShader: vertex,
+    fragmentShader,
+    uniforms,
+    defines,
+    depthTest: false,
+    depthWrite: false,
+    blending: NoBlending,
+  });
+
+const buffer = () => new WebGLRenderTarget(4, 4, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter, depthBuffer: false });
+
+/**
+ * What a camera does to light on its way to the picture. The scene is drawn in linear light, so
+ * a lamp stays many times brighter than white: it glows, blurs into discs and rolls off like film.
+ * All in one chain of small passes, most of them on a quarter of the pixels or fewer.
+ */
+export class Lens {
+  /** The scene before the lens: linear light, squeezed by `expose`. */
+  readonly shot: WebGLRenderTarget;
+  private readonly half = buffer();
+  private readonly soft = buffer();
+  private readonly glow: WebGLRenderTarget[];
+  private readonly quad = new Mesh(triangle);
+  /** Side of the square in the middle that every shape of picture shows in full. Blur and corners are measured against it. */
+  private square = 4;
+
+  private readonly prepare = pass(
+    /* glsl */ `
+    #include <packing>
+    varying vec2 vUv;
+    uniform sampler2D uShot;
+    uniform sampler2D uDepth;
+    uniform vec2 uTexel;
+    /** Near and far plane, focus distance, blur in pixels far behind the focus. */
+    uniform vec4 uOptics;
+    ${stretch}
+    void main() {
+      // Lamps are held back a little, so single bright pixels cannot flicker.
+      vec4 sum = vec4( 0.0 );
+      for ( int i = 0; i < 4; i ++ ) {
+        vec2 at = vUv + ( vec2( i & 1, i >> 1 ) - 0.5 ) * uTexel;
+        vec3 c = stretch( texture2D( uShot, at ).rgb );
+        sum += vec4( c, 1.0 ) / ( 1.0 + max( c.r, max( c.g, c.b ) ) * 0.12 );
+      }
+      float z = - perspectiveDepthToViewZ( texture2D( uDepth, vUv ).r, uOptics.x, uOptics.y );
+      gl_FragColor = vec4( sum.rgb / sum.a, clamp( uOptics.w * ( z - uOptics.z ) / z, -16.0, 16.0 ) );
+    }`,
+    { uShot: { value: null }, uDepth: { value: null }, uTexel: { value: new Vector2() }, uOptics: { value: [0, 0, 0, 0] } },
+  );
+
+  private readonly blur: ShaderMaterial;
+
+  private readonly shrink = pass(
+    /* glsl */ `
+    varying vec2 vUv;
+    uniform sampler2D uFrom;
+    uniform vec2 uTexel;
+    /** Alpha carries the widest blur found nearby, for the disc pass to know how far to look. */
+    float widest = 0.0;
+    vec3 s( float x, float y ) {
+      vec4 c = texture2D( uFrom, vUv + vec2( x, y ) * uTexel );
+      widest = max( widest, abs( c.a ) );
+      return c.rgb;
+    }
+    void main() {
+      vec3 c = s( 0.0, 0.0 ) * 0.125;
+      c += ( s( -2.0, -2.0 ) + s( 2.0, -2.0 ) + s( -2.0, 2.0 ) + s( 2.0, 2.0 ) ) * 0.03125;
+      c += ( s( 0.0, -2.0 ) + s( -2.0, 0.0 ) + s( 2.0, 0.0 ) + s( 0.0, 2.0 ) ) * 0.0625;
+      c += ( s( -1.0, -1.0 ) + s( 1.0, -1.0 ) + s( -1.0, 1.0 ) + s( 1.0, 1.0 ) ) * 0.125;
+      gl_FragColor = vec4( c, widest );
+    }`,
+    { uFrom: { value: null }, uTexel: { value: new Vector2() } },
+  );
+
+  private readonly grow = pass(
+    /* glsl */ `
+    varying vec2 vUv;
+    uniform sampler2D uFrom;
+    uniform vec2 uTexel;
+    uniform float uShare;
+    vec3 s( float x, float y ) { return texture2D( uFrom, vUv + vec2( x, y ) * uTexel ).rgb; }
+    void main() {
+      vec3 c = s( 0.0, 0.0 ) * 4.0;
+      c += ( s( -1.0, 0.0 ) + s( 1.0, 0.0 ) + s( 0.0, -1.0 ) + s( 0.0, 1.0 ) ) * 2.0;
+      c += s( -1.0, -1.0 ) + s( 1.0, -1.0 ) + s( -1.0, 1.0 ) + s( 1.0, 1.0 );
+      gl_FragColor = vec4( c / 16.0, uShare );
+    }`,
+    { uFrom: { value: null }, uTexel: { value: new Vector2() }, uShare: { value: 0.6 } },
+  );
+
+  private readonly develop = pass(
+    /* glsl */ `
+    varying vec2 vUv;
+    uniform sampler2D uShot;
+    uniform sampler2D uSoft;
+    uniform sampler2D uGlow;
+    uniform vec3 uPage;
+    /** Size of the picture, counted in squares. */
+    uniform vec2 uShape;
+    uniform vec2 uTexel;
+    uniform float uTime;
+    uniform float uGlare;
+    uniform float uGrain;
+    ${stretch}
+
+    float hash( vec2 p ) {
+      vec3 q = fract( vec3( p.xyx ) * 0.1031 );
+      q += dot( q, q.yzx + 33.33 );
+      return fract( ( q.x + q.y ) * q.z );
+    }
+
+    void main() {
+      vec3 colour = stretch( texture2D( uShot, vUv ).rgb );
+      vec4 soft = 0.25 * (
+        texture2D( uSoft, vUv + vec2( 0.7, 0.7 ) * uTexel ) + texture2D( uSoft, vUv + vec2( -0.7, 0.7 ) * uTexel ) +
+        texture2D( uSoft, vUv + vec2( 0.7, -0.7 ) * uTexel ) + texture2D( uSoft, vUv + vec2( -0.7, -0.7 ) * uTexel )
+      );
+      colour = mix( colour, soft.rgb, smoothstep( 0.35, 1.3, soft.a ) );
+      colour = mix( colour, texture2D( uGlow, vUv ).rgb, uGlare );
+      gl_FragColor = vec4( colour, 1.0 );
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+
+      float out_ = length( ( vUv - 0.5 ) * uShape );
+      float fall = smoothstep( 0.30, 0.86, out_ );
+      vec3 film = gl_FragColor.rgb;
+      // Grain sits in the middle tones, as on film. Black stays black, so the page can meet the picture.
+      float tone = dot( film, vec3( 0.2126, 0.7152, 0.0722 ) );
+      float seed = floor( uTime * 24.0 );
+      vec2 cell = gl_FragCoord.xy;
+      float noise = hash( cell + seed * 17.13 ) + hash( cell + seed * 31.71 + 57.0 ) - 1.0;
+      film += noise * uGrain * sqrt( tone ) * ( 1.0 - tone );
+      film = mix( film, uPage, fall );
+      // Fine noise below one tone step keeps long dark gradients free of bands.
+      film += ( hash( cell + 0.37 ) - 0.5 ) / 255.0;
+      gl_FragColor = vec4( film, 1.0 );
+    }`,
+    {
+      uShot: { value: null },
+      uSoft: { value: null },
+      uGlow: { value: null },
+      uPage: { value: new Vector3() },
+      uShape: { value: new Vector2(1, 1) },
+      uTexel: { value: new Vector2() },
+      uTime: { value: 0 },
+      uGlare: { value: 0.07 },
+      uGrain: { value: 0.035 },
+    },
+  );
+
+  constructor(
+    private readonly gl: WebGLRenderer,
+    { page, taps, reach }: LensOptions,
+  ) {
+    this.shot = new WebGLRenderTarget(4, 4, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter, samples: 4 });
+    this.shot.depthTexture = new DepthTexture(4, 4);
+    this.glow = Array.from({ length: reach }, buffer);
+    const { r, g, b } = page.clone().convertLinearToSRGB();
+    this.develop.uniforms.uPage!.value.set(r, g, b);
+    // Discs of light, gathered along a sunflower spiral as wide as the widest blur nearby. Sharp areas
+    // cost nothing. A sharp thing in front keeps its outline: what lies behind it may not spill over.
+    this.blur = pass(
+      /* glsl */ `
+      varying vec2 vUv;
+      uniform sampler2D uHalf;
+      uniform sampler2D uNear;
+      uniform vec2 uTexel;
+      void main() {
+        vec4 centre = texture2D( uHalf, vUv );
+        float reach = min( texture2D( uNear, vUv ).a * 1.08, 16.0 );
+        if ( reach < 0.4 ) { gl_FragColor = vec4( centre.rgb, 0.0 ); return; }
+        float own = abs( centre.a );
+        vec3 sum = centre.rgb;
+        float count = 1.0;
+        float widest = own;
+        // Each pixel turns the spiral differently, in a pattern that evens out over 3 x 3 pixels.
+        float turn = 6.2831853 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+        for ( int i = 0; i < TAPS; i ++ ) {
+          float radius = reach * sqrt( ( float( i ) + 0.5 ) / float( TAPS ) );
+          turn += 2.39996323;
+          vec4 s = texture2D( uHalf, vUv + vec2( cos( turn ), sin( turn ) ) * radius * uTexel );
+          float size = abs( s.a );
+          if ( s.a > centre.a ) size = min( size, own * 2.0 );
+          float in_ = smoothstep( radius - 0.75, radius + 0.75, size );
+          sum += mix( sum / count, s.rgb, in_ );
+          count += 1.0;
+          widest = max( widest, size * in_ );
+        }
+        gl_FragColor = vec4( sum / count, widest );
+      }`,
+      { uHalf: { value: null }, uNear: { value: null }, uTexel: { value: new Vector2() } },
+      { TAPS: taps },
+    );
+    this.grow.blending = NormalBlending;
+    this.grow.transparent = true;
+    this.quad.frustumCulled = false;
+  }
+
+  /** In real pixels. */
+  setSize(width: number, height: number, square = Math.min(width, height)) {
+    this.square = square;
+    this.develop.uniforms.uShape!.value.set(width / square, height / square);
+    if (this.shot.width === width && this.shot.height === height) return;
+    this.shot.setSize(width, height);
+    let w = Math.max(2, width >> 1);
+    let h = Math.max(2, height >> 1);
+    this.half.setSize(w, h);
+    this.soft.setSize(w, h);
+    for (const level of this.glow) {
+      w = Math.max(2, w >> 1);
+      h = Math.max(2, h >> 1);
+      level.setSize(w, h);
+    }
+  }
+
+  /** Builds every shader ahead of the first frame, each for the kind of target it draws into. */
+  async compile(scene: Scene, camera: Camera) {
+    const { gl } = this;
+    gl.setRenderTarget(this.shot);
+    const scenes = gl.compileAsync(scene, camera);
+    const passes = [this.prepare, this.blur, this.shrink, this.grow].map((material) => {
+      this.quad.material = material;
+      return gl.compileAsync(this.quad, still);
+    });
+    gl.setRenderTarget(null);
+    this.quad.material = this.develop;
+    await Promise.all([scenes, ...passes, gl.compileAsync(this.quad, still)]);
+  }
+
+  private draw(material: ShaderMaterial, to: WebGLRenderTarget | null) {
+    this.quad.material = material;
+    this.gl.setRenderTarget(to);
+    this.gl.render(this.quad, still);
+  }
+
+  render(scene: Scene, camera: PerspectiveCamera, focus: Optics, seconds: number) {
+    const { gl, shot, half, soft, glow, prepare, blur, shrink, grow, develop } = this;
+    gl.setRenderTarget(shot);
+    gl.render(scene, camera);
+
+    const clears = gl.autoClear;
+    gl.autoClear = false;
+    prepare.uniforms.uShot!.value = shot.texture;
+    prepare.uniforms.uDepth!.value = shot.depthTexture;
+    prepare.uniforms.uTexel!.value.set(1 / shot.width, 1 / shot.height);
+    const spread = focus.aperture * this.square * 0.5;
+    prepare.uniforms.uOptics!.value = [camera.near, camera.far, focus.distance, spread];
+    this.draw(prepare, half);
+
+    let from = half;
+    for (const level of glow) {
+      shrink.uniforms.uFrom!.value = from.texture;
+      shrink.uniforms.uTexel!.value.set(1 / from.width, 1 / from.height);
+      this.draw(shrink, level);
+      from = level;
+    }
+
+    const blurred = spread > 0.3;
+    if (blurred) {
+      blur.uniforms.uHalf!.value = half.texture;
+      blur.uniforms.uNear!.value = glow[2]!.texture;
+      blur.uniforms.uTexel!.value.set(1 / half.width, 1 / half.height);
+      this.draw(blur, soft);
+    }
+
+    for (let i = glow.length - 1; i > 0; i--) {
+      const level = glow[i]!;
+      grow.uniforms.uFrom!.value = level.texture;
+      grow.uniforms.uTexel!.value.set(1 / level.width, 1 / level.height);
+      this.draw(grow, glow[i - 1]!);
+    }
+
+    develop.uniforms.uShot!.value = shot.texture;
+    develop.uniforms.uSoft!.value = blurred ? soft.texture : null;
+    develop.uniforms.uTexel!.value.set(1 / soft.width, 1 / soft.height);
+    develop.uniforms.uGlow!.value = glow[0]!.texture;
+    develop.uniforms.uTime!.value = seconds;
+    this.draw(develop, null);
+    gl.autoClear = clears;
+  }
+
+  dispose() {
+    for (const target of [this.shot, this.half, this.soft, ...this.glow]) target.dispose();
+    this.shot.depthTexture?.dispose();
+    for (const material of [this.prepare, this.blur, this.shrink, this.grow, this.develop]) material.dispose();
+  }
+}

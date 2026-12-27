@@ -11,6 +11,8 @@ const laser = { from: -1.75, to: 1.75, off: -9 };
 const DUSK = 0.1;
 /** How far the lights fall behind when the camera turns. Reflections glide instead of sticking. */
 const LAG = 0.34;
+/** Depth of field: blur far behind the focus, and how fast the focus travels to another layer. */
+const iris = { open: 0.011, pull: 3.2 };
 /** Layers part with a soft start and a long settle, and come to rest on each other gently. */
 const parting = { duration: 2.1, ease: "power1.out" };
 const joining = { duration: 1.1, ease: "sine.inOut" };
@@ -21,6 +23,8 @@ const joining = { duration: 1.1, ease: "sine.inOut" };
  */
 export class Director {
   readonly rig = new Rig(wide);
+  /** What the lens is set to. Sharpness follows the picked layer. */
+  readonly optics = { distance: wide.dist, aperture: iris.open };
   /** 0 with the floor assembled, 1 with the layers apart. */
   open = 1;
   power = 1;
@@ -28,6 +32,8 @@ export class Director {
   private row = 0;
   private apart = true;
   private hovered: PartId | null = null;
+  /** Height that is in focus. */
+  private sharp = 0;
   /** False until the entrance has begun, so nothing is picked out in the dark. */
   private lit = true;
   private scene: gsap.core.Timeline | undefined;
@@ -214,9 +220,9 @@ export class Director {
     );
   }
 
-  /** Sets model, light and camera to the current moment. */
-  frame(camera: PerspectiveCamera, aspect: number) {
-    const { floor, rig } = this;
+  /** Sets model, light, camera and focus to the current moment. Without a duration the focus jumps. True while it travels. */
+  frame(camera: PerspectiveCamera, aspect: number, seconds = Infinity) {
+    const { floor, rig, optics } = this;
     floor.arrange(this.open);
     floor.shared.uPower.value = this.power;
 
@@ -234,6 +240,13 @@ export class Director {
     camera.zoom = Math.min(1, aspect) * (1 - 0.14 * above);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+
+    const { group, setup } = floor.parts[this.picked];
+    const goal = group.position.y + setup.tall;
+    this.sharp = MathUtils.damp(this.sharp, goal, iris.pull, seconds);
+    // Along the line of sight, a hand in front of the middle of the layer.
+    optics.distance = view.dist - (this.sharp - view.y) * Math.cos(view.pol) - 0.3;
+    return Math.abs(this.sharp - goal) > 0.004;
   }
 
   /** The layer under a ray. Solved on the slabs themselves, which costs nothing. */
