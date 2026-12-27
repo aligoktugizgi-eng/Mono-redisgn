@@ -1,0 +1,4 @@
+set -e
+venv/bin/python film/s3b.py primer $PWD/render/s3primer.exr 2880 1620 24
+[ ! -L pack/s3primer ] || rm pack/s3primer
+venv/bin/python film/relight.py render/s3primer.exr pack/s3primer && rm render/s3primer.exr

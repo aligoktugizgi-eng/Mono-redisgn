@@ -1,0 +1,6 @@
+set -e
+while pgrep -f film/upscale.py >/dev/null; do sleep 5; done
+venv/bin/python film/s1.py $PWD/render/s1.exr 3840 2160 72
+venv/bin/python film/relight.py render/s1.exr pack/s1 && rm render/s1.exr
+venv/bin/python film/s1.py $PWD/render/s1m.exr 1920 1080 1 0 mirror
+venv/bin/python film/relight.py render/s1m.exr pack/s1m && rm render/s1m.exr

@@ -1,0 +1,4 @@
+set -e
+venv/bin/python film/s3b.py surface $PWD/render/s3surface.exr 2880 1620 24
+[ ! -L pack/s3surface ] || rm pack/s3surface
+venv/bin/python film/relight.py render/s3surface.exr pack/s3surface && rm render/s3surface.exr

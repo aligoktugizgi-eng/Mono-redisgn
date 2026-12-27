@@ -1,0 +1,4 @@
+set -e
+venv/bin/python film/s3b.py hero $PWD/render/s3hero.exr 2880 1620 28
+[ ! -L pack/s3hero ] || rm pack/s3hero
+venv/bin/python film/relight.py render/s3hero.exr pack/s3hero && rm render/s3hero.exr

@@ -1,0 +1,47 @@
+"""
+Cleans the lamp layers of one render and packs them, so the edit can light the shot frame by frame.
+    python relight.py render.exr pack_folder
+"""
+import sys, time, json
+from pathlib import Path
+import numpy as np, cv2, OpenEXR, pyoidn
+
+
+def layers(path):
+    with OpenEXR.File(str(path)) as f:
+        out = {}
+        for part in f.parts:
+            for name, channel in part.channels.items():
+                out[name if part.name() in (None, "", "0") else name] = channel.pixels
+        return out
+
+
+def rgb(parts, name):
+    """A layer's three channels, however the file spells them."""
+    for key in parts:
+        if key.endswith(name) and parts[key].ndim == 3:
+            return np.nan_to_num(np.asarray(parts[key][..., :3], np.float32), posinf=100, neginf=0)
+    found = {k.rsplit(".", 1)[1]: parts[k] for k in parts if "." in k and k.rsplit(".", 1)[0].endswith(name)}
+    names = "RGB" if "R" in found else "XYZ"
+    return np.nan_to_num(np.stack([np.asarray(found[c], np.float32) for c in names], -1), posinf=100, neginf=0)
+
+
+def clean(colour, albedo, normal, hdr=True):
+    return pyoidn.denoise(np.ascontiguousarray(colour), albedo=np.ascontiguousarray(albedo), normal=np.ascontiguousarray(normal), hdr=hdr, quality="high")
+
+
+if __name__ == "__main__":
+    src, dst = sys.argv[1], Path(sys.argv[2])
+    dst.mkdir(parents=True, exist_ok=True)
+    parts = layers(src)
+    names = sorted({k.split("Combined_")[1].rsplit(".", 1)[0] for k in parts if "Combined_" in k})
+    print(len(parts), "channels", names[:4], "...", len(names))
+    albedo, normal = rgb(parts, "Denoising Albedo"), rgb(parts, "Denoising Normal")
+    for i, name in enumerate(names):
+        t = time.time()
+        out = clean(rgb(parts, "Combined_" + name), albedo, normal)
+        np.save(dst / f"{name}.npy", np.maximum(out, 0).astype(np.float16))
+        if i == 0: print(f"{out.shape} {time.time() - t:.1f}s a layer", flush=True)
+    depth = [parts[k] for k in parts if "Depth" in k]
+    if depth: np.save(dst / "depth.npy", np.asarray(depth[0], np.float32).squeeze())
+    (dst / "names.json").write_text(json.dumps(names))

@@ -1,0 +1,4 @@
+set -e
+venv/bin/python film/s3b.py resin $PWD/render/s3resin.exr 2880 1620 24
+[ ! -L pack/s3resin ] || rm pack/s3resin
+venv/bin/python film/relight.py render/s3resin.exr pack/s3resin && rm render/s3resin.exr

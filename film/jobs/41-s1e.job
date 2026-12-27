@@ -1,0 +1,7 @@
+set -e
+[ ! -L pack/s1e ] || rm pack/s1e
+[ ! -L pack/s1em ] || rm pack/s1em
+venv/bin/python film/s1.py $PWD/render/s1e.exr 3840 2160 48 8.5
+venv/bin/python film/relight.py render/s1e.exr pack/s1e && rm render/s1e.exr
+venv/bin/python film/s1.py $PWD/render/s1em.exr 1920 1080 1 8.5 mirror
+venv/bin/python film/relight.py render/s1em.exr pack/s1em && rm render/s1em.exr

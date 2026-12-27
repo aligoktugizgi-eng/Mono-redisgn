@@ -1,0 +1,3 @@
+set -e
+[ ! -L render/s3close ] || rm render/s3close
+venv/bin/python film/s3.py close $PWD/render/s3close 0 99 1 1600 900 16

@@ -1,0 +1,4 @@
+set -e
+venv/bin/python film/s2b.py $PWD/render/s2b.exr 2880 1620 64
+[ ! -L pack/s2b ] || rm pack/s2b
+venv/bin/python film/relight.py render/s2b.exr pack/s2b && rm render/s2b.exr

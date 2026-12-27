@@ -1,0 +1,5 @@
+up(){ [ -s photo/$2.png ] || [ -s photo/$2.check.png ] || venv/bin/python film/upscale.py "$(ls site/img/*$1 | head -1)" photo/$2.png 5016 || exit 1; }
+up op__op-3.webp hangar
+up perf__perf-1.png test
+up endustriyel-zemin-kaplama-epoxy-application-hero.png epoxy
+up monodizayn-blueprint-hero.png blueprint
