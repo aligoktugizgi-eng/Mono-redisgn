@@ -176,5 +176,5 @@ export async function lay(pile: HTMLElement, canvas: HTMLCanvasElement, quality:
 
 const loaded = (image: HTMLImageElement) => {
   image.loading = "eager";
-  return image.complete && image.naturalWidth ? image.decode().catch(() => undefined) : new Promise((done) => image.addEventListener("load", done, { once: true }));
+  return image.complete && image.naturalWidth ? undefined : new Promise((done) => image.addEventListener("load", done, { once: true }));
 };

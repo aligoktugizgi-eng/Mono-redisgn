@@ -112,8 +112,8 @@ const fragmentShader = /* glsl */ `
     float far = length( from );
     float turn = atan( from.x, from.y );
     float wave_ = cos( turn * 10.0 + 1.5 * sin( turn * 3.0 + 0.7 ) ) + 0.4 * cos( turn * 19.0 + 1.7 * sin( turn * 4.0 + 2.1 ) );
-    float deep = uPull.y * smoothstep( 0.02, 0.2, far ) * exp( - far / 0.45 );
-    return vec2( from.y, from.x ) / far * wave_ * deep * 0.5;
+    float deep = uPull.y * smoothstep( 0.02, 0.16, far ) * exp( - far / 0.38 );
+    return vec2( from.y, from.x ) / far * wave_ * deep * 0.62;
   }
 
   void main() {
@@ -141,7 +141,7 @@ const fragmentShader = /* glsl */ `
     float faces = dot( n.xy, vec2( - 0.42, 0.91 ) );
     colour *= 1.0 + bent * clamp( faces * 1.5, -0.8, 1.1 );
     float high = faces - 0.30, low = faces + 0.34;
-    float gloss = exp( - high * high / 0.011 ) * 0.36 + exp( - low * low / 0.007 ) * 0.10;
+    float gloss = exp( - high * high / 0.011 ) * mix( 0.36, 0.13, uPull.y ) + exp( - low * low / 0.007 ) * 0.10;
     colour += vec3( 0.84, 0.91, 1.0 ) * gloss * bent;
 
     // Under strain, a fine measuring grid shows in the rubber. Flat again, it is gone.
@@ -234,8 +234,9 @@ export class Sheets {
   /** Hands a picture to the graphics card, unpacked beside the page's own work. Again, once the browser has picked another size of it. */
   async load(i: number) {
     const image = this.images[i]!;
-    const { naturalWidth } = image;
-    const smaller = naturalWidth > this.widest ? { resizeWidth: this.widest, resizeQuality: "high" as const } : undefined;
+    const smaller = image.naturalWidth > this.widest ? { resizeWidth: this.widest, resizeQuality: "high" as const } : undefined;
+    // Safari hands out an empty bitmap of a picture it has not unpacked yet.
+    await image.decode().catch(() => undefined);
     const unpacked = await createImageBitmap(image, smaller).catch(() => image);
     if (this.gone) return;
     const { picture } = this.layers[i]!;

@@ -21,6 +21,8 @@ const narrow = { by: 20, back: 95, calm: 13 };
 const spread = { down: 0.17, side: 0.2, grips: 0.14 };
 /** Before it snaps, the sheet is pulled this far into the window: where the hand is, and beside it. */
 const pull = { far: 0.36, beside: 0.09, width: 0.3 };
+/** In a narrower window waves run across as slowly as in one this wide, or the sheet would come up like a board. */
+const NARROW = 1.25;
 
 /** How far a place on a sheet is from where it belongs, and how it is turned and stretched there. */
 export interface Bend {
@@ -139,7 +141,9 @@ export class Sheet {
     const steps = Math.max(1, Math.ceil(seconds / STEP - 0.01));
     let stir = 0;
     for (let n = 0; n < steps; n++) stir = this.step(seconds / steps);
-    this.folds += (this.tension - this.folds) * (1 - Math.exp(-seconds * (this.on ? 7 : 12)));
+    // Not while it is still falling back.
+    const pulled = this.tension * Math.min(Math.max(2.5 - this.edge(this.hand) * 5, 0), 1);
+    this.folds += (pulled - this.folds) * (1 - Math.exp(-seconds * (this.on ? 7 : 12)));
     this.busy = stir > 0.0004;
     if (!this.busy && this.tension === 0 && this.tug === 0) this.set(this.on);
     return true;
@@ -149,7 +153,8 @@ export class Sheet {
   private step(h: number) {
     const { field, speed, push, on, hand, tension, aspect, tug } = this;
     this.since += h;
-    const wide = (aspect * WIDE) / (COLUMNS - 1);
+    const broad = Math.max(aspect, NARROW);
+    const wide = (broad * WIDE) / (COLUMNS - 1);
     const high = (1 + BELOW + ABOVE) / (ROWS - 1);
     const [wx, wy] = [1 / (wide * wide), 1 / (high * high)];
     const along = wave.along * wave.along;
@@ -165,7 +170,7 @@ export class Sheet {
         const d = (j > 0 ? n - COLUMNS : n) * 4;
         const u = (j < ROWS - 1 ? n + COLUMNS : n) * 4;
         const [x, y, z] = [field[k]!, field[k + 1]!, field[k + 2]!];
-        const beside = (across(i) - hand) * aspect;
+        const beside = (across(i) - hand) * broad;
 
         // Where this place is drawn to, and how strongly.
         let goal: number;
