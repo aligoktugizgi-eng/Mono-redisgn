@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Reveal } from "@/components/motion/marks";
+import { Lamp, Reveal } from "@/components/motion/marks";
 import { ArrowIcon } from "@/components/ui/icons";
 import { Photo } from "@/components/ui/photo";
 import { Container } from "@/components/ui/section";
@@ -23,6 +23,7 @@ export function Areas({ locale }: { locale: Locale }) {
           <li key={photo} className="sticky top-0 h-lvh overflow-hidden bg-jet motion-reduce:relative motion-reduce:h-[70svh]">
             <div data-slab className="relative isolate flex h-full origin-top items-end">
               <Photo name={photo} sizes="(orientation: portrait) 200vw, 100vw" className="-z-20" />
+              <Lamp className="-z-15" />
               <div className="absolute inset-0 -z-10 bg-linear-to-t from-jet via-jet/45 via-42% to-jet/25" />
               <Container className="grid gap-x-16 gap-y-5 pb-[max(6rem,14svh)] lg:grid-cols-[1.3fr_1fr] lg:items-end lg:pb-24">
                 <div>

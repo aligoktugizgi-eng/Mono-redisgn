@@ -17,7 +17,7 @@ export function ServicePage({ locale, service }: { locale: Locale; service: Serv
         lead={text.expertise[service]}
         actions={
           <>
-            <ButtonLink href={routes.contact[locale]} arrow>
+            <ButtonLink href={`${routes.contact[locale]}?about=${service}`} arrow>
               {text.cta.action}
             </ButtonLink>
             <ButtonLink href={routes.expertise[locale]} variant="secondary">

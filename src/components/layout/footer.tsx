@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Reveal } from "@/components/motion/marks";
-import { ButtonLink } from "@/components/ui/button";
 import { Name } from "@/components/ui/name";
 import { Container, DatumLine } from "@/components/ui/section";
 import type { Dictionary } from "@/lib/dictionary";
 import { expertiseNav, routes, type Locale, type RouteKey } from "@/lib/routes";
 import { site } from "@/lib/site";
 import { Logo } from "./logo";
+import { MeetingLink } from "./meeting-link";
 
 const corporate: RouteKey[] = ["home", "about", "monodizayn", "references", "distributors", "brands", "contact"];
 const linkClass = "inline-flex min-h-11 items-center py-1.5 leading-snug text-muted transition-colors hover:text-soft lg:min-h-9";
@@ -57,9 +57,7 @@ export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
               </p>
             </div>
             <div data-reveal className="max-sm:w-full">
-              <ButtonLink href={routes.contact[locale]} size="lg" arrow className="max-sm:w-full">
-                {text.cta.action}
-              </ButtonLink>
+              <MeetingLink locale={locale}>{text.cta.action}</MeetingLink>
             </div>
           </Reveal>
         </Container>

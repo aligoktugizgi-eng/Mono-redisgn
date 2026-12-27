@@ -13,6 +13,8 @@ const most = 5;
 export function RecordedProjects({ locale, system }: { locale: Locale; system: ExpertiseKey }) {
   const found = search({ ...noPicks, system, sort: "area" });
   if (!found.length) return null;
+  // The list names some sites twice, once for each part of the work.
+  const sites = found.filter(({ area, city }, i) => !found.slice(0, i).some((other) => other.area === area && other.city === city));
   const text = expertiseLabels[locale];
   const references = routes.references[locale];
   return (
@@ -21,7 +23,7 @@ export function RecordedProjects({ locale, system }: { locale: Locale; system: E
         {text.projects}
       </h2>
       <ul data-reveal className="border-b border-line">
-        {found.slice(0, most).map((project) => (
+        {sites.slice(0, most).map((project) => (
           <li key={project.n}>
             <Link
               href={`${references}?project=${project.n}`}

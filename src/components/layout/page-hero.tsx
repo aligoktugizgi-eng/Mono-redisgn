@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
-import { Drift } from "@/components/motion/marks";
+import { Drift, Lamp } from "@/components/motion/marks";
 import { Framed } from "@/components/ui/framed";
 import { Container } from "@/components/ui/section";
 import { openingPhoto, openingPicture, type OpeningPicture } from "@/lib/opening-picture";
@@ -33,13 +33,14 @@ export function PageHero({ title, lead, actions, picture = "aisle", photo, stage
   /** On upright screens the scene of an inner page plays above its text. */
   const above = Boolean(stage) && !full && !film;
   return (
-    <section className="group/page relative isolate overflow-hidden supports-[overflow:clip]:overflow-clip">
+    <section data-lamp-ground className="group/page relative isolate overflow-hidden supports-[overflow:clip]:overflow-clip">
       {/* The picture stays where it is while the page moves on over it, so its track reaches further than the section. */}
       <div className={clsx("absolute inset-x-0 top-0 -z-10", film ? "h-full" : full ? "h-[calc(100%+100lvh)] motion-reduce:h-full" : "h-[200%] motion-reduce:h-full")}>
         <div data-cover={size} className={clsx("sticky top-0", film ? "h-lvh" : full ? "h-lvh motion-reduce:h-full" : "h-1/2 motion-reduce:h-full")}>
           <div className={full ? "push-in absolute inset-0" : undefined}>
             <Framed picture={photo ? openingPhoto(photo) : openingPicture(picture)} className={photo && "animate-settle"} />
           </div>
+          {photo && <Lamp />}
           {stage}
           {/* Keeps the navigation and text readable over the picture. */}
           <div

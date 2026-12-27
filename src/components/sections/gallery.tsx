@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Reveal } from "@/components/motion/marks";
+import { Lamp, Reveal } from "@/components/motion/marks";
 import { Photo } from "@/components/ui/photo";
 
 /** Where each picture stands on a grid of twelve columns, by how many there are. */
@@ -16,10 +16,11 @@ export function Gallery({ photos }: { photos: string[] }) {
     <Reveal>
       <ul className={clsx("grid gap-[3px] lg:grid-cols-12", small ? "grid-cols-2" : "sm:grid-cols-2")}>
         {photos.map((name, i) => (
-          <li key={name} data-reveal="picture" className={clsx("relative overflow-hidden", layouts[photos.length]?.[i])}>
+          <li key={name} data-reveal="picture" className={clsx("relative isolate overflow-hidden", layouts[photos.length]?.[i])}>
             <div data-pass className="absolute inset-x-0 -inset-y-[7%]">
               <Photo name={name} sizes={small ? "(min-width: 64rem) 34vw, 50vw" : "(min-width: 64rem) 58vw, 100vw"} />
             </div>
+            <Lamp />
           </li>
         ))}
       </ul>

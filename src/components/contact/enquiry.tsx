@@ -173,7 +173,7 @@ export function Enquiry({ text, subjects }: EnquiryProps) {
               <legend className="float-start text-h3 font-[560] [font-stretch:112%]">{title}</legend>
               <p className="clear-both pt-1 text-small text-muted">{hint}</p>
               {!i && (
-                <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <label className="relative block">
                     <span className="sr-only">{brief.size}</span>
                     <input
@@ -225,7 +225,7 @@ export function Enquiry({ text, subjects }: EnquiryProps) {
         </div>
       </div>
 
-      <div>
+      <div className="lg:sticky lg:top-[min(7rem,calc(100svh-54rem))] lg:self-start">
         <h2 className="text-h2">{form.title}</h2>
         <p className="mt-3 text-muted">{form.text}</p>
         <div className="mt-9 grid gap-6">

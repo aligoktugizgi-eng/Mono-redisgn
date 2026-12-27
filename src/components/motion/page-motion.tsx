@@ -55,6 +55,8 @@ export default function PageMotion() {
       media.add(scrollMotionOk, () => {
         gsap.utils.toArray<HTMLElement>("[data-drift]").forEach(drift);
         gsap.utils.toArray<HTMLElement>("[data-pass]").forEach(pass);
+        const dark = gsap.utils.toArray<HTMLElement>("[data-lamp]").map(lamp);
+        return () => dark.forEach((putAway) => putAway());
       });
     },
     { dependencies: [pathname], revertOnUpdate: true },
@@ -235,6 +237,38 @@ function stack(pile: HTMLElement) {
 /** A picture behind its frame. Moving by a seventh of its height, it never shows its edge. */
 function pass(picture: HTMLElement) {
   gsap.fromTo(picture, { yPercent: -5.5 }, { yPercent: 5.5, ease: "none", scrollTrigger: { trigger: picture.parentElement, start: "top bottom", end: "bottom top", scrub: true } });
+}
+
+/** A light that follows the mouse over a photograph, with a little weight. Returns what puts it away. */
+function lamp(box: HTMLElement) {
+  const light = box.firstElementChild as HTMLElement;
+  const ground = box.closest<HTMLElement>("[data-lamp-ground]") ?? box.parentElement!;
+  const half = light.offsetWidth / 2;
+  gsap.set(light, { xPercent: -50, yPercent: -50 });
+  const x = gsap.quickTo(light, "x", { duration: 0.7, ease: "power3.out" });
+  const y = gsap.quickTo(light, "y", { duration: 0.7, ease: "power3.out" });
+  let on = false;
+  const move = ({ clientX, clientY, pointerType }: PointerEvent) => {
+    if (pointerType !== "mouse") return;
+    const { left, top, width, height } = box.getBoundingClientRect();
+    const [toX, toY] = [clientX - left, clientY - top];
+    // It comes on where the mouse enters, instead of flying in from where it last was.
+    if (!on) gsap.set(light, { x: gsap.utils.clamp(-half, width + half, toX), y: gsap.utils.clamp(-half, height + half, toY) });
+    x(toX, on ? undefined : toX);
+    y(toY, on ? undefined : toY);
+    if (!on) gsap.to(light, { opacity: 1, duration: 0.6, overwrite: "auto", onStart: () => gsap.set(box, { visibility: "visible" }) });
+    on = true;
+  };
+  const leave = () => {
+    on = false;
+    gsap.to(light, { opacity: 0, duration: 0.9, overwrite: "auto", onComplete: () => gsap.set(box, { clearProps: "visibility" }) });
+  };
+  ground.addEventListener("pointermove", move, { passive: true });
+  ground.addEventListener("pointerleave", leave);
+  return () => {
+    ground.removeEventListener("pointermove", move);
+    ground.removeEventListener("pointerleave", leave);
+  };
 }
 
 function drift(layer: HTMLElement) {

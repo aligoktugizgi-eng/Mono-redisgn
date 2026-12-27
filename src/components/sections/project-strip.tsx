@@ -1,5 +1,6 @@
 import { Reveal } from "@/components/motion/marks";
 import { ButtonLink } from "@/components/ui/button";
+import { Facts } from "@/components/ui/facts";
 import { PhotoCard } from "@/components/ui/photo-card";
 import { Section } from "@/components/ui/section";
 import { homeText } from "@/content/home";
@@ -37,7 +38,7 @@ export function ProjectStrip({ locale }: { locale: Locale }) {
           {shown.map(({ photo, name, project, whole }) => (
             <li key={photo} className="grid">
               <PhotoCard href={`${routes.references[locale]}?project=${project.n}`} photo={photo} title={name} sizes="(min-width: 48rem) 60vw, 160vw" className="lg:min-h-112">
-                {[placeOf(project), whole && project.area > 0 && formatArea(project.area, locale)].filter(Boolean).join(" · ")}
+                <Facts items={[placeOf(project), whole && project.area > 0 && formatArea(project.area, locale)]} />
               </PhotoCard>
             </li>
           ))}

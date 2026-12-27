@@ -147,3 +147,40 @@ export const expertiseLabels: Record<Locale, ExpertiseLabels> = {
     next: "الخبرة التالية",
   },
 };
+
+interface ComparisonText {
+  before: string;
+  after: string;
+  compare: string;
+  note: string;
+  levelling: Entry;
+  maintenance: Entry;
+}
+
+/** For the pictures of one floor before and after the work. */
+export const comparison: Record<Locale, ComparisonText> = {
+  tr: {
+    before: "Önce",
+    after: "Sonra",
+    compare: "Önceki ve sonraki zemini karşılaştırın",
+    note: "Temsili görsel.",
+    levelling: ["Aynı koridor, düzeltmeden önce ve sonra", "Çizgiyi zeminin üzerinde sürükleyin. Dalgalı zeminde lambaların yansıması kıvrılır, kot düzelince düz bir çizgi olur."],
+    maintenance: ["Aynı zemin, yenilemeden önce ve sonra", "Çizgiyi zeminin üzerinde sürükleyin. Aşınan yüzey ışığı dağıtır, yenilenen yüzey onu yeniden boydan boya taşır."],
+  },
+  en: {
+    before: "Before",
+    after: "After",
+    compare: "Compare the floor before and after",
+    note: "Illustration.",
+    levelling: ["The same aisle, before and after levelling", "Drag the line across the floor. Where it is uneven, the reflection of the lamps bends. Once it is level, it runs straight."],
+    maintenance: ["The same floor, before and after renewal", "Drag the line across the floor. A worn surface scatters the light, a renewed one carries it from end to end again."],
+  },
+  ar: {
+    before: "قبل",
+    after: "بعد",
+    compare: "قارن الأرضية قبل العمل وبعده",
+    note: "صورة توضيحية.",
+    levelling: ["الممر نفسه قبل التسوية وبعدها", "اسحب الخط فوق الأرضية. ينحني انعكاس المصابيح حيث الأرضية غير مستوية، ويصبح مستقيماً بعد تسويتها."],
+    maintenance: ["الأرضية نفسها قبل التجديد وبعده", "اسحب الخط فوق الأرضية. السطح المتآكل يبعثر الضوء، والسطح المجدَّد يحمله من جديد من طرف إلى طرف."],
+  },
+};

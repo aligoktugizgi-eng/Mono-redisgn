@@ -4,6 +4,7 @@
  *   public/images/dock-{wide,tall}.webp        the dock door of the contact page, as it starts
  *   public/images/dock-open-{wide,tall}.webp   and as it ends
  *   public/images/{levelling,testing,maintenance}{,-done}-{wide,tall}.webp   the floor in each service, before and after
+ *   public/images/floor-{uneven,worn,renewed}.webp   one floor from one place, for visitors to compare. Drawn as "compare"
  *
  *   npm install --no-save esbuild playwright
  *   node assets/hero/render-stills.mjs [name]
@@ -27,6 +28,16 @@ for (const [shape, width, height] of [["wide", 1920, 1080], ["tall", 960, 1440]]
       .webp({ quality: 82, effort: 6 })
       .toFile(join(root, `public/images/${name}-${shape}.webp`));
     await page.close();
+  }
+}
+if (!only || only === "compare") {
+  const page = await stage.open(1920, 1080);
+  for (const [name, ...floor] of [["uneven", "levelling", true], ["worn", "maintenance", true], ["renewed", "levelling", false]]) {
+    await page.evaluate((floor) => window.compare(...floor), floor);
+    await sharp(await page.screenshot())
+      .resize(2400)
+      .webp({ quality: 80, effort: 6 })
+      .toFile(join(root, `public/images/floor-${name}.webp`));
   }
 }
 await stage.close();

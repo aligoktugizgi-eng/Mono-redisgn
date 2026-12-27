@@ -49,7 +49,7 @@ photos = {
     "xcoat-half": ("v3__xcoat__xcoat-5.webp", 0.8, 0.8, None),
     "xcoat-food": ("v3__xcoat__xcoat-6.webp", 0.42, 0.8, (0.55, 0.5, 0.4)),
     "xcoat-hall": (E + "monofloor-x-coat-dark-epoxy-hero.webp", 1.0, 0.9, None),
-    "epoxy": (E + "endustriyel-zemin-kaplama-epoxy-application-hero.webp", 0.85, 0.72, None),
+    "epoxy": (E + "endustriyel-zemin-kaplama-epoxy-application-hero.webp", 0.8, 0.36, None),
     "laser-screed": (E + "zemin-beton-imalati-laser-screed-hero.webp", 0.2, 0.7, (0.62, 0.55, 0.75)),
     "power-trowels": (E + "zemin-beton-imalati-power-trowel-hero-01.webp", 0.26, 0.7, (0.6, 0.62, 0.7)),
     "fresh-concrete": (E + "zbi-concrete-floor-band.webp", 0.24, 0.6, (0.5, 0.6, 0.6)),

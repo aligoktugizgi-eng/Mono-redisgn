@@ -50,6 +50,22 @@ export function LinkCard({ href, title, children, level = 1, className }: LinkCa
   );
 }
 
+/** Facts whose values may be words, one to a row, as on the data sheet of a material. */
+export function DataSheet({ rows }: { rows: readonly (readonly [value: string, label: string])[] }) {
+  return (
+    <dl className="border-b border-line-strong">
+      {rows.map(([value, label]) => (
+        <div key={label} data-reveal className="flex flex-row-reverse items-baseline justify-between gap-6 border-t border-line-strong py-4">
+          <dt className="max-w-[15rem] text-end text-small text-muted">{label}</dt>
+          <dd data-reveal="figure" className="shrink-0 text-[clamp(1.375rem,1.2rem+0.8vw,1.875rem)] leading-tight font-[560] tabular-nums [font-stretch:112%]">
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function Figure({ value, label, ...props }: { value: string; label: string } & ComponentPropsWithoutRef<"div">) {
   return (
     <div className="flex flex-col-reverse justify-end gap-2" {...props}>

@@ -2,7 +2,8 @@
 
 import clsx from "clsx";
 import { useRef } from "react";
-import { Reveal } from "@/components/motion/marks";
+import { Lamp, Reveal } from "@/components/motion/marks";
+import { Facts } from "@/components/ui/facts";
 import { ArrowIcon } from "@/components/ui/icons";
 import { Photo } from "@/components/ui/photo";
 import { Container } from "@/components/ui/section";
@@ -67,13 +68,14 @@ export function Featured({ locale, text, items, onOpen }: FeaturedProps) {
           const content = (
             <>
               <Photo name={photo} sizes="(min-width: 64rem) 66vw, 150vw" className="-z-20" />
+              <Lamp className="-z-15" />
               <span aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-jet/95 via-jet/25 via-45% to-transparent" />
               <span className="flex w-full items-end justify-between gap-6">
                 <span>
                   <span className="block text-h3 font-[560] [font-stretch:112%] lg:text-h2">{name}</span>
                   {main && (
                     <span className="mt-1.5 block text-soft/75">
-                      {[placeOf(main), entries.length === 1 && main.area > 0 && formatArea(main.area, locale)].filter(Boolean).join(" · ")}
+                      <Facts items={[placeOf(main), entries.length === 1 && main.area > 0 && formatArea(main.area, locale)]} />
                     </span>
                   )}
                 </span>

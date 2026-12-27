@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Lamp } from "@/components/motion/marks";
 import { ArrowIcon } from "./icons";
 import { Photo } from "./photo";
 
@@ -22,6 +23,7 @@ export function PhotoCard({ href, photo, title, children, sizes, className }: Ph
         sizes={sizes}
         className="-z-20 transition-transform duration-1200 ease-level group-hover/card:scale-106 group-focus-visible/card:scale-106"
       />
+      <Lamp className="-z-15" />
       <span aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-jet via-jet/55 via-40% to-jet/10" />
       <span
         aria-hidden="true"

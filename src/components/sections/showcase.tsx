@@ -65,7 +65,7 @@ export function Showcase({ items }: { items: ShowcaseItem[] }) {
           );
         })}
       </ul>
-      <Deck photos={items.map((item) => item.photo)} active={active} sizes="45vw" className="rounded-cut max-lg:hidden lg:sticky lg:top-28 lg:h-[min(70svh,38rem)]" />
+      <Deck photos={items.map((item) => item.photo)} active={active} sizes="45vw" className={clsx("rounded-cut max-lg:hidden lg:sticky lg:top-28", items.length > 5 ? "lg:h-[min(70svh,38rem)]" : "lg:h-[min(62svh,30rem)]")} />
     </div>
   );
 }
