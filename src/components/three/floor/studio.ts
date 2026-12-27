@@ -8,17 +8,40 @@
  *
  * Positions, sizes and strengths are those of the path-traced picture in assets/floor/reference.py.
  */
+/** How a layer spreads over the slab while it is poured. Used by surfaces, their shadows and the falling quartz. */
+export const course = /* glsl */ `
+  /** Pours run along this line, towards the cut corner. */
+  #define COURSE vec2( 0.75, 0.6614 )
+  /** 1 for resin, which spreads in tongues. 0 for machines, which work in straight lines. */
+  uniform float uWild;
+
+  /** Metres behind the front of a pour. Below 0 it has not arrived yet. */
+  float behind( vec2 p, float front ) {
+    float q = p.x * COURSE.y - p.y * COURSE.x;
+    return front - dot( p, COURSE ) - uWild * ( 0.11 * sin( q * 2.7 + 0.6 ) + 0.05 * sin( q * 6.3 + 2.2 ) + 0.014 * sin( q * 15.0 ) );
+  }
+
+  /** Which way the front moves at a point. */
+  vec2 heading( vec2 p ) {
+    float q = p.x * COURSE.y - p.y * COURSE.x;
+    float lean = uWild * ( 0.297 * cos( q * 2.7 + 0.6 ) + 0.315 * cos( q * 6.3 + 2.2 ) + 0.21 * cos( q * 15.0 ) );
+    return normalize( COURSE + vec2( COURSE.y, -COURSE.x ) * lean );
+  }
+`;
+
 export const studio = /* glsl */ `
   #define HALF vec2( 1.2, 0.85 )
 
   /** Cosine and sine of the studio's angle. The lights turn with the camera, as around a turntable. */
   uniform vec2 uRig;
+  /** Strength of the lamps, and of each long light. */
   uniform float uPower;
+  uniform vec4 uTubes;
   #if ABOVE > 0
     /** Slabs overhead: corner cut, underside, top side, how much light they stop. */
     uniform vec4 uAbove[ ABOVE ];
-    /** What their cut edges look like in a mirror. */
-    uniform vec3 uBrink[ ABOVE ];
+    /** What their cut edges look like in a mirror. Then how far their pour has come, over 8 once it is done. */
+    uniform vec4 uBrink[ ABOVE ];
   #endif
 
   const vec3 WHITE = vec3( 1.0, 0.985, 0.965 );
@@ -49,6 +72,9 @@ export const studio = /* glsl */ `
     float e = ( HALF.x + HALF.y - cut - p.x - p.y ) * 0.70711;
     return s.x * s.y * s.z * s.w * past( e, e < 0.0 ? far : near );
   }
+
+  /** Share of a pour that has arrived, seen with a blur. */
+  float arrived( vec2 p, float front, float blur ) { return front > 8.0 ? 1.0 : smoothstep( - blur, blur, behind( p, front ) ); }
 
   /** Light from a lamp, by angle and distance. Close things get more, as in any real studio. */
   float lamp( vec3 l, vec3 n, vec3 to ) {
@@ -83,9 +109,10 @@ export const studio = /* glsl */ `
         float near = max( slab.y - p.y, 0.0 );
         float far = max( slab.z - p.y, 0.0 );
         float mid = 0.5 * ( near + far );
-        key *= 1.0 - slab.w * onSlab( p.xz + alongKey * mid, slab.x, near * 0.13, far * 0.13 );
-        rim *= 1.0 - slab.w * onSlab( p.xz + alongRim * mid, slab.x, near * 0.5, far * 0.5 );
-        sky *= 1.0 - slab.w * onSlab( p.xz + alongSky * mid, slab.x, near * 0.8, far * 0.8 );
+        float stops = slab.w * arrived( p.xz, uBrink[ i ].w, 0.05 );
+        key *= 1.0 - stops * onSlab( p.xz + alongKey * mid, slab.x, near * 0.13, far * 0.13 );
+        rim *= 1.0 - stops * onSlab( p.xz + alongRim * mid, slab.x, near * 0.5, far * 0.5 );
+        sky *= 1.0 - stops * onSlab( p.xz + alongSky * mid, slab.x, near * 0.8, far * 0.8 );
       }
     #endif
     // A slab overhead only hides what is above. Walls keep part of the sky.
@@ -122,9 +149,9 @@ export const studio = /* glsl */ `
     float s = t * ( 0.0008 + 2.0 * a * max( facing, 0.12 ) );
     vec4 from = q.x - LINES.x - vec4( 0.0, 1.0, 2.0, 3.0 ) * LINES.y;
     vec4 left = LINES.w - from, right = LINES.w + from;
-    float lines = 0.5 * dot( left / sqrt( left * left + s * s ) + right / sqrt( right * right + s * s ), vec4( 1.0 ) );
+    float lines = 0.5 * dot( left / sqrt( left * left + s * s ) + right / sqrt( right * right + s * s ), uTubes );
     lines *= band( q.y + 16.0, 14.5, t * ( 0.004 + 2.0 * a ) );
-    return ( light + WHITE * 15.0 * lines ) * mix( 0.10, 1.0, smoothstep( -0.03 - a, 0.03 + a, d.y ) ) * uPower;
+    return ( light * uPower + WHITE * 15.0 * lines ) * mix( 0.10, 1.0, smoothstep( -0.03 - a, 0.03 + a, d.y ) );
   }
 
   /** The three lamps in a mirror. Rounded edges, grains and steel catch them. */
@@ -154,10 +181,11 @@ export const studio = /* glsl */ `
         float exists = step( 0.0005, slab.z - slab.y );
         // Resins in contact share no surface at all.
         float apart = smoothstep( 0.004, 0.09, slab.y - p.y );
-        float under = onSlab( p.xz + r.xz * near, slab.x, near * a, near * a );
-        float over = onSlab( p.xz + r.xz * far, slab.x, far * a, far * a );
+        float front = uBrink[ i ].w;
+        float under = onSlab( p.xz + r.xz * near, slab.x, near * a, near * a ) * arrived( p.xz + r.xz * near, front, 0.01 );
+        float over = onSlab( p.xz + r.xz * far, slab.x, far * a, far * a ) * arrived( p.xz + r.xz * far, front, 0.01 );
         float wall = abs( under - over ) * exists * apart;
-        brink = mix( brink, uBrink[ i ], wall );
+        brink = mix( brink, uBrink[ i ].rgb, wall );
         free *= ( 1.0 - max( slab.w, 0.94 - 0.94 * apart ) * exists * min( under, over ) ) * ( 1.0 - wall );
       }
     #endif

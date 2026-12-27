@@ -40,8 +40,8 @@ export interface FloorSceneProps {
   calm: boolean;
   onSelect: (row: number) => void;
   onGrab: () => void;
-  /** Left and right ends of the picked layer on screen, for the line to the list. */
-  onOutline: (left: Point, right: Point, seconds: number) => void;
+  /** Left and right ends of the picked layer on screen, for the line to the list, and whether it is picked out yet. */
+  onOutline: (left: Point, right: Point, seconds: number, shown: boolean) => void;
   onReady: () => void;
   onLost: () => void;
 }
@@ -225,7 +225,7 @@ function Stage(props: StageProps) {
       end.y = MathUtils.damp(end.y, goal.y, rate, seconds);
       sliding ||= Math.abs(end.x - goal.x) + Math.abs(end.y - goal.y) > 0.2;
     }
-    props.onOutline(state.left, state.right, seconds);
+    props.onOutline(state.left, state.right, seconds, director.shows);
 
     state.flowing = travelling || sliding || focusing;
     if (state.frames === 3) props.onReady();

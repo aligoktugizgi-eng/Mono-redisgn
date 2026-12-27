@@ -1,6 +1,6 @@
-import { Color, ShaderMaterial, Vector2, Vector4, type IUniform, type Texture } from "three";
+import { ShaderMaterial, Vector2, Vector4, type Color, type IUniform, type Texture } from "three";
 import { expose } from "../lens";
-import { studio } from "./studio";
+import { course, studio } from "./studio";
 
 export interface Surfaces {
   sides: Texture;
@@ -16,7 +16,12 @@ export interface Surfaces {
 /** Values every material reads, so one assignment per frame drives the whole studio. */
 export interface Shared {
   uRig: IUniform<Vector2>;
+  /** Strength of the lamps. */
   uPower: IUniform<number>;
+  /** Strength of each long light, from left to right. */
+  uTubes: IUniform<Vector4>;
+  /** 1 while resin is poured, 0 while machines work the concrete. */
+  uWild: IUniform<number>;
 }
 
 /** Values that belong to one layer: where it is, and how strongly it is picked out. */
@@ -38,6 +43,10 @@ const vertex = /* glsl */ `
   #ifdef USE_INSTANCING
     varying float vSeed;
   #endif
+  #ifdef RAIN
+    uniform float uFront;
+    ${course}
+  #endif
   void main() {
     vec4 local = vec4( position, 1.0 );
     vec3 facing = normal;
@@ -50,6 +59,14 @@ const vertex = /* glsl */ `
       vUv = uv;
     #endif
     vec4 world = modelMatrix * local;
+    #ifdef RAIN
+      // Quartz is thrown into the wet resin: each grain falls where the resin has just arrived.
+      if ( uFront < 8.0 ) {
+        vec4 home = modelMatrix * instanceMatrix[ 3 ];
+        float fall = clamp( 1.0 + ( behind( home.xz, uFront ) - vSeed * 0.35 ) / 1.1, 0.0, 1.0 );
+        world.xyz = mix( home.xyz, world.xyz, smoothstep( 0.0, 0.3, fall ) ) + vec3( 0.0, 0.75 * ( 1.0 - fall * fall ), 0.0 );
+      }
+    #endif
     vWorld = world.xyz;
     // Layers change thickness, so normals need the inverse scale.
     mat3 m = mat3( modelMatrix );
@@ -87,8 +104,8 @@ const focus = /* glsl */ `
 export interface Overhead {
   /** Corner cut, underside, top side, share of light it stops. */
   slab: Vector4;
-  /** Colour of its cut edge in a mirror. */
-  brink: Color;
+  /** Colour of its cut edge in a mirror. Then how far its pour has come, over 8 once it is done. */
+  brink: Vector4;
 }
 
 interface Options {
@@ -108,7 +125,7 @@ function material(
     defines: { ABOVE: above.length, ...more.defines },
     uniforms: { ...shared, ...own, ...(above.length ? overhead : {}), ...uniforms },
     vertexShader: vertex,
-    fragmentShader: varyings + studio + focus + fragmentShader,
+    fragmentShader: varyings + course + studio + focus + fragmentShader,
     // Light is added at full strength while the body lets the layer behind shine through.
     ...(more.blend ? { transparent: true, premultipliedAlpha: true } : {}),
   });
@@ -183,10 +200,14 @@ export interface SheetLook {
   strata: number;
   /** Brightness of the cut edge of clear resin. */
   edge: number;
+  /** 1 for the arcs of a power trowel, -1 for the straight pull of a screed, 0 for neither. */
+  trowel: number;
 }
 
 export type SheetUniforms = { [K in keyof SheetLook as `u${Capitalize<K>}`]: IUniform<SheetLook[K]> };
-export type SheetMaterial = ShaderMaterial & { uniforms: SheetUniforms & { uShape: IUniform<Vector4>; uBelow: IUniform<Vector2> } };
+export type SheetMaterial = ShaderMaterial & {
+  uniforms: SheetUniforms & { uShape: IUniform<Vector4>; uBelow: IUniform<Vector2>; uFront: IUniform<number> };
+};
 
 /**
  * One poured layer: clear film, pigmented epoxy or a slice of polished concrete, by its values alone.
@@ -203,6 +224,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
     uGround: { value: look.ground },
     uStrata: { value: look.strata },
     uEdge: { value: look.edge },
+    uTrowel: { value: look.trowel },
   };
   const made = material(
     /* glsl */ `
@@ -214,10 +236,13 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
     uniform float uGround;
     uniform float uStrata;
     uniform float uEdge;
+    uniform float uTrowel;
     /** Corner cut, foot and height of this sheet. Then its top: -1 is open quartz, 1 takes the highlight. */
     uniform vec4 uShape;
     /** The slab under it: corner cut and height of its top. */
     uniform vec2 uBelow;
+    /** How far the pour has come. Over 8 it is done. */
+    uniform float uFront;
     uniform sampler2D uResin;
     uniform sampler2D uLayers;
     uniform sampler2D uSkin;
@@ -259,6 +284,27 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       return vec3( 0.0 );
     }
 
+    /**
+     * One pass of a power trowel. Its blades turn while the machine drives along a lane, so each of
+     * them leaves an arc behind, and the arcs lie on each other like scales. Returns the slope of the
+     * fine grooves and how hard the place was burnished.
+     */
+    vec3 trowelled( vec2 at, vec2 drive, float shift ) {
+      const float R = 0.40;
+      vec2 q = vec2( at.x * drive.y - at.y * drive.x, dot( at, drive ) );
+      float lane = floor( q.x / 0.62 + shift );
+      float x = ( fract( q.x / 0.62 + shift ) - 0.5 ) * 0.62;
+      // There and back again.
+      float way = mod( lane, 2.0 ) < 0.5 ? 1.0 : -1.0;
+      float lift = sqrt( R * R - x * x );
+      float arc = q.y * way + lift;
+      vec3 fine = texture2D( uResin, vec2( arc * 3.1, lane * 0.37 + shift + x * 0.10 ) ).rgb;
+      vec3 broad = texture2D( uResin, vec2( arc * 0.71 + 0.4, lane * 0.23 + shift + x * 0.16 ) ).rgb;
+      vec2 out_ = vec2( x, lift * way ) / R;
+      float slope = ( fine.r - 0.5 ) * 0.7 + ( broad.g - 0.5 ) * 0.5;
+      return vec3( ( vec2( drive.y, -drive.x ) * out_.x + drive * out_.y ) * slope, ( fine.b - 0.5 ) * 0.45 + ( broad.b - 0.5 ) * 0.9 );
+    }
+
     /** What shows through a smoked sheet: the slab below, softer the further away it is. */
     vec3 below( vec3 p, vec3 v, float haze ) {
       float t = max( p.y - uBelow.y, 0.0 ) / max( v.y, 0.12 );
@@ -269,51 +315,119 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       return mix( vec3( 0.0035, 0.0040, 0.0050 ) * uPower, stone * received( vec3( q.x, uBelow.y, q.y ), vec3( 0.0, 1.0, 0.0 ) ) * 0.62, on );
     }
 
+    /**
+     * A sheet that is still being poured ends in a rounded front, a quarter ellipse from the crown
+     * down to the slab. Follows the line of sight to it, through the top or a side of the sheet, and
+     * turns the normal to match. Returns how fresh the place is, 1 at the front and 0 where all is calm,
+     * how steep the front is there, 0 on its crown and 1 at its foot, and how much of the bend falls
+     * into one pixel, as extra roughness. Without that, far fronts would break into pearls.
+     */
+    vec3 pour( inout vec3 p, inout vec3 g, vec3 v ) {
+      float tall = uShape.z;
+      float reach = mix( 0.008, 0.035 + tall * 1.1, uWild );
+      float fall = max( v.y, 0.04 );
+      vec2 way = heading( p.xz );
+      // Everything is counted from where the line of sight meets the plane of the finished top.
+      float s0 = clamp( uLayer.y + uShape.y + tall - p.y, 0.0, tall );
+      float q0 = 1.0 - behind( p.xz, uFront ) / reach;
+      float pixel = ( abs( dot( dFdx( vWorld.xz ), way ) ) + abs( dot( dFdy( vWorld.xz ), way ) ) ) / reach;
+      float bend = min( pixel * 0.3, 0.3 ) * smoothstep( - pixel, 0.4, q0 );
+      float run = - dot( v.xz, way ) / ( fall * reach );
+      float deep = 1.0 - s0 / tall;
+      float steep = 0.0;
+      if ( q0 > 0.0 && q0 * q0 + deep * deep > 1.0 ) {
+        float q = q0 - run * s0;
+        float a = run * run + 1.0 / ( tall * tall );
+        float b = q * run - 1.0 / tall;
+        float d = b * b - a * q * q;
+        float s = ( - b - sqrt( max( d, 0.0 ) ) ) / a;
+        if ( d < 0.0 || s < s0 || s > tall ) discard;
+        p -= v * ( ( s - s0 ) / fall );
+        steep = clamp( q + run * s, 0.0, 1.0 );
+        g = normalize( vec3( way.x * steep / reach, ( 1.0 - s / tall ) / tall, way.y * steep / reach ) );
+      }
+      // The liquid still rocks behind its front.
+      float rest = max( - q0 * reach, 0.0 );
+      float fresh = exp( - rest * 2.4 );
+      vec2 rock = ( texture2D( uResin, p.xz * 0.62 - way * uFront * 0.16 ).rg - 0.5 ) * 0.062 + way * sin( rest * 19.0 ) * 0.006;
+      g = normalize( g + vec3( rock.x, 0.0, rock.y ) * fresh * smoothstep( 0.0, 0.2, rest ) * uWild );
+      return vec3( fresh, steep, bend );
+    }
+
     void main() {
-      vec3 g = normalize( vNormal );
-      vec3 v = normalize( cameraPosition - vWorld );
-      vec2 at = vWorld.xz / uLayer.w;
-      float y = vWorld.y - uLayer.y;
-      float face = smoothstep( 0.55, 0.97, g.y );
+      vec3 cut = normalize( vNormal );
+      vec3 g = cut;
+      vec3 p = vWorld;
+      vec3 v = normalize( cameraPosition - p );
+      vec3 poured = uFront < 8.0 ? pour( p, g, v ) : vec3( 0.0 );
+      float fresh = poured.x;
+      vec2 at = p.xz / uLayer.w;
+      float y = p.y - uLayer.y;
+      float face = smoothstep( 0.55, 0.97, cut.y );
 
       vec3 fine = texture2D( uResin, at * 5.3 ).rgb;
       vec3 broad = texture2D( uResin, at * 0.43 + 0.31 ).rgb;
       vec2 slope = ( ( fine.rg - 0.5 ) * uPeel.y + ( broad.rg - 0.5 ) * uPeel.x );
+      // Two passes of the trowel, one across the other, as on site.
+      vec3 marks = vec3( 0.0 );
+      if ( uTrowel > 0.0 ) {
+        marks = mix( trowelled( at, vec2( 0.8, 0.6 ), 0.13 ), trowelled( at, vec2( -0.5, 0.866 ), 0.41 ), smoothstep( 0.42, 0.58, broad.b ) ) * uTrowel * face;
+        slope += marks.xy * 0.034;
+        marks.z += ( broad.r - 0.5 ) * 0.5;
+      } else if ( uTrowel < 0.0 ) {
+        vec2 pull = vec2( dot( at, vec2( COURSE.y, -COURSE.x ) ), dot( at, COURSE ) );
+        vec3 lines = texture2D( uResin, pull * vec2( 1.7, 0.045 ) ).rgb + texture2D( uResin, pull * vec2( 4.9, 0.11 ) ).rgb * 0.5 - 0.75;
+        marks = vec3( vec2( COURSE.y, -COURSE.x ) * lines.r, lines.b * 0.5 ) * -uTrowel * face;
+        slope += marks.xy * 0.16;
+      }
       vec3 n = normalize( g + vec3( slope.x, 0.0, slope.y ) * ( 0.35 + 0.65 * face ) );
       // Rounded edges thinner than a pixel would sparkle, so they count as rougher.
       vec3 bx = dFdx( g ), by = dFdy( g );
-      float soft = min( ( dot( bx, bx ) + dot( by, by ) ) * 0.5, 0.2 );
+      float soft = max( min( ( dot( bx, bx ) + dot( by, by ) ) * 0.5, 0.2 ), poured.z );
       float rough = uRough * ( 0.82 + 0.36 * broad.b );
 
       // Colour of the body: resin with drifting pigment, or ground concrete.
       vec3 body = uBody * ( 0.72 + 0.56 * broad.b );
-      vec2 flat_ = normalize( g.xz + 1e-5 );
+      vec2 flat_ = normalize( cut.xz + 1e-5 );
       float run = dot( at, vec2( flat_.y, -flat_.x ) );
-      vec2 plan = ( ( g.y > 0.6 ? at : vec2( run, y ) ) + HALF ) / ( 2.0 * HALF );
+      vec2 plan = poured.y > 0.3 ? vec2( dot( at, vec2( COURSE.y, -COURSE.x ) ), y ) : cut.y > 0.6 ? at : vec2( run, y );
+      plan = ( plan + HALF ) / ( 2.0 * HALF );
       vec3 stone = mix( texture2D( uSkin, plan ).rgb, texture2D( uOpen, plan ).rgb, uGround );
       stone *= 0.62 + 0.55 * stone.g;
       // Polishing closes the pores: stone turns deeper and richer.
       stone = mix( stone, stone * stone * 1.7 + stone * 0.22, 1.0 - smoothstep( 0.12, 0.5, uRough ) );
       body = mix( body, stone, uMineral );
       rough = mix( rough, uRough * ( 1.18 - 0.5 * stone.g ), uMineral );
-      // Resin buried in quartz does not mirror the lights.
-      rough = mix( rough, 0.6, uStrata * max( -uShape.w, 0.0 ) );
+      // Where the blades pressed harder, the skin is darker and closer to a mirror.
+      body *= 1.0 - 0.95 * marks.z;
+      rough *= 1.0 - 0.7 * marks.z;
+      // Open quartz does not mirror the lights. The cut picture has a band of it, laid out here in rows.
+      float bed = uStrata * max( -uShape.w, 0.0 );
+      if ( bed > 0.0 ) {
+        float row = floor( at.y / 0.032 );
+        vec2 grains = vec2( at.x + fract( sin( row * 12.99 ) * 43758.5 ) * 7.0, 0.040 + 0.032 * fract( at.y / 0.032 ) );
+        body = mix( body, texture2D( uLayers, vec2( grains.x, 1.0 - grains.y / 0.15 ) ).rgb * 0.72, bed );
+        rough = mix( rough, 0.6, bed );
+      }
 
       // Cut edge of the coating: its build-up.
       vec3 layers = texture2D( uLayers, vec2( run, 1.0 - y / 0.15 ) ).rgb * 0.72;
       body = mix( body, layers, uStrata * ( 1.0 - face ) );
       // A saw leaves it satin.
-      rough = mix( rough, 0.42, uStrata * ( 1.0 - smoothstep( 0.0, 0.35, g.y ) ) );
+      rough = mix( rough, 0.42, uStrata * ( 1.0 - smoothstep( 0.0, 0.35, cut.y ) ) );
+      // Fresh resin is a mirror, and concrete is ground wet. Both dry to their own finish.
+      rough = mix( rough, min( rough, mix( 0.2, 0.05, uWild ) ), fresh );
+      body *= 1.0 - 0.35 * fresh * uMineral;
 
       rough = sqrt( rough * rough + soft );
       vec3 r = reflect( -v, n );
       float facing = max( dot( n, v ), 0.0 );
       float shine = fresnel( 0.043, facing ) * ( 1.0 - rough * 0.5 );
       // Shadows are lost on dark resin.
-      vec3 light = uMineral > 0.01 ? received( vWorld, n ) : lit( vWorld, n );
-      vec4 over = between( vWorld, r, rough );
-      vec3 mirror = hall( vWorld, r, rough, facing );
-      if ( g.y < 0.995 ) mirror += lamps( vWorld, r, rough );
+      vec3 light = uMineral > 0.01 ? received( p, n ) : lit( p, n );
+      vec4 over = between( p, r, rough );
+      vec3 mirror = hall( p, r, rough, facing );
+      if ( g.y < 0.995 ) mirror += lamps( p, r, rough );
       mirror = mirror * over.x + over.yzw;
 
       float solid = max( uMineral, smoothstep( 0.8, 1.0, uDensity ) );
@@ -327,14 +441,14 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         if ( face > 0.0 ) {
           // The underside mirrors the lights once more.
           mirror *= 1.0 + ( 1.0 - smoked ) * 0.8 * passes * face;
-          resin += below( vWorld, v, uRough * 0.30 ) * passes * smoked * face;
+          resin += below( p, v, uRough * 0.30 ) * passes * smoked * face;
         }
         vec3 edge = vec3( 0.0 );
         if ( face < 1.0 ) {
           float tall = clamp( ( y - uShape.y ) / uShape.z, 0.0, 1.0 );
           float pipe = ( 0.35 + 0.65 * smoothstep( 0.45, 1.0, tall ) + 0.30 * smoothstep( 0.22, 0.0, tall ) ) * ( 0.8 + 0.4 * texture2D( uResin, vec2( run * 2.7, 0.2 ) ).b );
-          edge = vec3( 0.30, 0.335, 0.38 ) * uEdge * pipe * light * mix( 0.06, 0.7, smoked );
-          if ( smoked < 1.0 ) edge += carried( vWorld, v, n ) * ( 1.0 - smoked );
+          edge = vec3( 0.30, 0.335, 0.38 ) * uEdge * pipe * light * mix( 0.15, 0.7, smoked );
+          if ( smoked < 1.0 ) edge += carried( p, v, n ) * ( 1.0 - smoked );
         }
         colour = mix( mix( edge, resin, face ), colour, solid );
         float veil = mix( 1.0 - passes * ( 1.0 - shine ) * ( 1.0 - shine ), 1.0, smoked );
@@ -342,6 +456,11 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       }
 
       colour += mirror * shine;
+      // Machines carry a line of light along the front.
+      if ( uFront < 8.0 ) {
+        float line = behind( p.xz, uFront ) - 0.012;
+        colour += vec3( 0.88, 0.94, 1.0 ) * ( 1.0 - uWild ) * ( exp( -line * line / 0.00005 ) * 0.9 + exp( -abs( line ) * 14.0 ) * 0.05 );
+      }
       colour = colour * uDim + picked( at, uShape.x, uShape.y + uShape.z - y, 0.0016 ) * max( uShape.w, 0.0 );
       gl_FragColor = vec4( colour, density );
       ${expose}
@@ -350,6 +469,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
     {
       ...uniforms,
       uShape: { value: shape },
+      uFront: { value: 9 },
       uBelow: { value: new Vector2( 0.5, 0.44 ) },
       uResin: { value: surfaces.resin },
       uLayers: { value: surfaces.strata },
@@ -382,7 +502,8 @@ export function quartzMaterial(options: Options, foot: number) {
       ${expose}
     }`,
     options,
-    { uFoot: { value: foot } },
+    { uFoot: { value: foot }, uFront: { value: 9 } },
+    { defines: { RAIN: "" } },
   );
 }
 

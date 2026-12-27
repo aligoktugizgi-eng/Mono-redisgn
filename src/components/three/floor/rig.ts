@@ -10,7 +10,10 @@ export interface View {
   z: number;
 }
 
-const axes = ["az", "pol", "dist", "x", "y", "z"] as const;
+/** A hand steers the first two. The camera keeps framing with the others. */
+const turning = ["az", "pol"] as const;
+const framing = ["dist", "x", "y", "z"] as const;
+const axes = [...turning, ...framing] as const;
 const TURN = Math.PI * 2;
 const POLAR = [Math.PI / 6, Math.PI / 2.1] as const;
 const DISTANCE = [4.4, 8.6] as const;
@@ -30,8 +33,11 @@ export class Rig {
   private readonly at: View;
   private readonly goal: View;
   private readonly speed: View = { az: 0, pol: 0, dist: 0, x: 0, y: 0, z: 0 };
-  private pace: number = paces.shot;
-  private paceGoal: number = paces.shot;
+  /** Stiffness now and where it is heading, for turning and for framing. */
+  private readonly turn_ = { pace: paces.shot as number, goal: paces.shot as number };
+  private readonly frame_ = { pace: paces.shot as number, goal: paces.shot as number };
+  /** The visitor chose the distance. */
+  private zoomed = false;
   private sway = 0;
   private swayGoal = 0;
   private swayLeft = 0;
@@ -48,8 +54,17 @@ export class Rig {
   shoot(to: Partial<View>, pace: Pace = "shot") {
     Object.assign(this.goal, to);
     if (to.az !== undefined) this.goal.az = to.az + Math.round((this.at.az - to.az) / TURN) * TURN;
-    this.paceGoal = paces[pace];
-    this.pace = Math.min(this.pace, this.paceGoal * 1.6);
+    this.zoomed = false;
+    ease(this.turn_, pace);
+    ease(this.frame_, pace);
+  }
+
+  /** The same while a hand turns the model: only distance and target follow, unless the hand zoomed as well. */
+  reframe({ dist, x, y, z }: Partial<View>, pace: Pace = "shot") {
+    for (const [axis, value] of Object.entries({ dist: this.zoomed ? undefined : dist, x, y, z })) {
+      if (value !== undefined) this.goal[axis as (typeof framing)[number]] = value;
+    }
+    if (!this.zoomed) ease(this.frame_, pace);
   }
 
   /** Jumps there, as after an edit in a film. */
@@ -67,12 +82,11 @@ export class Rig {
 
   /** A hand takes over from exactly what is on screen. */
   grab() {
-    Object.assign(this.at, this.view());
+    const away = this.drift();
+    for (const axis of turning) this.goal[axis] = this.at[axis] += away[axis];
     this.sway = 0;
     this.swayGoal = 0;
-    const { az, pol, dist } = this.at;
-    Object.assign(this.goal, { az, pol, dist });
-    this.pace = this.paceGoal = paces.hand;
+    this.turn_.pace = this.turn_.goal = paces.hand;
   }
 
   turn(az: number, pol: number) {
@@ -81,13 +95,17 @@ export class Rig {
   }
 
   zoom(factor: number) {
+    if (!this.zoomed) this.goal.dist = this.at.dist;
+    this.zoomed = true;
+    this.frame_.pace = this.frame_.goal = paces.hand;
     this.goal.dist = MathUtils.clamp(this.goal.dist * factor, ...DISTANCE);
   }
 
   /** Lets go. The last movement carries on for a moment. */
   release(fling = 0) {
     this.goal.az += MathUtils.clamp(fling, -1.5, 1.5);
-    this.paceGoal = paces.coast;
+    this.turn_.goal = paces.coast;
+    if (this.zoomed) this.frame_.goal = paces.coast;
   }
 
   /** Straight to every goal, for visitors who prefer reduced motion. */
@@ -98,15 +116,17 @@ export class Rig {
 
   /** Moves on by a frame. True while anything is still travelling. */
   step(seconds: number) {
-    this.pace = MathUtils.damp(this.pace, this.paceGoal, 7, seconds);
-    const fade = Math.exp(-this.pace * seconds);
     let moving = 0;
-    for (const axis of axes) {
-      const away = this.at[axis] - this.goal[axis];
-      const push = (this.speed[axis] + this.pace * away) * seconds;
-      this.at[axis] = this.goal[axis] + (away + push) * fade;
-      this.speed[axis] = (this.speed[axis] - this.pace * push) * fade;
-      moving = Math.max(moving, Math.abs(away), Math.abs(this.speed[axis]));
+    for (const [group, spring] of [[turning, this.turn_], [framing, this.frame_]] as const) {
+      const pace = (spring.pace = MathUtils.damp(spring.pace, spring.goal, 7, seconds));
+      const fade = Math.exp(-pace * seconds);
+      for (const axis of group) {
+        const away = this.at[axis] - this.goal[axis];
+        const push = (this.speed[axis] + pace * away) * seconds;
+        this.at[axis] = this.goal[axis] + (away + push) * fade;
+        this.speed[axis] = (this.speed[axis] - pace * push) * fade;
+        moving = Math.max(moving, Math.abs(away), Math.abs(this.speed[axis]));
+      }
     }
     this.swayLeft -= seconds;
     if (this.swayLeft < 0) this.swayGoal = 0;
@@ -116,15 +136,28 @@ export class Rig {
     return moving > 4e-4 || this.sway > 0;
   }
 
+  /** How far the slow travel has carried the camera away from its shot. */
+  private drift() {
+    const { sway, clock } = this;
+    return { az: Math.sin(clock * TURN * 0.25) * drift.reach * sway, pol: Math.sin(clock * TURN * 0.17) * drift.tilt * sway };
+  }
+
   view(): View {
-    const { at, sway, clock, lean } = this;
+    const { at, lean } = this;
+    const away = this.drift();
     return {
       ...at,
-      az: at.az + Math.sin(clock * TURN * 0.25) * drift.reach * sway,
-      pol: MathUtils.clamp(at.pol + Math.sin(clock * TURN * 0.17) * drift.tilt * sway + lean * 0.075, POLAR[0], 1.53),
+      az: at.az + away.az,
+      pol: MathUtils.clamp(at.pol + away.pol + lean * 0.075, POLAR[0], 1.53),
       dist: at.dist * (1 + Math.abs(lean) * 0.035),
     };
   }
+}
+
+/** A new pace sets in gradually, but never lets a slow move jerk. */
+function ease(spring: { pace: number; goal: number }, pace: Pace) {
+  spring.goal = paces[pace];
+  spring.pace = Math.min(spring.pace, spring.goal * 1.6);
 }
 
 interface Hands {

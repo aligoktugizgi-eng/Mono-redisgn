@@ -20,7 +20,7 @@ export function useConnector(row: number, calm: boolean) {
   const frame = useRef<HTMLDivElement>(null);
   const line = useRef<SVGGElement>(null);
   const place = useRef<Place | null>(null);
-  const ends = useRef<{ left: Point; right: Point } | null>(null);
+  const ends = useRef<{ left: Point; right: Point; shown: boolean } | null>(null);
   const wanted = useRef({ row, calm });
   useEffect(() => {
     wanted.current = { row, calm };
@@ -42,7 +42,8 @@ export function useConnector(row: number, calm: boolean) {
     dot.setAttribute("cx", x);
     dot.setAttribute("cy", y);
     // No room for it when the model is turned or zoomed over the bend.
-    line.current.style.opacity = (mirrored ? Number(x) > bend + 6 : Number(x) < bend - 6) ? "1" : "0";
+    const room = mirrored ? Number(x) > bend + 6 : Number(x) < bend - 6;
+    line.current.style.opacity = ends.current.shown && room ? "1" : "0";
   }, []);
 
   useEffect(() => {
@@ -76,8 +77,8 @@ export function useConnector(row: number, calm: boolean) {
   }, [draw]);
 
   const onOutline = useCallback(
-    (left: Point, right: Point, seconds: number) => {
-      ends.current = { left, right };
+    (left: Point, right: Point, seconds: number, shown: boolean) => {
+      ends.current = { left, right, shown };
       draw(seconds);
     },
     [draw],

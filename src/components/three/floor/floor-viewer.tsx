@@ -256,10 +256,10 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
         aria-hidden="true"
         className={clsx(
           "pointer-events-none absolute inset-0 hidden size-full text-soft/70 transition-opacity duration-1000 lg:block",
-          live && entered ? "opacity-100 delay-[1.8s]" : "opacity-0",
+          live && entered ? "opacity-100" : "opacity-0",
         )}
       >
-        <g ref={line} fill="none" stroke="currentColor" className="transition-opacity duration-300">
+        <g ref={line} fill="none" stroke="currentColor" className="opacity-0 transition-opacity duration-500">
           <path />
           <circle r="2.5" fill="currentColor" stroke="none" />
         </g>

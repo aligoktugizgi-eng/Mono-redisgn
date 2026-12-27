@@ -1,5 +1,4 @@
 import {
-  Color,
   Group,
   Mesh,
   PlaneGeometry,
@@ -7,6 +6,7 @@ import {
   SRGBColorSpace,
   Vector2,
   Vector4,
+  type IUniform,
   type Object3D,
   type ShaderMaterial,
 } from "three";
@@ -27,6 +27,9 @@ import { partIds, systems, type PartId, type Setup } from "./systems";
 
 /** Half the width and depth of the model. The shaders use the same numbers. */
 export const HALF = { x: 1.2, z: 0.85 };
+
+/** Where a pour starts and ends, in metres along its course. `set` means done and dry, which costs nothing to draw. */
+export const fronts = { dry: -1.75, done: 2, set: 9 };
 
 /** Texture files, in full size or with "-sm" for phones. */
 export const surfaceFiles = (size: string) => ({
@@ -80,6 +83,8 @@ export interface Floor {
   parts: Record<PartId, Part>;
   shared: Shared;
   ground: Focus;
+  /** How far each layer has been poured over the bare slab, from the lowest up. See `fronts`. */
+  pours: (system: SystemId) => IUniform<number>[];
   /** Turns the model into another system. The caller decides how the values travel. */
   dress: (system: SystemId, animate: Animate) => void;
   /** Places every part for an opening between 0 and 1. */
@@ -93,7 +98,7 @@ const smooth = (from: number, to: number, x: number) => {
 };
 
 /** Cut edges as other layers mirror them: light caught in resin, or bare concrete. */
-const brinks = { resin: new Color(0.075, 0.085, 0.1), stone: new Color(0.15, 0.148, 0.143) };
+const brinks = { resin: new Vector4(0.075, 0.085, 0.1), stone: new Vector4(0.15, 0.148, 0.143) };
 
 export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: number): Floor {
   for (const texture of Object.values(surfaces)) {
@@ -113,7 +118,12 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     meshes.set((object.material as { name: string }).name, mesh);
   });
 
-  const shared: Shared = { uRig: { value: new Vector2(1, 0) }, uPower: { value: 1 } };
+  const shared: Shared = {
+    uRig: { value: new Vector2(1, 0) },
+    uPower: { value: 1 },
+    uTubes: { value: new Vector4(1, 1, 1, 1) },
+    uWild: { value: 1 },
+  };
   const made: ShaderMaterial[] = [];
   const root = new Group();
   const focusOf = (cut: number): Focus => ({
@@ -133,7 +143,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
   ) as Record<PartId, Part>;
 
   /** What each part does to the light below it. */
-  const block = (cut: number, stops: number): Overhead => ({ slab: new Vector4(cut, 0, 0, stops), brink: brinks.stone.clone() });
+  const block = (cut: number, stops: number): Overhead => ({ slab: new Vector4(cut, 0, 0, stops), brink: brinks.stone.clone().setW(fronts.set) });
   const blocks = Object.fromEntries(partIds.map((id) => [id, block(cuts[id], 0)])) as Record<PartId, Overhead>;
   const pourBlocks = pours.map(([cut]) => block(cut, 1)) as [Overhead, Overhead, Overhead];
 
@@ -170,13 +180,14 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     sheet("coating", "coat-1", [topcoat, third], 1, holders[1]),
     sheet("coating", "coat-2", [topcoat], 0, holders[2]),
   ];
-  const quartz = place("coating", "grain", quartzMaterial(on("coating", [topcoat, third]), 0.076), 1);
-  sheet("primer", "primer", [topcoat, coating], 3);
+  const rain = quartzMaterial(on("coating", [topcoat, third]), 0.076);
+  const quartz = place("coating", "grain", rain, 1);
+  const primed = sheet("primer", "primer", [topcoat, coating], 3);
   place("base", "sides", concreteMaterial(slab, surfaces.sides, surfaces.sidesDetail, true), 4);
   place("base", "top", concreteMaterial(slab, surfaces.top, surfaces.topDetail, false), 4);
   place("base", "fibres", steelMaterial(slab), 4);
   sheet("underlay", "underlay", [base], 5);
-  sheet("topcoat", "topcoat", [], 7);
+  const sealed = sheet("topcoat", "topcoat", [], 7);
 
   const ground = focusOf(cuts.base);
   const crumbs = new Mesh(
@@ -194,8 +205,20 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
   made.push(crumbs.material as ShaderMaterial, floor.material as ShaderMaterial);
   root.add(crumbs, floor);
 
+  const [first, bed, last] = poured.map(({ uniforms }) => uniforms.uFront) as [IUniform<number>, IUniform<number>, IUniform<number>];
+  const pourList = (id: SystemId) => {
+    const { parts: used } = systems[id];
+    return [
+      ...(used.primer ? [primed.uniforms.uFront] : []),
+      ...(used.coating?.joined === 0 ? [first, rain.uniforms.uFront as IUniform<number>, bed] : []),
+      last,
+      sealed.uniforms.uFront,
+    ];
+  };
+
   const dress = (id: SystemId, animate: Animate) => {
     const system = systems[id];
+    shared.uWild.value = system.wild;
     for (const part of Object.values(parts)) {
       const setup = system.parts[part.id];
       animate(part.setup, setup ? { ...setup, shown: 1 } : { shown: 0, stops: 0, tall: 0.002 });
@@ -210,6 +233,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
         animate(uniforms.uGround, { value: look.ground });
         animate(uniforms.uStrata, { value: look.strata });
         animate(uniforms.uEdge, { value: look.edge });
+        animate(uniforms.uTrowel, { value: look.trowel });
       }
     }
   };
@@ -231,8 +255,13 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
       focus.uLayer.value.set(part.cut, y, setup.tall, width);
       blocks[id].slab.set(part.cut, y, y + setup.tall, visible ? setup.stops : 0);
       if (!visible) blocks[id].slab.z = y;
-      const [first] = part.sheets;
-      if (first) blocks[id].brink.lerpColors(brinks.resin, brinks.stone, first.uniforms.uMineral.value);
+      const [sheet] = part.sheets;
+      if (sheet) {
+        const { uMineral, uFront } = sheet.uniforms;
+        const { brink } = blocks[id];
+        brink.lerpVectors(brinks.resin, brinks.stone, uMineral.value);
+        brink.w = id === "coating" && setup.joined > 0.5 ? last.value : uFront.value;
+      }
 
       if (id === "coating") {
         pours.forEach(([cut, foot, tall, top], i) => {
@@ -244,7 +273,9 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
           holder.scale.y = Math.max(height, 1e-4) / tall;
           holder.visible = height > 0.001;
           poured[i]!.uniforms.uShape.value.set(cut, from, Math.max(height, 1e-4), top);
-          pourBlocks[i as 0 | 1 | 2].slab.set(cut, y + from, y + from + height, holder.visible ? 1 : 0);
+          const block = pourBlocks[i as 0 | 1 | 2];
+          block.slab.set(cut, y + from, y + from + height, holder.visible ? 1 : 0);
+          block.brink.w = poured[i]!.uniforms.uFront.value;
         });
         quartz.visible = setup.joined < 0.02;
       } else {
@@ -265,6 +296,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     parts,
     shared,
     ground,
+    pours: pourList,
     dress,
     arrange,
     dispose: () => {

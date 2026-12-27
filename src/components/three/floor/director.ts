@@ -1,9 +1,9 @@
 import { MathUtils, type PerspectiveCamera, type Ray } from "three";
-import type { SystemId } from "@/lib/floor-systems";
+import { systemIds, type SystemId } from "@/lib/floor-systems";
 import { gsap } from "@/lib/gsap";
-import { HALF, type Animate, type Floor, type Part } from "./model";
+import { fronts, HALF, type Animate, type Floor, type Part } from "./model";
 import { Rig, type View } from "./rig";
-import { opening, shots, systems, whole, wide, type PartId } from "./systems";
+import { casting, opening, shots, systems, whole, wide, type PartId } from "./systems";
 
 /** Path of the levelling laser across a layer, and its resting place out of sight. */
 const laser = { from: -1.75, to: 1.75, off: -9 };
@@ -11,8 +11,13 @@ const laser = { from: -1.75, to: 1.75, off: -9 };
 const DUSK = 0.1;
 /** How far the lights fall behind when the camera turns. Reflections glide instead of sticking. */
 const LAG = 0.34;
-/** Depth of field: blur far behind the focus, and how fast the focus travels to another layer. */
+/** Depth of field: blur far behind the focus from the widest view, and how fast the focus travels to another layer. */
 const iris = { open: 0.011, pull: 3.2 };
+/** The long lights come on one after the other. */
+const tubes = ["x", "y", "z", "w"] as const;
+const strike = { duration: 0.7, gap: 0.16, ease: "power2.out" };
+/** The floor is built up layer by layer: seconds per layer, and how much later the next one starts. */
+const pouring = { duration: 1.35, gap: 0.34, ease: "power1.inOut" };
 /** Layers part with a soft start and a long settle, and come to rest on each other gently. */
 const parting = { duration: 2.1, ease: "power1.out" };
 const joining = { duration: 1.1, ease: "sine.inOut" };
@@ -36,8 +41,10 @@ export class Director {
   private sharp = 0;
   /** False until the entrance has begun, so nothing is picked out in the dark. */
   private lit = true;
+  /** Nothing is picked out while layers are being poured either. */
+  private pouring = false;
   private scene: gsap.core.Timeline | undefined;
-  /** A hand is on the camera, so running scenes leave it alone until the next wish. */
+  /** A hand has turned the camera, so running scenes leave the angle alone until the next wish. */
   private held = false;
 
   constructor(
@@ -46,6 +53,11 @@ export class Director {
     /** Everything changes at once, without travel. */
     private readonly calm: boolean,
   ) {}
+
+  /** Whether a layer is picked out: not in the dark, and not while the floor is being poured. */
+  get shows() {
+    return this.lit && !this.pouring;
+  }
 
   private get picked(): PartId {
     return systems[this.system ?? "coating"].rows[this.row] ?? "coating";
@@ -56,8 +68,8 @@ export class Director {
   }
 
   private shoot(to: Partial<View>, pace?: "intro") {
-    if (this.held) return;
-    if (this.calm) this.rig.cut(to);
+    if (this.held) this.rig.reframe(to, pace);
+    else if (this.calm) this.rig.cut(to);
     else this.rig.shoot(to, pace);
     this.redraw();
   }
@@ -73,28 +85,62 @@ export class Director {
     this.held = true;
   }
 
-  /** Lights down, camera low by the broken corner: how the section waits to be scrolled to. */
+  /** Lights down, camera low by the broken corner of the bare slab: how the section waits to be scrolled to. */
   hide() {
     if (this.calm) return;
     this.lit = false;
     this.open = 0;
     this.power = DUSK;
+    this.floor.shared.uTubes.value.set(0, 0, 0, 0);
+    this.strip();
     this.rig.cut(opening);
     this.light(0);
   }
 
-  /** The entrance: lights come up, the camera pulls back, and the layers part. */
+  /** The bare slab, before anything has been poured. */
+  private strip() {
+    for (const id of systemIds) for (const front of this.floor.pours(id)) front.value = fronts.set;
+    for (const front of this.floor.pours(this.system ?? "coating")) front.value = fronts.dry;
+    this.pouring = true;
+  }
+
+  /** Pours every layer over the one before, from the primer up. Returns when the last one arrives. */
+  private pour(scene: gsap.core.Timeline, start: number) {
+    const { duration, gap, ease } = pouring;
+    const layers = this.floor.pours(this.system ?? "coating");
+    // Steps of the same coating follow each other faster.
+    const step = (gap * 2.6) / Math.max(2.6, layers.length - 1);
+    layers.forEach((front, i) => {
+      scene.to(front, { value: fronts.done, duration, ease }, start + i * step);
+      scene.set(front, { value: fronts.set });
+    });
+    const end = start + (layers.length - 1) * step + duration;
+    scene.call(() => void (this.pouring = false), undefined, end);
+    return end;
+  }
+
+  private strike(scene: gsap.core.Timeline, start: number) {
+    const { duration, gap, ease } = strike;
+    tubes.forEach((tube, i) => scene.to(this.floor.shared.uTubes.value, { [tube]: 1, duration, ease }, start + i * gap));
+  }
+
+  /** The entrance: the hall lights up, the floor is poured layer by layer, and the layers rise apart. */
   enter() {
     if (this.lit) return this.float(1);
     this.lit = true;
-    this.scene = gsap
-      .timeline({ onUpdate: this.redraw })
-      .to(this, { power: 1, duration: 2.2, ease: "power2.inOut" }, 0)
-      .call(() => this.shoot(wide, "intro"), undefined, 0.3)
-      .to(this, { open: this.apart ? 1 : 0, ...parting, duration: 2.8 }, 0.9)
-      .call(() => this.light(1.1), undefined, 1.7)
-      .call(() => this.sweep(), undefined, 2.3)
-      .call(() => this.float(1), undefined, 2.6);
+    const scene = (this.scene = gsap.timeline({ onUpdate: this.redraw }));
+    this.strike(scene, 0);
+    scene
+      .to(this, { power: 1, duration: 1.8, ease: "power2.inOut" }, 0.1)
+      .call(() => this.shoot(casting, "intro"), undefined, 0.15);
+    const poured = this.pour(scene, 0.75);
+    scene
+      // The camera makes room first.
+      .call(() => this.shoot(this.apart ? wide : whole, "intro"), undefined, poured - 1)
+      .to(this, { open: this.apart ? 1 : 0, ...parting, duration: 2.6 }, poured - 0.2)
+      .call(() => this.light(1.1), undefined, poured + 0.9)
+      .call(() => this.sweep(), undefined, poured + 1.4)
+      .call(() => this.float(1), undefined, poured + 1.6);
   }
 
   /** Puts a system and one of its layers on show. */
@@ -121,34 +167,57 @@ export class Director {
     this.float(0.5);
   }
 
-  /** From one floor to the next: close up, dim, change, and open again. */
+  /** From one floor to the next: the layers close, the hall goes dark, and the new floor is poured on the bare slab. */
   private change() {
-    const { system } = this;
+    const { system, floor } = this;
     if (!system) return;
     this.held = false;
     this.scene?.kill();
-    const dress = (duration: number) => {
-      const animate: Animate = (target, values) => this.to(target, { ...values, duration, ease: "power2.inOut" });
-      this.floor.dress(system, animate);
+    const dress = () => {
+      floor.dress(system, (target, values) => {
+        gsap.killTweensOf(target);
+        Object.assign(target, values);
+      });
+      this.redraw();
     };
     if (this.calm || !this.lit) {
-      dress(0);
+      dress();
+      if (!this.lit) this.strip();
       this.light(0);
       return;
     }
+    const lamps = floor.shared.uTubes.value;
     const open = this.apart ? 1 : 0;
-    this.shoot(this.apart ? { ...wide, dist: 7 } : whole);
-    this.scene = gsap
-      .timeline({ onUpdate: this.redraw })
-      .to(this, { open: 0, ...joining }, 0)
-      .to(this, { power: 0.22, duration: 0.8, ease: "sine.in" }, 0.15)
-      .call(() => dress(0.8), undefined, 0.8)
-      .to(this, { power: 1, duration: 1.5, ease: "power2.out" }, 1.25)
-      .to(this, { open, ...parting }, 1.25)
-      .call(() => this.shoot(open ? wide : whole), undefined, 1.2)
-      .call(() => this.light(0.9), undefined, 1.8)
-      .call(() => this.sweep(), undefined, 2.2)
-      .call(() => this.float(0.8), undefined, 2.7);
+    this.pouring = true;
+    this.light(0.4);
+    this.shoot(casting);
+    const scene = (this.scene = gsap.timeline({ onUpdate: this.redraw }));
+    scene
+      .to(this, { open: 0, ...joining, duration: 0.95 }, 0)
+      .to(this, { power: 0.04, duration: 0.75, ease: "sine.in" }, 0.2)
+      .to(lamps, { x: 0, duration: 0.45, ease: "sine.in" }, 0.2)
+      .to(lamps, { y: 0, duration: 0.45, ease: "sine.in" }, 0.3)
+      .to(lamps, { z: 0, duration: 0.45, ease: "sine.in" }, 0.4)
+      .to(lamps, { w: 0, duration: 0.45, ease: "sine.in" }, 0.5)
+      .call(
+        () => {
+          // In the dark, one floor is swapped for the next.
+          dress();
+          this.strip();
+          this.light(0);
+        },
+        undefined,
+        0.97,
+      )
+      .to(this, { power: 1, duration: 1.1, ease: "power2.out" }, 1);
+    this.strike(scene, 1);
+    const poured = this.pour(scene, 1.1);
+    scene
+      .call(() => this.shoot(open ? wide : whole), undefined, poured - 0.6)
+      .to(this, { open, ...parting }, poured - 0.2)
+      .call(() => this.light(0.9), undefined, poured + 0.55)
+      .call(() => this.sweep(), undefined, poured + 0.9)
+      .call(() => this.float(0.8), undefined, poured + 1.3);
   }
 
   /** Separates or assembles the layers. */
@@ -166,6 +235,7 @@ export class Director {
       return;
     }
     // Opening, the camera makes room first. Closing, the layers settle before it moves in.
+    gsap.killTweensOf(this, "open");
     this.scene = gsap
       .timeline({ onUpdate: this.redraw })
       .to(this, { open, ...(apart ? parting : joining) }, apart ? 0.15 : 0)
@@ -183,9 +253,18 @@ export class Director {
   private finish() {
     if (!this.scene?.isActive()) return;
     this.scene.kill();
-    this.to(this, { power: 1, open: this.apart ? 1 : 0, duration: 0.9 });
+    this.to(this, { power: 1, duration: 0.9 });
+    // Not at once, or the top layer would leave the picture before the camera has made room.
+    this.to(this, { open: this.apart ? 1 : 0, duration: 2, delay: this.open < 0.5 ? 0.4 : 0 });
+    this.to(this.floor.shared.uTubes.value, { x: 1, y: 1, z: 1, w: 1, duration: 0.6 });
     const { system } = this;
-    if (system) this.floor.dress(system, (target, values) => this.to(target, { ...values, duration: 0.6 }));
+    if (!system) return;
+    this.floor.dress(system, (target, values) => this.to(target, { ...values, duration: 0.6 }));
+    for (const front of this.floor.pours(system)) {
+      if (front.value < fronts.set) this.to(front, { value: fronts.done, duration: 0.7, ease: "power2.out", onComplete: () => void (front.value = fronts.set) });
+    }
+    this.pouring = false;
+    this.light(0.6);
   }
 
   /** Picks one layer out of the rest. */
@@ -193,12 +272,13 @@ export class Director {
     const parts = Object.values(this.floor.parts);
     const { rows } = systems[this.system ?? "coating"];
     const at = rows.indexOf(this.picked);
+    const { shows } = this;
     for (const part of parts) {
-      const on = this.lit && part.id === this.picked;
-      const near = this.lit && !on && part.id === this.hovered;
-      const above = this.lit && rows.indexOf(part.id) < at;
+      const on = shows && part.id === this.picked;
+      const near = shows && !on && part.id === this.hovered;
+      const above = shows && rows.indexOf(part.id) < at;
       const lifts = part.setup.lift > 0;
-      this.to(part.focus.uDim, { value: !this.lit ? 1 : on ? 1.07 : near ? 0.98 : 0.8, duration });
+      this.to(part.focus.uDim, { value: !shows ? 1 : on ? 1.07 : near ? 1 : 0.86, duration });
       this.to(part.focus.uGlow, { value: on ? 1 : near ? 0.4 : 0, duration });
       this.to(part, { rise: lifts ? (above ? 0.08 : on ? 0.03 : 0) : 0, grow: on ? 0.018 : 0, duration: duration * 1.3 });
     }
@@ -246,6 +326,8 @@ export class Director {
     this.sharp = MathUtils.damp(this.sharp, goal, iris.pull, seconds);
     // Along the line of sight, a hand in front of the middle of the layer.
     optics.distance = view.dist - (this.sharp - view.y) * Math.cos(view.pol) - 0.3;
+    // As with a real lens, the closer the camera, the shallower the focus.
+    optics.aperture = iris.open * (wide.dist / view.dist) ** 1.3;
     return Math.abs(this.sharp - goal) > 0.004;
   }
 
@@ -265,7 +347,7 @@ export class Director {
 
   dispose() {
     this.scene?.kill();
-    gsap.killTweensOf(this);
+    gsap.killTweensOf([this, this.floor.shared.uTubes.value, ...systemIds.flatMap((id) => this.floor.pours(id))]);
     for (const part of Object.values(this.floor.parts)) {
       gsap.killTweensOf([part, part.setup, ...Object.values(part.focus)]);
       for (const { uniforms } of part.sheets) {

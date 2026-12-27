@@ -20,6 +20,8 @@ export interface Setup {
 }
 
 export interface System {
+  /** 1 for resin, which spreads in tongues when poured. 0 for concrete, which machines work in straight lines. */
+  wild: 0 | 1;
   /** Which part stands for each row of the list, from the surface down. */
   rows: readonly [PartId, PartId, PartId, PartId];
   parts: Partial<Record<PartId, Setup>>;
@@ -32,6 +34,8 @@ export const wide: View = { az: 0.62, pol: 1.1, dist: 7.9, x: 0, y: 0.77, z: 0 }
 export const whole: Partial<View> = { pol: 1.15, dist: 7.3, x: 0, y: 0.3, z: 0 };
 /** Low and close, with the broken corner in the left third. The entrance starts here. */
 export const opening: View = { az: 1.42, pol: 1.4, dist: 4.5, x: 0.3, y: 0.3, z: 0 };
+/** Close over the slab, with the pour coming towards the camera. */
+export const casting: View = { az: 1.0, pol: 1.17, dist: 5.7, x: 0.06, y: 0.42, z: 0.02 };
 /** Each part from its best side. The whole model stays in the panel, slow travel included. */
 export const shots: Record<PartId, Partial<View>> = {
   topcoat: { az: 0.36, pol: 0.96, dist: 7.65, x: 0, y: 0.94, z: 0 },
@@ -49,6 +53,7 @@ const look = (values: Partial<SheetLook> & Pick<SheetLook, "body">): SheetLook =
   ground: 0,
   strata: 0,
   edge: 0,
+  trowel: 0,
   ...values,
 });
 
@@ -59,6 +64,7 @@ const slab: Setup = { rest: 0, lift: 0, tall: 0.44, stops: 1, joined: 0 };
 export const systems: Record<SystemId, System> = {
   /** RINOL epoxy build-up: primer, quartz-filled epoxy, clear top coat. */
   coating: {
+    wild: 1,
     rows: ["topcoat", "coating", "primer", "base"],
     parts: {
       base: slab,
@@ -74,6 +80,7 @@ export const systems: Record<SystemId, System> = {
   },
   /** One deep, mirror-bright body over the existing floor. */
   xcoat: {
+    wild: 1,
     rows: ["topcoat", "coating", "primer", "base"],
     parts: {
       base: slab,
@@ -89,6 +96,7 @@ export const systems: Record<SystemId, System> = {
   },
   /** The same concrete after each diamond step, then the chemical protection. */
   polishing: {
+    wild: 0,
     rows: ["topcoat", "coating", "primer", "base"],
     parts: {
       base: slab,
@@ -104,6 +112,7 @@ export const systems: Record<SystemId, System> = {
   },
   /** From the underlay up: steel fibre concrete, laser screeding, power trowelling. */
   concrete: {
+    wild: 0,
     rows: ["topcoat", "coating", "base", "underlay"],
     parts: {
       underlay: { rest: 0, lift: 0, tall: 0.014, stops: 1, joined: 0 },
@@ -113,8 +122,8 @@ export const systems: Record<SystemId, System> = {
     },
     looks: {
       underlay: look({ body: new Color(0.0045, 0.005, 0.006), rough: 0.26, peel: new Vector2(0.05, 0.05) }),
-      coating: look({ body: new Color(0.1, 0.1, 0.1), rough: 0.72, mineral: 1 }),
-      topcoat: look({ body: new Color(0.03, 0.031, 0.0325), rough: 0.22, peel: new Vector2(0.012, 0.005), mineral: 0.12 }),
+      coating: look({ body: new Color(0.075, 0.075, 0.074), rough: 0.42, peel: new Vector2(0.02, 0.012), mineral: 0.6, trowel: -1 }),
+      topcoat: look({ body: new Color(0.052, 0.053, 0.0545), rough: 0.21, peel: new Vector2(0.012, 0.004), mineral: 0.14, trowel: 1 }),
     },
   },
 };
