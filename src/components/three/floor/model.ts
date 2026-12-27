@@ -149,6 +149,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
   const shared: Shared = {
     uRig: { value: new Vector2(1, 0) },
     uPower: { value: 1 },
+    uFine: { value: 0 },
     uTubes: { value: new Vector4(1, 1, 1, 1) },
     uHand: { value: new Vector4() },
     uWild: { value: 1 },

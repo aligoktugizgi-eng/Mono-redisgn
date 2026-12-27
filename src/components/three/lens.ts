@@ -1,14 +1,17 @@
 import {
   BufferGeometry,
   Camera,
+  CustomBlending,
   DepthTexture,
   Float32BufferAttribute,
   HalfFloatType,
   LinearFilter,
+  MathUtils,
   Matrix4,
   Mesh,
   NoBlending,
   NormalBlending,
+  OneFactor,
   ShaderMaterial,
   Vector2,
   Vector3,
@@ -18,6 +21,7 @@ import {
   type IUniform,
   type PerspectiveCamera,
   type Scene,
+  type Texture,
   type WebGLRenderer,
 } from "three";
 import "./tone";
@@ -33,6 +37,8 @@ export interface LensOptions {
   fall?: readonly [number, number];
   /** Whether what the camera sweeps past smears. Not where it jumps from place to place and the picture then stands still. */
   smears?: boolean;
+  /** Whether the picture goes on developing while nothing moves, see `refine`. */
+  rests?: boolean;
 }
 
 export interface Optics {
@@ -86,7 +92,23 @@ const defocus = /* glsl */ `
   }
 `;
 
+/** Exposures that make up a picture at rest, a power of two. */
+const EXPOSURES = 64;
+/** The finer picture starts to show after so many of them, and has taken over after so many. */
+const showing = { from: 8, to: 40 };
+/** Seconds in which it hands back to the live picture once something moves. */
+const RETURN = 0.2;
+
+/** Spots spread evenly over a disc, in an order that spreads the first few of them evenly as well. */
+function spot(i: number) {
+  let at = 0;
+  for (let bit = EXPOSURES >> 1, rest = i; bit > 0; bit >>= 1, rest >>= 1) if (rest & 1) at |= bit;
+  const radius = Math.sqrt((at + 0.5) / EXPOSURES);
+  return [radius * Math.cos(at * 2.39996323), radius * Math.sin(at * 2.39996323)] as const;
+}
+
 const now = new Matrix4();
+const whole = new Matrix4();
 const probe = new Vector3();
 const places = [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]] as const;
 
@@ -142,6 +164,98 @@ export const pass = (fragmentShader: string, uniforms: Record<string, IUniform>,
     blending: NoBlending,
   });
 
+/** The sharp and the blurred picture together, before the glow and the film. */
+const together = /* glsl */ `
+  varying vec2 vUv;
+  uniform sampler2D uShot;
+  uniform sampler2D uSoft;
+  uniform vec2 uTexel;
+  uniform vec2 uPixel;
+  /** The finer picture from before something moved, and how much of it still shows. */
+  uniform sampler2D uSum;
+  uniform float uLast;
+  ${stretch}
+  ${travel}
+  ${defocus}
+  float discAt( float x, float y ) { return defocus( texture2D( uDepth, vUv + vec2( x, y ) * uPixel ).r ); }
+  vec3 together() {
+    vec3 colour = stretch( texture2D( uShot, vUv ).rgb );
+    if ( uOptics.w > 0.3 ) {
+      float depth = texture2D( uDepth, vUv ).r;
+      float disc = defocus( depth );
+      float smear = 0.45 * length( travel( depth, uTexel ) );
+      float own = max( abs( disc ), smear );
+      // The blurred picture has half the size. Each pixel takes from it what is as blurred as itself, so outlines stay whole.
+      // Whole pixels only, as in the pass before: between two of them lies light from both sides of an outline.
+      vec4 soft = vec4( 0.0 );
+      float weight = 0.0;
+      vec2 at = vUv / uTexel;
+      ivec2 middle = ivec2( at );
+      vec2 off = at - vec2( middle ) - 0.5;
+      for ( int i = 0; i < 9; i ++ ) {
+        ivec2 step_ = ivec2( i % 3, i / 3 ) - 1;
+        vec4 s = texelFetch( uSoft, clamp( middle + step_, ivec2( 0 ), textureSize( uSoft, 0 ) - 1 ), 0 );
+        // Nearly the same for all nine, which evens out the pattern of the spiral.
+        vec2 share = mix( vec2( 0.6 ), 0.7 + off * vec2( step_ ), vec2( step_ * step_ ) );
+        // Strictly so along sharp outlines. Blurred ones have run into each other already.
+        float strict = mix( 12.0, 0.5, smoothstep( 0.8, 3.0, min( s.a, own ) ) );
+        float w = share.x * share.y * ( exp2( -strict * abs( s.a - own ) ) + 1e-5 );
+        soft += s * w;
+        weight += w;
+      }
+      float open = smoothstep( 0.35, 1.3, soft.a / weight );
+      // Right next to the outline of something sharp, or nearly so, the sharp picture already holds a fine mix of both sides.
+      if ( open > 0.0 && disc > 0.35 ) {
+        float next = min( min( discAt( 1.0, 0.0 ), discAt( -1.0, 0.0 ) ), min( discAt( 0.0, 1.0 ), discAt( 0.0, -1.0 ) ) );
+        if ( next < disc - 0.25 ) open *= smoothstep( 1.0, 3.0, max( abs( next ), 2.0 * smear ) );
+      }
+      colour = mix( colour, soft.rgb / weight, open );
+    }
+    if ( uLast > 0.0 ) {
+      vec4 sum = texture2D( uSum, vUv );
+      colour = mix( colour, sum.rgb / sum.a, uLast );
+    }
+    return colour;
+  }
+`;
+
+/** Glow, the response of the film, the fall-off into the page, and grain. */
+const graded = /* glsl */ `
+  uniform sampler2D uGlow;
+  uniform vec3 uPage;
+  /** Size of the picture for the falloff, counted in squares. */
+  uniform vec2 uShape;
+  uniform vec2 uFall;
+  uniform float uTime;
+  uniform float uGlare;
+  uniform float uGrain;
+  float hash( vec2 p ) {
+    vec3 q = fract( vec3( p.xyx ) * 0.1031 );
+    q += dot( q, q.yzx + 33.33 );
+    return fract( ( q.x + q.y ) * q.z );
+  }
+  void main() {
+    vec3 colour = mix( together(), texture2D( uGlow, vUv ).rgb, uGlare );
+    gl_FragColor = vec4( colour, 1.0 );
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+
+    float out_ = length( ( vUv - 0.5 ) * uShape );
+    float fall = smoothstep( uFall.x, uFall.y, out_ );
+    vec3 film = gl_FragColor.rgb;
+    // Grain sits in the middle tones, as on film. Black stays black, so the page can meet the picture.
+    float tone = dot( film, vec3( 0.2126, 0.7152, 0.0722 ) );
+    float seed = floor( uTime * 24.0 );
+    vec2 cell = gl_FragCoord.xy;
+    float noise = hash( cell + seed * 17.13 ) + hash( cell + seed * 31.71 + 57.0 ) - 1.0;
+    film += noise * uGrain * sqrt( tone ) * ( 1.0 - tone );
+    film = mix( film, uPage, fall );
+    // Fine noise below one tone step keeps long dark gradients free of bands.
+    film += ( hash( cell + 0.37 ) - 0.5 ) / 255.0;
+    gl_FragColor = vec4( film, 1.0 );
+  }
+`;
+
 const buffer = () => new WebGLRenderTarget(4, 4, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter, depthBuffer: false });
 
 /**
@@ -162,6 +276,7 @@ export class Lens {
   private readonly shutter = { uBefore: { value: new Matrix4() }, uOpen: { value: 0 } };
   private readonly focus = { uDepth: { value: null as DepthTexture | null }, uOptics: { value: new Vector4() } };
   private readonly smears: boolean;
+  private readonly rests: boolean;
   /** The camera of the last frame, and when that was. */
   private readonly before = new Matrix4();
   private seen = 0;
@@ -272,112 +387,97 @@ export class Lens {
     { uFrom: { value: null }, uTexel: { value: new Vector2() }, uShare: { value: 0.6 } },
   );
 
-  private readonly develop = pass(
+  private readonly own = {
+    uShot: { value: null as Texture | null },
+    uSoft: { value: null as Texture | null },
+    uTexel: { value: new Vector2() },
+    uPixel: { value: new Vector2() },
+    uSum: { value: null as Texture | null },
+    uLast: { value: 0 },
+    ...this.shutter,
+    ...this.focus,
+  };
+  private readonly film = {
+    uGlow: { value: null as Texture | null },
+    uPage: { value: new Vector3() },
+    uShape: { value: new Vector2(1, 1) },
+    uFall: { value: new Vector2() },
+    uTime: { value: 0 },
+    uGlare: { value: 0.07 },
+    uGrain: { value: 0.035 },
+  };
+
+  private readonly develop = pass(`${together}\n${graded}`, { ...this.own, ...this.film });
+
+  /** The live picture as it was when everything came to rest, for the finer one to grow out of. */
+  private readonly kept = buffer();
+  /** The light of all exposures so far, and in alpha how much each pixel has had. */
+  private readonly sum = buffer();
+  private taken = 0;
+  /** How much of the finer picture shows. */
+  private shown = 0;
+
+  private readonly keep = pass(`${together}\nvoid main() { gl_FragColor = vec4( together(), 1.0 ); }`, this.own);
+
+  private readonly add = pass(
     /* glsl */ `
     varying vec2 vUv;
     uniform sampler2D uShot;
-    uniform sampler2D uSoft;
-    uniform sampler2D uGlow;
-    uniform vec3 uPage;
-    /** Size of the picture for the falloff, counted in squares. */
-    uniform vec2 uShape;
-    uniform vec2 uFall;
-    uniform vec2 uTexel;
     uniform vec2 uPixel;
-    uniform float uTime;
-    uniform float uGlare;
-    uniform float uGrain;
+    uniform float uTurn;
     ${stretch}
-    ${travel}
     ${defocus}
-    float discAt( float x, float y ) { return defocus( texture2D( uDepth, vUv + vec2( x, y ) * uPixel ).r ); }
-
-    float hash( vec2 p ) {
-      vec3 q = fract( vec3( p.xyx ) * 0.1031 );
-      q += dot( q, q.yzx + 33.33 );
-      return fract( ( q.x + q.y ) * q.z );
-    }
-
+    vec3 light( vec2 at ) { return stretch( texture2D( uShot, at ).rgb ); }
     void main() {
-      vec3 colour = stretch( texture2D( uShot, vUv ).rgb );
-      if ( uOptics.w > 0.3 ) {
-        float depth = texture2D( uDepth, vUv ).r;
-        float disc = defocus( depth );
-        float smear = 0.45 * length( travel( depth, uTexel ) );
-        float own = max( abs( disc ), smear );
-        // The blurred picture has half the size. Each pixel takes from it what is as blurred as itself, so outlines stay whole.
-        // Whole pixels only, as in the pass before: between two of them lies light from both sides of an outline.
-        vec4 soft = vec4( 0.0 );
-        float weight = 0.0;
-        vec2 at = vUv / uTexel;
-        ivec2 middle = ivec2( at );
-        vec2 off = at - vec2( middle ) - 0.5;
+      vec3 colour = light( vUv );
+      float disc = abs( defocus( texture2D( uDepth, vUv ).r ) );
+      // Of what is far out of focus, the exposures lie well apart. Each is blurred just enough to reach the next one.
+      float gap = disc * ${(5 / Math.sqrt(EXPOSURES)).toFixed(4)};
+      if ( gap > 0.4 ) {
+        float weight = 1.0;
         for ( int i = 0; i < 9; i ++ ) {
-          ivec2 step_ = ivec2( i % 3, i / 3 ) - 1;
-          vec4 s = texelFetch( uSoft, clamp( middle + step_, ivec2( 0 ), textureSize( uSoft, 0 ) - 1 ), 0 );
-          // Nearly the same for all nine, which evens out the pattern of the spiral.
-          vec2 share = mix( vec2( 0.6 ), 0.7 + off * vec2( step_ ), vec2( step_ * step_ ) );
-          // Strictly so along sharp outlines. Blurred ones have run into each other already.
-          float strict = mix( 12.0, 0.5, smoothstep( 0.8, 3.0, min( s.a, own ) ) );
-          float w = share.x * share.y * ( exp2( -strict * abs( s.a - own ) ) + 1e-5 );
-          soft += s * w;
-          weight += w;
+          float turn = uTurn + float( i ) * 2.39996323;
+          vec2 at = vUv + vec2( cos( turn ), sin( turn ) ) * sqrt( ( float( i ) + 0.5 ) / 9.0 ) * gap * uPixel;
+          // Nothing sharper may run into it.
+          float too = smoothstep( 0.45, 0.8, abs( defocus( texture2D( uDepth, at ).r ) ) / disc );
+          colour += light( at ) * too;
+          weight += too;
         }
-        float open = smoothstep( 0.35, 1.3, soft.a / weight );
-        // Right next to the outline of something sharp, or nearly so, the sharp picture already holds a fine mix of both sides.
-        if ( open > 0.0 && disc > 0.35 ) {
-          float next = min( min( discAt( 1.0, 0.0 ), discAt( -1.0, 0.0 ) ), min( discAt( 0.0, 1.0 ), discAt( 0.0, -1.0 ) ) );
-          if ( next < disc - 0.25 ) open *= smoothstep( 1.0, 3.0, max( abs( next ), 2.0 * smear ) );
-        }
-        colour = mix( colour, soft.rgb / weight, open );
+        colour /= weight;
       }
-      colour = mix( colour, texture2D( uGlow, vUv ).rgb, uGlare );
-      gl_FragColor = vec4( colour, 1.0 );
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-
-      float out_ = length( ( vUv - 0.5 ) * uShape );
-      float fall = smoothstep( uFall.x, uFall.y, out_ );
-      vec3 film = gl_FragColor.rgb;
-      // Grain sits in the middle tones, as on film. Black stays black, so the page can meet the picture.
-      float tone = dot( film, vec3( 0.2126, 0.7152, 0.0722 ) );
-      float seed = floor( uTime * 24.0 );
-      vec2 cell = gl_FragCoord.xy;
-      float noise = hash( cell + seed * 17.13 ) + hash( cell + seed * 31.71 + 57.0 ) - 1.0;
-      film += noise * uGrain * sqrt( tone ) * ( 1.0 - tone );
-      film = mix( film, uPage, fall );
-      // Fine noise below one tone step keeps long dark gradients free of bands.
-      film += ( hash( cell + 0.37 ) - 0.5 ) / 255.0;
-      gl_FragColor = vec4( film, 1.0 );
+      // Where it is sharp, lamps are held back, or their edges would be ragged. Out of focus, light counts in full.
+      float hold = 0.12 * ( 1.0 - smoothstep( 0.5, 2.0, disc ) );
+      gl_FragColor = vec4( colour, 1.0 ) / ( 1.0 + max( colour.r, max( colour.g, colour.b ) ) * hold );
     }`,
-    {
-      uShot: { value: null },
-      uSoft: { value: null },
-      uGlow: { value: null },
-      uPage: { value: new Vector3() },
-      uShape: { value: new Vector2(1, 1) },
-      uFall: { value: new Vector2() },
-      uTexel: { value: new Vector2() },
-      uPixel: { value: new Vector2() },
-      uTime: { value: 0 },
-      uGlare: { value: 0.07 },
-      uGrain: { value: 0.035 },
-      ...this.shutter,
-      ...this.focus,
-    },
+    { uShot: this.own.uShot, uPixel: this.own.uPixel, uTurn: { value: 0 }, ...this.focus },
+  );
+
+  private readonly print = pass(
+    /* glsl */ `
+    varying vec2 vUv;
+    uniform sampler2D uKept;
+    uniform sampler2D uSum;
+    uniform float uShare;
+    vec3 together() {
+      vec4 sum = texture2D( uSum, vUv );
+      return mix( texture2D( uKept, vUv ).rgb, sum.rgb / sum.a, uShare );
+    }
+    ${graded}`,
+    { uKept: { value: this.kept.texture }, uSum: { value: this.sum.texture }, uShare: { value: 0 }, ...this.film },
   );
 
   constructor(
     private readonly gl: WebGLRenderer,
-    { page, taps, reach, fall = [0.3, 0.86], smears = true }: LensOptions,
+    { page, taps, reach, fall = [0.3, 0.86], smears = true, rests = false }: LensOptions,
   ) {
     this.smears = smears;
+    this.rests = rests;
     this.shot = new WebGLRenderTarget(4, 4, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter, samples: 4 });
     this.shot.depthTexture = this.focus.uDepth.value = new DepthTexture(4, 4);
     this.glow = Array.from({ length: reach }, buffer);
     const { r, g, b } = page.clone().convertLinearToSRGB();
-    this.develop.uniforms.uPage!.value.set(r, g, b);
-    this.develop.uniforms.uFall!.value.set(...fall);
+    this.film.uPage.value.set(r, g, b);
+    this.film.uFall.value.set(...fall);
     // Discs of light, gathered along a sunflower spiral. A pixel takes in all that its own disc covers of what lies
     // as deep or deeper. Things in front of it reach over with discs of their own, each spread thin over its area.
     // Both sides of an outline so meet at half and half. What is sharp keeps to itself and costs nothing.
@@ -435,15 +535,19 @@ export class Lens {
     );
     this.grow.blending = NormalBlending;
     this.grow.transparent = true;
+    this.add.blendSrc = this.add.blendDst = OneFactor;
   }
 
   /** In real pixels. */
   setSize(width: number, height: number, square = Math.min(width, height)) {
     this.square = square;
     // Very long pictures are framed like the stills: no darker towards the far ends than a common 16:9 or 2:3 one.
-    this.develop.uniforms.uShape!.value.set(Math.min(width / square, 1.78), Math.min(height / square, 1.5));
+    this.film.uShape.value.set(Math.min(width / square, 1.78), Math.min(height / square, 1.5));
     if (this.shot.width === width && this.shot.height === height) return;
     this.shot.setSize(width, height);
+    this.kept.setSize(width, height);
+    this.sum.setSize(width, height);
+    this.taken = this.shown = 0;
     let w = Math.max(2, width >> 1);
     let h = Math.max(2, height >> 1);
     this.half.setSize(w, h);
@@ -467,6 +571,7 @@ export class Lens {
     gl.setRenderTarget(this.shot);
     const scenes = gl.compileAsync(scene, camera);
     const passes = [this.prepare, this.gather, this.blur, this.shrink, this.grow].map((material) => compilePass(gl, material, this.half));
+    if (this.rests) passes.push(...[this.keep, this.add].map((material) => compilePass(gl, material, this.half)), compilePass(gl, this.print, null));
     await Promise.all([scenes, ...passes, compilePass(gl, this.develop, null)]);
   }
 
@@ -483,6 +588,8 @@ export class Lens {
       way = Math.max(way, Math.hypot(probe.x - x, probe.y - y) / 2);
     }
     const passed = seconds - this.seen;
+    this.taken = 0;
+    this.shown = Math.max(0, this.shown - Math.max(passed, 0) / RETURN);
     const open = this.smears && passed > 0 && way < CUT ? Math.min(SHUTTER / passed, 2) : 0;
     uOpen.value = way * open * this.shot.width > 1 ? open : 0;
     this.before.copy(now);
@@ -529,19 +636,66 @@ export class Lens {
       paint(gl, grow, glow[i - 1]!);
     }
 
-    develop.uniforms.uShot!.value = shot.texture;
-    develop.uniforms.uSoft!.value = blurred ? soft.texture : null;
-    develop.uniforms.uTexel!.value.set(1 / soft.width, 1 / soft.height);
-    develop.uniforms.uPixel!.value.set(1 / shot.width, 1 / shot.height);
-    develop.uniforms.uGlow!.value = glow[0]!.texture;
-    develop.uniforms.uTime!.value = seconds;
+    const { own, film } = this;
+    own.uShot.value = shot.texture;
+    own.uSoft.value = blurred ? soft.texture : null;
+    own.uTexel.value.set(1 / soft.width, 1 / soft.height);
+    own.uPixel.value.set(1 / shot.width, 1 / shot.height);
+    own.uSum.value = this.shown > 0 ? this.sum.texture : null;
+    own.uLast.value = this.shown;
+    film.uGlow.value = glow[0]!.texture;
+    film.uTime.value = seconds;
     paint(gl, develop, null);
     gl.autoClear = clears;
   }
 
+  /**
+   * Goes on with a picture that stands still, as a long exposure does: each time the scene is seen through another spot
+   * of the lens and a fraction of a pixel to the side, and all that light adds up. Blur then falls behind outlines as it
+   * does in a camera, and fine detail no longer flickers. Meant to be called once per frame in place of `render`, for as
+   * long as it returns true. `ahead` draws what the scene itself needs first, such as what shows in a mirror.
+   */
+  refine(scene: Scene, camera: PerspectiveCamera, focus: Optics, seconds: number, ahead?: () => void) {
+    const { gl, shot, sum, add, print } = this;
+    const more = this.taken < EXPOSURES;
+    const clears = gl.autoClear;
+    if (more) {
+      if (this.taken === 0) paint(gl, this.keep, this.kept);
+      whole.copy(camera.projectionMatrix);
+      const { elements } = camera.projectionMatrix;
+      const [across, up] = [elements[0]!, elements[5]!];
+      // As wide open as makes the blur of the live picture.
+      const open = (focus.aperture * this.square * focus.distance * 2) / (up * shot.height);
+      const [x, y] = spot(this.taken).map((share) => share * open) as [number, number];
+      const aside = (share: number) => ((this.taken * share + 0.5) % 1) - 0.5;
+      // Only the way to the picture changes. Seen from the middle of the lens as before, reflections stay where they are.
+      elements[8]! -= (across * x) / focus.distance + (aside(0.7548776662) * 2) / shot.width;
+      elements[9]! -= (up * y) / focus.distance + (aside(0.569840291) * 2) / shot.height;
+      elements[12]! -= across * x;
+      elements[13]! -= up * y;
+      ahead?.();
+      gl.setRenderTarget(shot);
+      gl.render(scene, camera);
+      camera.projectionMatrix.copy(whole);
+      add.uniforms.uTurn!.value = this.taken * 1.7;
+      add.blending = this.taken === 0 ? NoBlending : CustomBlending;
+      gl.autoClear = false;
+      paint(gl, add, sum);
+      this.taken += 1;
+      this.shown = MathUtils.smoothstep(this.taken, showing.from, showing.to);
+      this.seen = seconds;
+    }
+    gl.autoClear = false;
+    print.uniforms.uShare!.value = this.shown;
+    this.film.uTime.value = seconds;
+    paint(gl, print, null);
+    gl.autoClear = clears;
+    return more;
+  }
+
   dispose() {
-    for (const target of [this.shot, this.half, this.coarse, this.soft, ...this.glow]) target.dispose();
+    for (const target of [this.shot, this.half, this.coarse, this.soft, this.kept, this.sum, ...this.glow]) target.dispose();
     this.shot.depthTexture?.dispose();
-    for (const material of [this.prepare, this.gather, this.blur, this.shrink, this.grow, this.develop]) material.dispose();
+    for (const material of [this.prepare, this.gather, this.blur, this.shrink, this.grow, this.develop, this.keep, this.add, this.print]) material.dispose();
   }
 }

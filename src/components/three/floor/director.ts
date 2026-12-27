@@ -30,10 +30,12 @@ const pouring = { duration: 1.35, gap: 0.34, ease: "power1.inOut" };
 const parting = { duration: 2.1, ease: "power1.out" };
 const joining = { duration: 1.1, ease: "sine.inOut" };
 
-/** Layers that hang apart are never quite still: how far each one rises and sinks in metres, how fast, and how gently it starts. */
-const hang = { topcoat: 0.008, coating: 0.006, primer: 0.0045, base: 0.0035, underlay: 0, speed: 0.62, pace: 0.9 };
+/** Layers that hang apart are never quite still: how far each one rises and sinks in metres, how fast, and how gently it starts and stops. */
+const hang = { topcoat: 0.008, coating: 0.006, primer: 0.0045, base: 0.0035, underlay: 0, speed: 0.62, pace: 0.9, stops: 1.7 };
 /** After a hand has let go, the slow travel sets in again: seconds until then, and its reach. */
 const idle = { after: 2.4, reach: 0.4 };
+/** How long the camera travels on around the whole model, and in a close-up, in seconds. Then it comes to rest, and the picture develops further. */
+const travelling = { wide: 14, close: 3.6 };
 
 /** A camera position part of the way from one to another. */
 const between = (from: View, to: View, share: number): View => {
@@ -134,7 +136,7 @@ export class Director {
 
   private float(reach: number) {
     if (this.held || this.calm) return;
-    this.rig.float(reach);
+    this.rig.float(reach, this.close ? travelling.close : travelling.wide);
     this.redraw();
   }
 
@@ -204,7 +206,7 @@ export class Director {
     this.waiting?.kill();
     if (this.calm) return;
     this.waiting = gsap.delayedCall(idle.after, () => {
-      this.rig.float(idle.reach);
+      this.rig.float(idle.reach, travelling.wide);
       this.redraw();
     });
   }
@@ -477,7 +479,8 @@ export class Director {
     const { floor, rig, optics, swing } = this;
     if (seconds < 1) {
       swing.time += seconds * hang.speed;
-      swing.reach = MathUtils.damp(swing.reach, rig.floats ? 1 : 0, hang.pace, seconds);
+      swing.reach = MathUtils.damp(swing.reach, rig.floats ? 1 : 0, rig.floats ? hang.pace : hang.stops, seconds);
+      if (!rig.floats && swing.reach < 0.01) swing.reach = 0;
       partIds.forEach((id, i) => (floor.parts[id].hover = Math.sin(swing.time - i * 1.7) * hang[id] * swing.reach));
     }
     // Under a hand on the slider, the layers follow with a little weight.

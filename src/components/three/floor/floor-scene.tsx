@@ -23,6 +23,9 @@ const settings = {
   high: { dpr: [2, 2], taps: 40, reach: 5, dust: 150 },
 } as const satisfies Record<Quality, object>;
 
+/** Many exposures show more of a texture than one does, so they read it one level finer. */
+const FINER = -1;
+
 /** How close to the side of the panel the line to the list may start, in pixels. */
 const EDGE = 56;
 
@@ -83,9 +86,15 @@ function Stage(props: StageProps) {
   const { gl, scene, size, viewport, frameloop, invalidate } = useThree();
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const floor = useFloor(quality);
-  const director = useMemo(() => new Director(floor, invalidate, calm), [floor, invalidate, calm]);
+  const now = useRef({ time: 0, frames: 0, flowing: false, stirred: true, air: 0, limit: 0, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
+  /** Something has changed, so the next picture is a new one. Without this, a frame goes on with the last. */
+  const stir = useCallback(() => {
+    now.current.stirred = true;
+    invalidate();
+  }, [invalidate]);
+  const director = useMemo(() => new Director(floor, stir, calm), [floor, stir, calm]);
   useEffect(() => () => director.dispose(), [director]);
-  const lens = useMemo(() => new Lens(gl, { ...settings[quality], page: new Color(PANEL), smears: !calm }), [gl, quality, calm]);
+  const lens = useMemo(() => new Lens(gl, { ...settings[quality], page: new Color(PANEL), smears: !calm, rests: true }), [gl, quality, calm]);
   useEffect(() => () => lens.dispose(), [lens]);
   const dust = useMemo(() => new Dust(floor.shared, settings[quality].dust), [floor, quality]);
   useEffect(() => () => dust.dispose(), [dust]);
@@ -109,21 +118,29 @@ function Stage(props: StageProps) {
   }, [director, entered]);
   useEffect(() => invalidate(), [frameloop, invalidate]);
 
-  const now = useRef({ time: 0, frames: 0, flowing: false, air: 0, limit: 0, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
+  const ahead = useCallback(() => floor.ahead(gl, scene, camera, lens.shot.width, lens.shot.height), [gl, floor, lens, scene, camera]);
   const draw = useCallback(() => {
     const { time, air } = now.current;
-    floor.ahead(gl, scene, camera, lens.shot.width, lens.shot.height);
+    ahead();
     lens.render(scene, camera, director.optics, time);
     dust.render(gl, camera, director.optics, lens.shot.depthTexture, lens.side, time, air);
-  }, [gl, floor, lens, dust, director, scene, camera]);
+  }, [gl, ahead, lens, dust, director, scene, camera]);
+  /** Goes on with the last picture while nothing moves. True for as long as it gets any finer. */
+  const refine = useCallback(() => {
+    const { uFine } = floor.shared;
+    uFine.value = FINER;
+    const more = lens.refine(scene, camera, director.optics, now.current.time, ahead);
+    uFine.value = 0;
+    return more;
+  }, [floor, ahead, lens, director, scene, camera]);
   // A new size or resolution empties the canvas, so draw again before the browser can show that.
   useLayoutEffect(() => {
     lens.setSize(Math.round(size.width * viewport.dpr * extra), Math.round(size.height * viewport.dpr * extra));
     if (now.current.frames < 4) return;
     director.frame(camera, size.width / size.height);
     draw();
-    invalidate();
-  }, [director, lens, draw, extra, camera, size, viewport.dpr, invalidate]);
+    stir();
+  }, [director, lens, draw, extra, camera, size, viewport.dpr, stir]);
 
   useEffect(() => {
     let current = true;
@@ -154,7 +171,7 @@ function Stage(props: StageProps) {
         director.grab(zooming);
         latest.current.onGrab();
       },
-      onMove: invalidate,
+      onMove: stir,
       onRelease: () => director.letGo(),
       onZoom: (factor, x, y) => director.zoom(factor, { x, y, camera }),
       onPress: (way) => {
@@ -187,7 +204,7 @@ function Stage(props: StageProps) {
         if (calm) return;
         director.rig.look(x, y);
         director.hand.point(x, y);
-        invalidate();
+        stir();
       },
       onDrag: (x, y) => {
         if (!calm) director.hand.point(x, y);
@@ -196,10 +213,10 @@ function Stage(props: StageProps) {
         hover(null);
         director.rig.look(0, 0);
         director.hand.leave();
-        invalidate();
+        stir();
       },
     });
-  }, [director, surface, camera, calm, invalidate]);
+  }, [director, surface, camera, calm, stir]);
 
   const gap = useRef<Slider | null>(null);
   useEffect(() => {
@@ -225,7 +242,7 @@ function Stage(props: StageProps) {
           end: "bottom top",
           onUpdate: ({ progress }) => {
             director.rig.lean = progress * 2 - 1;
-            invalidate();
+            stir();
           },
         });
       });
@@ -254,10 +271,9 @@ function Stage(props: StageProps) {
     const focusing = director.frame(camera, size.width / size.height, calm ? Infinity : seconds);
     gap.current?.show(director.shown);
     // Dust shows only while the camera travels, so the last picture does not freeze it in the air.
-    const windy = travelling && entered && pace.share > 0.75;
+    const windy = travelling && !rig.slows && entered && pace.share > 0.75;
     state.air = MathUtils.damp(state.air, windy ? 1 : 0, windy ? 0.7 : 1.4, seconds);
     if (state.air < 0.01 && !windy) state.air = 0;
-    draw();
 
     // Ends of the picked layer. Weighted, so the point slides round a corner instead of jumping.
     const part = floor.parts[systems[system].rows[row] ?? "coating"];
@@ -306,6 +322,11 @@ function Stage(props: StageProps) {
     if (rig.limit !== state.limit) props.onLimit((state.limit = rig.limit));
 
     state.flowing = travelling || sliding || focusing || state.air > 0;
+    const live = state.flowing || state.stirred || state.frames < 4;
+    state.stirred = false;
+    let more = live;
+    if (live) draw();
+    else more = refine();
     if (state.frames === 3) {
       if (!shows(gl)) return props.onLost();
       // Already on screen: take over from the still picture exactly as it is. Otherwise wait in the dark.
@@ -313,7 +334,7 @@ function Stage(props: StageProps) {
       if (box && (box.top > window.innerHeight * 0.75 || box.bottom < 0)) director.hide();
       props.onReady();
     }
-    if (state.flowing || state.frames < 4) invalidate();
+    if (more) invalidate();
   }, 1);
 
   return <primitive object={floor.root} />;

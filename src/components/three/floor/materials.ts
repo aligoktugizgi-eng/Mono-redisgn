@@ -26,6 +26,8 @@ export interface Shared {
   uRig: IUniform<Vector2>;
   /** Strength of the lamps. */
   uPower: IUniform<number>;
+  /** Level of detail in the textures: 0, or less for a picture of many exposures. */
+  uFine: IUniform<number>;
   /** Strength of each long light, from left to right. */
   uTubes: IUniform<Vector4>;
   /** The lamp that follows the visitor's hand: its place in the rig, and its strength. */
@@ -237,9 +239,9 @@ export function concreteMaterial(options: Options, surfaces: Surfaces, side: boo
       #ifdef MIRRORED
         g.y = - g.y; p.y = - p.y; v.y = - v.y;
       #endif
-      vec3 base = texture2D( uColour, vUv ).rgb;
+      vec3 base = read( uColour, vUv ).rgb;
       base *= 0.62 + 0.55 * dot( base, vec3( 0.333 ) );
-      vec2 slope = texture2D( uDetail, vUv ).rg * 2.0 - 1.0;
+      vec2 slope = read( uDetail, vUv ).rg * 2.0 - 1.0;
       #ifdef SIDE
         vec3 along = normalize( vec3( g.z, 1e-4, -g.x ) );
         vec3 n = normalize( along * slope.x + vec3( 0.0, slope.y, 0.0 ) + g * sqrt( max( 1.0 - dot( slope, slope ), 0.02 ) ) );
@@ -440,7 +442,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         // The walls throw the look back, as the sides of an aquarium do.
         q -= 2.0 * sign( q ) * max( abs( q ) - HALF * uLayer.w, 0.0 );
         q -= max( q.x + q.y - ( HALF.x + HALF.y - uShape.x ) * uLayer.w, 0.0 );
-        vec3 grain = texture2D( uQuartz, q / ${TILE}, blur ).rgb;
+        vec3 grain = texture2D( uQuartz, q / ${TILE}, blur + uFine ).rgb;
         vec2 lean = grain.rg * 2.0 - 1.0;
         vec3 m = vec3( lean.x, sqrt( max( 1.0 - dot( lean, lean ), 0.04 ) ), lean.y );
         // Most of it is dark. A few pale crystals stand out.
@@ -579,7 +581,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       float run = dot( at, vec2( flat_.y, -flat_.x ) );
       vec2 plan = poured.y > 0.3 ? vec2( dot( at, vec2( COURSE.y, -COURSE.x ) ), y ) : cut.y > 0.6 ? at : vec2( run, y );
       plan = ( plan + HALF ) / ( 2.0 * HALF );
-      vec3 stone = mix( texture2D( uSkin, plan ).rgb, texture2D( uOpen, plan ).rgb, uGround );
+      vec3 stone = mix( read( uSkin, plan ).rgb, read( uOpen, plan ).rgb, uGround );
       stone *= 0.62 + 0.55 * stone.g;
       // Polishing closes the pores: stone turns deeper and richer.
       stone = mix( stone, stone * stone * 1.7 + stone * 0.22, 1.0 - smoothstep( 0.12, 0.5, uRough ) );
@@ -591,7 +593,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       // Open quartz does not mirror the lights. Each of its faces has its own slope.
       float bed = uStrata * max( -uShape.w, 0.0 ) * face;
       if ( bed > 0.0 ) {
-        vec3 grain = texture2D( uQuartz, at / ${TILE} ).rgb;
+        vec3 grain = read( uQuartz, at / ${TILE} ).rgb;
         vec2 lean = grain.rg * 2.0 - 1.0;
         n = normalize( mix( n, vec3( lean.x, sqrt( max( 1.0 - dot( lean, lean ), 0.04 ) ), lean.y ), bed * 0.8 ) );
         body = mix( body, vec3( grain.b * grain.b * grain.b * 0.9 ), bed );
@@ -599,7 +601,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       }
 
       // Cut edge of the coating: its build-up.
-      vec3 layers = texture2D( uLayers, vec2( run, 1.0 - y / ${coat.tall} ) ).rgb * 0.72;
+      vec3 layers = read( uLayers, vec2( run, 1.0 - y / ${coat.tall} ) ).rgb * 0.72;
       body = mix( body, layers, uStrata * ( 1.0 - face ) );
       // A saw leaves it satin.
       #ifdef DEEP
@@ -789,7 +791,7 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
       // It is ground concrete too, dyed black. Its stones take a higher polish than the paste between them.
       vec2 px = dFdx( p.xz ), py = dFdy( p.xz );
       float texels = sqrt( abs( px.x * py.y - px.y * py.x ) ) * float( textureSize( uOpen, 0 ).x ) / ( 2.0 * HALF.x );
-      vec3 stone_ = textureLod( uOpen, mat2( 0.82, 0.57, -0.57, 0.82 ) * p.xz / ( 2.0 * HALF ) + 0.5, max( log2( texels ) + 0.4, 0.0 ) ).rgb;
+      vec3 stone_ = textureLod( uOpen, mat2( 0.82, 0.57, -0.57, 0.82 ) * p.xz / ( 2.0 * HALF ) + 0.5, max( log2( texels ) + 0.4 + uFine, 0.0 ) ).rgb;
       float stones = dot( stone_, vec3( 0.333 ) );
       float rough = 0.205 + 0.07 * drift.b - 0.16 * stones;
       float facing = max( dot( n, v ), 0.0 );

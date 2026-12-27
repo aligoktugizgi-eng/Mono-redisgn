@@ -43,9 +43,9 @@ export type Pace = keyof typeof paces;
 /** How far the camera leans towards the mouse, in radians, and how eagerly. */
 const lure = { az: 0.075, pol: 0.032, pace: 2.6 };
 
-/** The slow travel while nobody touches the model: reach in radians, how eagerly it sets in, and how long it lasts in seconds. */
-const drift = { reach: 0.32, tilt: 0.022, rate: 0.17, pace: 0.8, lasts: 60 };
-/** How eagerly both end before a cut. */
+/** The slow travel while nobody touches the model: reach in radians, how fast it goes, how eagerly it sets in and stops, and how long it lasts in seconds. */
+const drift = { reach: 0.32, tilt: 0.022, rate: 0.17, pace: 0.8, stops: 1.6, lasts: 60 };
+/** How eagerly it ends before a cut, and the leaning with it. */
 const HASTE = 15;
 
 /**
@@ -68,7 +68,9 @@ export class Rig {
   private sway = 0;
   private swayGoal = 0;
   private swayLeft = 0;
+  /** How far along the travel is, and how fast it goes there: 1 in full, 0 at rest. */
   private clock = 0;
+  private pulse = 0;
   /** Where the mouse is over the picture, from -1 to 1, and how far the camera has followed. */
   private readonly gaze = { x: 0, y: 0, toX: 0, toY: 0 };
   private resting = false;
@@ -124,15 +126,20 @@ export class Rig {
     }
   }
 
-  /** Slow travel around the current shot. Reach 0 stops it. */
-  float(reach: number) {
+  /** Slow travel around the current shot, for so many seconds. Then the camera comes to rest where it is. Reach 0 takes it back to the shot. */
+  float(reach: number, lasts = drift.lasts) {
     this.swayGoal = reach;
-    this.swayLeft = drift.lasts;
+    this.swayLeft = lasts;
   }
 
-  /** Whether that travel is on, or has been let run out. */
+  /** Whether that travel is on. */
   get floats() {
-    return this.swayGoal > 0;
+    return this.swayGoal > 0 && this.swayLeft > 0;
+  }
+
+  /** Whether it is slowing down to a rest. */
+  get slows() {
+    return !this.floats && this.pulse > 0;
   }
 
   /** The camera leans to where the mouse is. */
@@ -225,11 +232,13 @@ export class Rig {
     gaze.y = MathUtils.damp(gaze.y, gaze.toY, resting ? HASTE : lure.pace, seconds);
     moving = Math.max(moving, (Math.abs(gaze.x - gaze.toX) + Math.abs(gaze.y - gaze.toY)) * 0.04);
     this.swayLeft -= seconds;
-    if (this.swayLeft < 0) this.swayGoal = 0;
-    this.sway = MathUtils.damp(this.sway, this.swayGoal, resting ? HASTE : drift.pace, seconds);
-    if (this.sway < 1e-3 && this.swayGoal === 0) this.sway = this.clock = 0;
-    else this.clock += seconds * drift.rate;
-    return moving > 4e-4 || this.sway > 0;
+    this.pulse = MathUtils.damp(this.pulse, this.floats ? 1 : 0, this.floats ? drift.pace : drift.stops, seconds);
+    if (!this.floats && this.pulse < 0.02) this.pulse = 0;
+    // At rest it keeps the reach it has got to.
+    if (this.pulse > 0 || this.swayGoal === 0) this.sway = MathUtils.damp(this.sway, this.swayGoal, resting ? HASTE : drift.pace, seconds);
+    if (this.swayGoal === 0 && this.sway < 1e-3) this.sway = this.clock = this.pulse = 0;
+    this.clock += seconds * drift.rate * this.pulse;
+    return moving > 4e-4 || this.pulse > 0 || (this.swayGoal === 0 && this.sway > 0);
   }
 
   /** How far the slow travel has carried the camera away from its shot. */

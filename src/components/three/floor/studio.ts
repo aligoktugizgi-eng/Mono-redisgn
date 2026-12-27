@@ -36,6 +36,9 @@ export const studio = /* glsl */ `
   uniform vec2 uRig;
   /** Strength of the lamps, and of each long light. */
   uniform float uPower;
+  /** Added to the level a texture is read at. Below 0 while many exposures add up to one picture, which then holds more than any single one. */
+  uniform float uFine;
+  vec4 read( sampler2D map, vec2 at ) { return texture( map, at, uFine ); }
   uniform vec4 uTubes;
   /** A small lamp that follows the visitor's hand: where it is held, as the rig sees it, and its strength. */
   uniform vec4 uHand;
