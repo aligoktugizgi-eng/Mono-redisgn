@@ -1,6 +1,8 @@
 ## Working on this project
 
 - README.md explains the site, how to run it and where everything is.
+- Before changing or judging anything visitors see or feel, use the skill `monoblok-motion-design`. It holds the brand, the
+  motion, the 3D standards and the final check, and it outranks every other design or animation skill.
 - The code map in graphify-out/ is not in git. On a fresh machine, build it before the first question about the code. It takes
   about 15 seconds, runs locally and uses no AI: `command -v graphify || uv tool install graphifyy; graphify extract . --code-only`
 

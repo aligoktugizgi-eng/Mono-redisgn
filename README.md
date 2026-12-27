@@ -180,6 +180,8 @@ How the model and the stills are made: `assets/hero/README.md`.
 
 All of them are free, and none needs an account.
 
+- `.claude/skills/monoblok-motion-design`: our own rules for look, motion and 3D, with two scripts that take pictures of the
+  site and check every page.
 - `.claude/skills/threejs-*`: how-to notes for three.js, from [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills) (MIT).
 - `.claude/skills/gsap-*`: the official notes for GSAP.
 - `.claude/skills/graphify`: a map of the code, see `CLAUDE.md`.
