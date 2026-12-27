@@ -5,14 +5,16 @@ import "lenis/dist/lenis.css";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { gsap, motionOk, ScrollTrigger, scrollMotionOk, SplitText, useGSAP } from "@/lib/gsap";
+import { usePageTurn } from "./page-turn";
 
 /**
- * All motion outside the 3D scenes: weighted scrolling, section entrances and depth on scroll.
+ * All motion outside the 3D scenes: weighted scrolling, section entrances, depth on scroll and the change of page.
  * Lenis, ScrollTrigger and every tween run on GSAP's one clock, so nothing trails a frame behind.
  */
 export default function PageMotion() {
   const pathname = usePathname();
   const scroller = useRef<Lenis | null>(null);
+  usePageTurn();
 
   // Touch screens keep their own scrolling, which is smoother there than any script.
   useGSAP(() => {

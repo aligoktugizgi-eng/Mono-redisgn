@@ -146,6 +146,68 @@
 }
 
 /* ------------------------------------------------------------------ */
+/* Change of page                                                      */
+/* ------------------------------------------------------------------ */
+
+/* Another language is the same page once more, in a new document: the browser dissolves one into the other. */
+@view-transition {
+  navigation: auto;
+}
+
+/* A deeper page is laid over the last one, its front edge lit. Going back up lifts it off. page-turn.ts sets which. */
+html[data-turn] {
+  &::view-transition {
+    background: var(--color-jet);
+    pointer-events: none;
+  }
+  &::view-transition-old(root),
+  &::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation-duration: 1000ms;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.12, 1);
+    animation-fill-mode: both;
+  }
+  /* The menu bar stays where it is. Named only now, because a permanent name would end its frosting. */
+  & body > header {
+    view-transition-name: menu-bar;
+  }
+}
+html[data-turn="lay"] {
+  &::view-transition-new(root) {
+    animation-name: page-slab;
+    box-shadow: 0 -1px 0 var(--color-soft), 0 -2rem 6rem var(--color-navy-3);
+  }
+  &::view-transition-old(root) {
+    animation-name: page-under;
+  }
+}
+html[data-turn="lift"] {
+  &::view-transition-old(root) {
+    z-index: 1;
+    animation-name: page-slab;
+    animation-direction: reverse;
+    animation-timing-function: cubic-bezier(0.88, 0, 0.4, 1);
+    box-shadow: 0 -1px 0 var(--color-soft), 0 -2rem 6rem var(--color-navy-3);
+  }
+  &::view-transition-new(root) {
+    animation-name: page-under;
+    animation-direction: reverse;
+    animation-timing-function: cubic-bezier(0.88, 0, 0.4, 1);
+  }
+}
+@keyframes page-slab {
+  from {
+    translate: 0 100vh;
+  }
+}
+@keyframes page-under {
+  to {
+    translate: 0 -12vh;
+    opacity: 0.25;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Signature utilities                                                 */
 /* ------------------------------------------------------------------ */
 

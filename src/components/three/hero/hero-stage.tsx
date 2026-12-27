@@ -19,6 +19,7 @@ export function HeroStage() {
 
   useEffect(() => {
     let idle = 0;
+    let turning = 0;
     const start = () => {
       const run = () => {
         setFlip(document.documentElement.dir === "rtl" && window.matchMedia("(orientation: landscape)").matches);
@@ -29,10 +30,12 @@ export function HeroStage() {
       if ("requestIdleCallback" in window) idle = window.requestIdleCallback(run, { timeout: 2000 });
       else idle = setTimeout(run, 300) as unknown as number;
     };
-    if (document.readyState === "complete") start();
+    // A page that is still being laid (page-turn.ts) comes to rest first.
+    if (document.readyState === "complete") turning = window.setTimeout(start, document.documentElement.dataset.turn ? 1200 : 0);
     else window.addEventListener("load", start, { once: true });
     return () => {
       window.removeEventListener("load", start);
+      clearTimeout(turning);
       if ("cancelIdleCallback" in window) window.cancelIdleCallback(idle);
       else clearTimeout(idle);
     };
