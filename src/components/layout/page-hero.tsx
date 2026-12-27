@@ -47,7 +47,8 @@ export function PageHero({ title, lead, actions, picture = "aisle", stage, size 
               above ? "lg:via-36% lg:to-60%" : "lg:via-42% lg:to-80%",
             )}
           />
-          <div className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-jet/45 to-transparent" />
+          {/* The menu crosses the lamps of the hall. Its shade is as dark as its own backdrop once the page has been scrolled. */}
+          <div className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-jet/45 to-transparent lg:h-40 lg:from-jet/84 lg:from-32% lg:via-jet/45 lg:via-60%" />
         </div>
       </div>
       {/* The last picture of a film leaves with the page. Its lower edge is the dark of the next section. */}

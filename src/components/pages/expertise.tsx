@@ -8,10 +8,8 @@ import { Name } from "@/components/ui/name";
 import { Section } from "@/components/ui/section";
 import { dictionaries } from "@/lib/dictionary";
 import { floorText, systemIds } from "@/lib/floor-systems";
-import { expertiseNav, routes, type Locale } from "@/lib/routes";
+import { routes, services, type Locale } from "@/lib/routes";
 import { Scene, Staff } from "./film-scenes";
-
-const others = expertiseNav.filter((key) => !systemIds.some((id) => id === key));
 
 /** All services. In one film, one floor turns into each of the four systems, and every scene rests on the picture that system's own page opens with. */
 export function ExpertisePage({ locale }: { locale: Locale }) {
@@ -58,7 +56,7 @@ export function ExpertisePage({ locale }: { locale: Locale }) {
             {text.range.more}
           </h2>
           <Slab data-reveal className="md:grid-cols-3">
-            {others.map((key) => (
+            {services.map((key) => (
               <LinkCard key={key} href={routes[key][locale]} title={text.routes[key]}>
                 {text.expertise[key]}
               </LinkCard>

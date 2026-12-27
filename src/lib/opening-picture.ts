@@ -1,10 +1,11 @@
 import { getImageProps } from "next/image";
 import { systemIds, type SystemId } from "./floor-systems";
+import type { Service } from "./routes";
 
-/** The hall: down the aisle, and at the dock door, before and after it opens. */
-const halls = ["aisle", "dock", "dock-open"] as const;
+/** The hall: down the aisle, at the dock door, and with its floor being worked on. The last two, before and after. */
+type HallPicture = "aisle" | "dock" | "dock-open" | Service | `${Service}-done`;
 /** "range" shows all systems in one film. */
-export type OpeningPicture = (typeof halls)[number] | "range" | SystemId;
+export type OpeningPicture = HallPicture | "range" | SystemId;
 
 type Sizes = Record<"wide" | "tall", readonly [number, number]>;
 
@@ -24,7 +25,8 @@ function framed(name: string, sizes: Sizes, priority: boolean): Framing {
 }
 
 /** The picture at the top of a page, framed separately for wide and for upright screens. */
-export const openingPicture = (name: OpeningPicture) => framed(name, halls.some((one) => one === name) ? hall : system, true);
+export const openingPicture = (name: OpeningPicture) =>
+  framed(name, name === "range" || systemIds.some((id) => id === name) ? system : hall, true);
 
 /** The pictures that follow it in a film, counted from 1. In the film of all systems, these are the ones their pages open with. */
 export const scenePicture = (film: SystemId | "range", at: number) =>

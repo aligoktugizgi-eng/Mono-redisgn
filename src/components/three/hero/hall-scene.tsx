@@ -8,16 +8,16 @@ import type { Quality } from "@/lib/three-support";
 import { FilmCanvas, useFilm, type Film, type FilmProps, type ReelProps } from "../film";
 import { exposure } from "./hall";
 
-type Shoot = new (gl: WebGLRenderer, model: Object3D, quality: Quality) => Film;
+type Shoot = (gl: WebGLRenderer, model: Object3D, quality: Quality) => Film;
 
 /** A film that plays in the warehouse hall. */
-export function hallScene(Shoot: Shoot) {
+export function hallScene(shoot: Shoot) {
   function Aisle(props: ReelProps) {
     const { quality } = props;
     const gl = useThree((state) => state.gl);
     // Second and third arguments: no Draco, Meshopt decoder bundled with the page.
     const model = useGLTF("/models/aisle.glb", false, true);
-    useFilm(useMemo(() => new Shoot(gl, model.scene, quality), [gl, model, quality]), props);
+    useFilm(useMemo(() => shoot(gl, model.scene, quality), [gl, model, quality]), props);
     return null;
   }
   return function HallScene(props: FilmProps) {

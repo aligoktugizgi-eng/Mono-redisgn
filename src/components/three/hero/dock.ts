@@ -25,7 +25,7 @@ export class Dock extends Hall {
   override readonly weight = 1.2;
 
   constructor(gl: WebGLRenderer, model: Object3D, quality: Quality) {
-    super(gl, model, quality, true);
+    super(gl, model, quality, { DOCK: 1, LAMPS: dock.lamps });
     const gate = new Mesh(new PlaneGeometry(24, 14.7), createGateMaterial(this.shared));
     gate.position.set(0, 7.35, -dock.distance);
     const steel = createBollardMaterial(this.shared);

@@ -157,8 +157,7 @@ const hall = /* glsl */ `
 
 const finish = /* glsl */ `if ( uMirrored < 0.5 ) { ${expose} }`;
 
-/** { DOCK: 1 } for the hall that ends at the dock door. */
-type Defines = Record<string, number>;
+export type Defines = Record<string, number>;
 
 /** Lamps and the lit doorway. */
 export function createLightMaterial(shared: HallUniforms, light: Color, follows: boolean, defines: Defines = {}) {
@@ -176,14 +175,19 @@ export function createLightMaterial(shared: HallUniforms, light: Color, follows:
   });
 }
 
-/** The racking, in metres, as in assets/hero/scene.py: distance of the front posts, bay, level, and pallet spacing. */
-const goods = /* glsl */ `
-  float chance( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
+const strokes = /* glsl */ `
   /** Share of a pixel that a line of this width covers, at this distance from its middle. */
   float line( float d, float width, float pixel ) {
     return clamp( ( width + pixel ) * 0.5 / pixel - abs( d ) / pixel, 0.0, 1.0 ) * min( width / pixel, 1.0 );
   }
+  /** Distance from the nearest of many places, one every so many metres. */
   float every( float at, float step_ ) { return ( fract( at / step_ + 0.5 ) - 0.5 ) * step_; }
+`;
+
+/** The racking, in metres, as in assets/hero/scene.py: distance of the front posts, bay, level, and pallet spacing. */
+const goods = /* glsl */ `
+  float chance( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
+  ${strokes}
 
   /** What the bake is too coarse for: cartons, stretch film, punched posts, labels. Lightens or darkens it. */
   float detail( vec3 world, vec3 normal ) {
@@ -339,6 +343,8 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defin
       /** How much lighter it looks where its stones show. */
       uStone: { value: 1.8 },
       uRough: { value: 0.125 },
+      /** Work on the floor: how far it has come along the aisle, how steep and how worn the old floor is, strength of the measuring lines. */
+      uWork: { value: new Vector4(0, 0, 0, 0) },
     } satisfies Record<string, IUniform>,
     vertexShader,
     fragmentShader: /* glsl */ `
@@ -352,6 +358,10 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defin
       uniform float uStone;
       uniform float uRough;
       ${hall}
+      #ifdef UPKEEP
+        uniform vec4 uWork;
+        ${strokes}
+      #endif
 
       float hash( vec2 p ) {
         p = fract( p * vec2( 123.34, 456.21 ) );
@@ -442,7 +452,21 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defin
         vec3 broad = noise( vWorld.xz * 1.3 );
         vec3 fine = noise( vWorld.xz * 7.1 );
         vec2 wave = broad.yz * uWaves.x * smoothstep( 0.5, 0.1, pixel * 1.3 ) + fine.yz * uWaves.y * smoothstep( 0.5, 0.1, pixel * 7.1 );
+        #ifdef UPKEEP
+          // The work has passed whatever lies nearer than its front.
+          float old = 1.0 - smoothstep( - 0.06, 0.06, vWorld.z - uWork.x );
+          float worn = old * uWork.z;
+          wave += old * uWork.y * noise( vWorld.xz * vec2( 0.8, 0.62 ) + 5.7 ).yz * smoothstep( 0.5, 0.1, pixel * 0.8 );
+        #endif
         float rough = uRough * ( 1.0 + ( broad.x * 0.65 + fine.x * 0.35 - 0.5 ) * 0.22 * smoothstep( 16.0, 5.0, away ) );
+        #ifdef UPKEEP
+          // Years of traffic have taken the gloss. Tyres have left dark streaks along their tracks, and pallets have scuffed the rest.
+          float aside = ( abs( vWorld.x ) - 0.5 ) * 5.0;
+          float track = exp( - aside * aside );
+          float scuffs = noise( vWorld.xz * vec2( 8.0, 0.9 ) + 3.1 ).x;
+          float rubber = track * smoothstep( 0.3, 0.75, noise( vWorld.xz * vec2( 19.0, 0.35 ) + 9.2 ).x );
+          rough = mix( rough, 0.29 + 0.16 * broad.x - 0.06 * track, worn );
+        #endif
         float a = rough * rough;
 
         // Under the gloss, close to the camera: ground concrete. Further off it blends to one tone.
@@ -466,7 +490,7 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defin
 
         float light = 0.0;
         // Far off to their side, no facet shows the lamps.
-        float off = tilt( vec3( - vWorld.x, LAMP_HEIGHT, clamp( ceiling, - 90.0, 9.0 ) ), eye ).x;
+        float off = tilt( vec3( - vWorld.x, LAMP_HEIGHT, clamp( ceiling, - 90.0, 9.0 ) ), eye ).x + wave.x;
         if ( abs( off ) < a * 12.0 ) for ( int i = 0; i < LAMPS; i ++ ) {
           float at = - uLamps.x - float( i ) * uLamps.y;
           float z = at - vWorld.z;
@@ -499,7 +523,23 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defin
         #ifdef DOCK
           body += uBase * mineral * daylight( vWorld, vec3( 0.0, 1.0, 0.0 ) ) * 1.6;
         #endif
-        vec3 color = body + texture2D( uMirror, gl_FragCoord.xy / uResolution ).rgb * schlick( eye.y ) + ( uLampLight * light + uDoorLight * portal ) * open + laserLight( vWorld );
+        vec2 image = gl_FragCoord.xy / uResolution;
+        float clean = 1.0;
+        vec3 marks = vec3( 0.0 );
+        #ifdef UPKEEP
+          // Seen this flat, a wavy mirror moves its image up and down, and hardly sideways.
+          image += vec2( wave.x * eye.y * uResolution.y / uResolution.x, wave.y ) * 2.0;
+          clean -= 0.75 * worn;
+          body *= 1.0 + worn * ( 0.5 + 2.6 * scuffs * broad.x - 1.1 * rubber );
+          // In the tracks of the wheels, two lines of light with a mark every 0.3 m and a longer one every 1.5 m.
+          float across_ = abs( vWorld.x ) - 0.5;
+          float run = vWorld.z - uWork.x;
+          float ruler = line( across_, 0.007, grain.x );
+          float reach = 0.045 + 0.075 * step( abs( every( run, 1.5 ) ), 0.02 + grain.y );
+          ruler = max( ruler, line( every( vWorld.z, 0.3 ), 0.006, grain.y ) * step( 0.0, across_ ) * smoothstep( reach + grain.x, reach, across_ ) );
+          marks = vec3( 0.36, 0.38, 0.42 ) * uWork.w * ruler * ( 1.0 - old ) * ( 0.75 + 2.5 * exp( - max( run, 0.0 ) * 1.4 ) );
+        #endif
+        vec3 color = body + texture2D( uMirror, image ).rgb * schlick( eye.y ) * clean + ( uLampLight * light + uDoorLight * portal ) * open + laserLight( vWorld ) + marks;
         gl_FragColor = vec4( air( color, vWorld ), 1.0 );
         ${finish}
       }`,

@@ -57,14 +57,16 @@ export const mainNav = [
   "distributors",
 ] as const satisfies readonly RouteKey[];
 
+/** Work on floors that are already there. */
+export const services = ["levelling", "testing", "maintenance"] as const satisfies readonly RouteKey[];
+export type Service = (typeof services)[number];
+
 export const expertiseNav = [
   "concrete",
   "coating",
   "xcoat",
   "polishing",
-  "levelling",
-  "testing",
-  "maintenance",
+  ...services,
 ] as const satisfies readonly RouteKey[];
 
 export type ExpertiseKey = (typeof expertiseNav)[number];

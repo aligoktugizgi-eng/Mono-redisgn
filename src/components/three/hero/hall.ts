@@ -18,7 +18,18 @@ import type { Quality } from "@/lib/three-support";
 import type { Film } from "../film";
 import { compilePass, Lens, paint, type Optics } from "../lens";
 import { applyFraming, cameraHome, framings } from "./framing";
-import { createBakedMaterial, createDust, createFloorMaterial, createHallUniforms, createLightMaterial, createSmear, dock, door, lamps } from "./materials";
+import {
+  createBakedMaterial,
+  createDust,
+  createFloorMaterial,
+  createHallUniforms,
+  createLightMaterial,
+  createSmear,
+  dock,
+  door,
+  lamps,
+  type Defines,
+} from "./materials";
 
 const settings = {
   low: { mirror: 0.35, dust: 60, taps: 24, reach: 4 },
@@ -89,12 +100,12 @@ export class Hall implements Film {
     private readonly gl: WebGLRenderer,
     model: Object3D,
     quality: Quality,
-    /** The hall ends at the dock door, see dock.ts. */
-    atDock = false,
+    /** DOCK: the hall ends at the dock door, see dock.ts. UPKEEP: its floor is being worked on, see upkeep.ts. */
+    defines: Defines = {},
   ) {
     this.set = settings[quality];
     const { shared, scene, lights } = this;
-    const defines: Record<string, number> = atDock ? { DOCK: 1, LAMPS: dock.lamps } : {};
+    const atDock = Boolean(defines.DOCK);
     this.lens = new Lens(gl, { page: new Color(PAGE), taps: this.set.taps, reach: this.set.reach, fall: [0.62, 1.5] });
 
     const baked = createBakedMaterial(shared, defines);
@@ -135,7 +146,6 @@ export class Hall implements Film {
 
     scene.background = new Color(0, 0, 0);
     scene.add(this.racks, this.walls, lights, this.floor, this.dust);
-    this.pose();
   }
 
   resize(upright: boolean, width: number, height: number, ratio: number) {
@@ -147,6 +157,7 @@ export class Hall implements Film {
     this.mirror.setSize(Math.max(8, Math.round(w * mirror)), Math.max(8, Math.round(h * mirror)));
     this.smeared.setSize(Math.max(8, Math.round((w * mirror) / 2)), Math.max(8, Math.round((h * mirror) / 3)));
     this.floor.material.uniforms.uResolution!.value.set(w, h);
+    this.pose();
   }
 
   steer({ x, y, scroll }: { x?: number; y?: number; scroll?: number }) {

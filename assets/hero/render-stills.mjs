@@ -3,6 +3,7 @@
  *   public/images/aisle-{wide,tall}.webp       the aisle at the top of the home page
  *   public/images/dock-{wide,tall}.webp        the dock door of the contact page, as it starts
  *   public/images/dock-open-{wide,tall}.webp   and as it ends
+ *   public/images/{levelling,testing,maintenance}{,-done}-{wide,tall}.webp   the floor in each service, before and after
  *
  *   npm install --no-save esbuild playwright
  *   node assets/hero/render-stills.mjs [name]
@@ -12,6 +13,7 @@ import sharp from "sharp";
 import { openStage, root } from "../stage.mjs";
 
 const pictures = { aisle: ["aisle"], dock: ["dock"], "dock-open": ["dock", 9] };
+for (const service of ["levelling", "testing", "maintenance"]) Object.assign(pictures, { [service]: [service], [`${service}-done`]: [service, 9] });
 const only = process.argv[2];
 
 const stage = await openStage(join(import.meta.dirname, "stills.ts"));
