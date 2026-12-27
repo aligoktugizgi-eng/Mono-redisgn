@@ -32,6 +32,7 @@ materials and lights are measured against.
 | `../lens.ts` | What a camera adds: focus, glow, film tones, grain |
 | `rig.ts` | The camera, and turning it by hand |
 | `hand.ts` | A small lamp that follows the mouse or finger over the model, and what a ray hits |
+| `drops.ts` | Water that beads on a sealed surface, with its mirror image in the coat |
 | `director.ts` | GSAP timelines in the viewer: entrance, layer picks, system changes |
 | `story.ts` | The machine that plays a film of the floor as the page scrolls: camera, focus, light |
 | `plots.ts` | What happens in the films, those of the product pages and the one of all systems: camera shots, and what is laid when |

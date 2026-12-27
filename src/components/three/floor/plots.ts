@@ -22,6 +22,8 @@ export interface Moment {
   open: number;
   /** Strength of the light. */
   power?: number;
+  /** A few drops of water fall here, if the floor is sealed. */
+  wet?: true;
   /** Beside the text on wide screens, above it on upright ones. */
   wide: Shot;
   tall: Shot;
@@ -104,8 +106,9 @@ const steps: readonly Omit<Moment, "system">[] = [
   {
     row: 0,
     open: 0,
-    wide: { view: { az: 0.45, pol: 1.29, dist: 3.7, x: 0.45, y: 0.5, z: 0.32 }, sharp: 2.95, shift: [0.24, 0.02], lamp: 0.12 },
-    tall: { view: { az: 0.45, pol: 1.27, dist: 4.3, x: 0.4, y: 0.48, z: 0.32 }, sharp: 3.6, shift: [0, -0.15], lamp: 0.12 },
+    wet: true,
+    wide: { view: { az: 0.5, pol: 1.15, dist: 3, x: 0.42, y: 0.54, z: 0.36 }, sharp: 3.1, shift: [0.24, 0.03], lamp: 0.12 },
+    tall: { view: { az: 0.45, pol: 1.12, dist: 3.4, x: 0.47, y: 0.5, z: 0.38 }, sharp: 3.55, shift: [0, -0.145], lamp: 0.08 },
   },
   {
     open: 1,

@@ -13,6 +13,7 @@ import {
   type ShaderMaterial,
 } from "three";
 import type { SystemId } from "@/lib/floor-systems";
+import { Drops } from "./drops";
 import {
   concreteMaterial,
   groundMaterial,
@@ -94,6 +95,8 @@ export interface Floor {
   pours: (system: SystemId) => IUniform<number>[][];
   /** The same for that slab, to take it away. */
   slab: IUniform<number>;
+  /** Water that beads on the sealed surface. */
+  drops: Drops;
   /** Turns the model into another system. The caller decides how the values travel. */
   dress: (system: SystemId, animate: Animate) => void;
   /** Places every part for an opening between 0 and 1. */
@@ -228,7 +231,10 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
   floor.position.y = -0.001;
   floor.renderOrder = 6;
   made.push(floor.material);
-  root.add(...crumbs, floor);
+  const drops = new Drops(shared, HALF, (x, z) =>
+    Math.min(HALF.x - Math.abs(x), HALF.z - Math.abs(z), (HALF.x + HALF.z - cuts.topcoat - x - z) * Math.SQRT1_2),
+  );
+  root.add(...crumbs, floor, drops.group);
 
   const [first, bed, last] = poured.map(({ uniforms }) => uniforms.uFront) as [IUniform<number>, IUniform<number>, IUniform<number>];
   const pourList = (id: SystemId) => {
@@ -310,6 +316,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     }
     ground.uLayer.value.set(cuts.base, blocks.base.slab.y, parts.base.setup.tall, 1);
     for (const { uniforms } of parts.primer.sheets) uniforms.uBelow.value.set(cuts.base, blocks.base.slab.z);
+    drops.lie(cuts.topcoat, blocks.topcoat.slab.z, parts.topcoat.group.scale.x);
     // They broke off the corner of a slab that was there before, and go with it.
     for (const mesh of crumbs) mesh.visible = parts.underlay.setup.shown < 0.5 && cast.value > CORNER;
   };
@@ -325,10 +332,12 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     ground,
     pours: pourList,
     slab: cast,
+    drops,
     dress,
     arrange,
     dispose: () => {
       made.forEach((item) => item.dispose());
+      drops.dispose();
       floor.geometry.dispose();
     },
   };

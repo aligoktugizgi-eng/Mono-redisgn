@@ -48,6 +48,7 @@ camera comes to rest, and only new words arrive.
 `FloorViewer` shows Monoblok's four systems: coating, X-COAT, polishing and floor concrete. The scene loads after the
 first scroll, close to the section. It turns by mouse, touch and arrow keys, and a vertical swipe still scrolls the page.
 The studio's lights swing with the mouse, and a small lamp follows it over the layers.
+Picking a sealed top layer lets a few drops of water fall on it, which stand there in beads.
 With reduced motion it stays interactive, but the camera does not travel. How the model is made: `assets/floor/README.md`.
 
 ## Films of the floor
@@ -64,6 +65,7 @@ layer, each one with its text. At the end the layers part, and the model can be 
 Every moment follows from the scroll position alone, so a film plays forwards, backwards and from anywhere. The page marks
 its scenes with `data-scene`, and `follow.ts` tells the film which one is in the window. Texts keep step through the CSS
 variable `--away`, and so does the laser's mark on the levelling staff at the edge, whose graduations are links to the scenes.
+Only the drops of water on a finished, sealed floor take their own time.
 
 `film.tsx` runs these films and the hero alike, with the same rules for slow devices. Where 3D cannot run, or visitors
 prefer less motion, a still picture of each scene takes its place. The same pictures stand in for whoever scrolls, or comes

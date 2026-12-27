@@ -96,6 +96,13 @@ export class Director {
     this.redraw();
   }
 
+  /** Water stands on a sealed surface for as long as that surface is looked at from close by. */
+  private wet() {
+    const { drops } = this.floor;
+    if (this.close && this.picked === "topcoat" && systems[this.system ?? "coating"].sealed) drops.pour(!this.calm);
+    else drops.dry(!this.calm);
+  }
+
   /** Called when a visitor starts turning the model by hand. From a close-up the camera makes room for all of it. */
   grab() {
     this.held = true;
@@ -119,6 +126,7 @@ export class Director {
   reset() {
     if (!this.held && !this.close) return;
     this.held = this.close = false;
+    this.wet();
     this.waiting?.kill();
     this.shoot(this.apart ? wide : { ...whole, az: wide.az });
     this.float(0.8);
@@ -204,6 +212,7 @@ export class Director {
     this.held = false;
     this.close = close;
     this.finish();
+    this.wet();
     this.light(0.8);
     if (close) this.sweep();
     this.shoot(close ? this.closeup() : this.apart ? wide : whole);
@@ -221,6 +230,7 @@ export class Director {
     const { system, floor } = this;
     if (!system) return;
     this.held = this.close = false;
+    this.wet();
     this.scene?.kill();
     const dress = () => {
       floor.dress(system, (target, values) => {
@@ -275,6 +285,7 @@ export class Director {
     this.apart = apart;
     if (!this.lit) return;
     this.held = this.close = false;
+    this.wet();
     this.finish();
     const open = apart ? 1 : 0;
     const view = apart ? wide : { ...whole, az: wide.az };
@@ -375,6 +386,7 @@ export class Director {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     const reaching = this.hand.step(camera, light, this.shows ? this.power : 0, seconds);
+    const wet = floor.drops.step(seconds);
 
     // From afar the lens is set a hand in front of the middle of the layer, up close on its front edge.
     const { sharp } = this;
@@ -388,7 +400,7 @@ export class Director {
       view.dist - (sharp.height - view.y) * Math.cos(view.pol) - MathUtils.lerp(0.3, sharp.front * Math.sin(view.pol) - 0.05, near);
     // As with a real lens, the closer the camera, the shallower the focus.
     optics.aperture = iris.open * (wide.dist / view.dist) ** 1.3;
-    return reaching || Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004 || swing.reach > 0.01;
+    return reaching || wet || Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004 || swing.reach > 0.01;
   }
 
   /** The layer under a ray. */

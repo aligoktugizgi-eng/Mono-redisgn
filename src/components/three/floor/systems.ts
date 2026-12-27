@@ -22,6 +22,8 @@ export interface Setup {
 export interface System {
   /** 1 for resin, which spreads in tongues when poured. 0 for concrete, which machines work in straight lines. */
   wild: 0 | 1;
+  /** Water cannot soak into its surface and stands on it in beads. */
+  sealed: boolean;
   /** Which part stands for each row of the list, from the surface down. */
   rows: readonly [PartId, PartId, PartId, PartId];
   parts: Partial<Record<PartId, Setup>>;
@@ -41,7 +43,7 @@ export const casting: View = { az: 1.0, pol: 1.17, dist: 5.7, x: 0.06, y: 0.42, 
  * Heights count from the middle of the layer, so one shot serves every system.
  */
 export const closeups: Record<PartId, View> = {
-  topcoat: { az: 0.5, pol: 1.265, dist: 4.6, x: 0.35, y: -0.26, z: 0.3 },
+  topcoat: { az: 0.6, pol: 1.11, dist: 3.1, x: 0.46, y: -0.03, z: 0.4 },
   coating: { az: 0.62, pol: 1.24, dist: 4.4, x: 0.48, y: -0.08, z: 0.4 },
   primer: { az: 0.5, pol: 1.17, dist: 4.6, x: 0.4, y: 0, z: 0.35 },
   base: { az: 0.9, pol: 1.27, dist: 4.3, x: 0.58, y: 0.06, z: 0.36 },
@@ -70,6 +72,7 @@ export const systems: Record<SystemId, System> = {
   /** RINOL epoxy build-up: primer, quartz-filled epoxy, clear top coat. */
   coating: {
     wild: 1,
+    sealed: true,
     rows: ["topcoat", "coating", "primer", "base"],
     parts: {
       base: slab,
@@ -86,6 +89,7 @@ export const systems: Record<SystemId, System> = {
   /** One deep, mirror-bright body over the existing floor. */
   xcoat: {
     wild: 1,
+    sealed: true,
     rows: ["topcoat", "coating", "primer", "base"],
     parts: {
       base: slab,
@@ -102,6 +106,7 @@ export const systems: Record<SystemId, System> = {
   /** The same concrete after each diamond step, then the chemical protection. */
   polishing: {
     wild: 0,
+    sealed: true,
     rows: ["topcoat", "coating", "primer", "base"],
     parts: {
       base: slab,
@@ -118,6 +123,7 @@ export const systems: Record<SystemId, System> = {
   /** From the underlay up: steel fibre concrete, laser screeding, power trowelling. */
   concrete: {
     wild: 0,
+    sealed: false,
     rows: ["topcoat", "coating", "base", "underlay"],
     parts: {
       underlay: { rest: 0, lift: 0, tall: 0.014, stops: 1, joined: 0 },

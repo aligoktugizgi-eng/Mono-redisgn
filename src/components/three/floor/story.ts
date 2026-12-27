@@ -30,6 +30,8 @@ const LAG = 0.5;
 const SWING = 0.2;
 /** One pass of the levelling laser over the finished floor: when it starts and ends, and its path. */
 const laser = { start: 1.4, end: 3.6, from: -1.75, to: 1.75, off: -9 };
+/** Drops fall once the film has come this close to their scene, and dry when it is this far away. In scenes. */
+const shower = { near: 0.08, far: 0.3 };
 /** How eagerly the film follows the scrolling, and how it goes to its last picture before a cut. */
 const paces = { scroll: 7, rest: 15 };
 
@@ -128,8 +130,10 @@ export class Story implements Film {
       this.rig.shoot(this.shot().view);
     }
     const moving = this.rig.step(seconds) || Math.abs(off) + Math.abs(this.speed) > 1e-3;
+    this.wet();
+    const falling = this.floor.drops.step(seconds);
     this.pose();
-    return moving;
+    return moving || falling;
   }
 
   /** In the last scene the whole model can be turned around. */
@@ -192,6 +196,18 @@ export class Story implements Film {
       });
     });
     floor.arrange(open);
+  }
+
+  /** Where the text speaks of a sealed surface, water shows that nothing soaks into it. */
+  private wet() {
+    const { at, time, floor } = this;
+    const scene = this.scenes[Math.round(at)]!;
+    const wet = scene.wet && systems[scene.system].sealed;
+    const off = Math.abs(at - Math.round(at));
+    // Who opens the film here finds the drops in place, as in the still picture.
+    const slowly = time > 0.1;
+    if (wet && off < shower.near) floor.drops.pour(slowly);
+    else if (!wet || off > shower.far) floor.drops.dry(slowly);
   }
 
   /** Picks out the layer the text speaks of. */

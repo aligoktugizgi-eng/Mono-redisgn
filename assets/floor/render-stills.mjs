@@ -9,7 +9,7 @@
  *   public/images/hall-floor-wide.webp  the empty floor behind the call to action, 2400 x 760, and -tall, 900 x 1000
  *
  *   npm install --no-save esbuild playwright
- *   node assets/floor/render-stills.mjs [viewer|film|hall]
+ *   node assets/floor/render-stills.mjs [viewer|film|hall] [one scene of the films, 0 to 5]
  */
 import { join } from "node:path";
 import sharp from "sharp";
@@ -19,7 +19,7 @@ const systems = ["coating", "xcoat", "polishing", "concrete"]; // the order in s
 const SAMPLE = 96;
 
 const { open, close } = await openStage(join(import.meta.dirname, "stills.ts"));
-const only = process.argv[2];
+const [, , only, one] = process.argv;
 
 async function viewer() {
   const wide = await open(1200, 1000);
@@ -49,6 +49,7 @@ async function film(crop, width, height) {
   const page = await open(width, height);
   for (const system of [...systems, "range"]) {
     for (let scene = 0; scene <= (system === "range" ? 0 : 5); scene++) {
+      if (one && scene !== Number(one)) continue;
       await page.evaluate(([id, at]) => window.film(id, at), [system, scene]);
       const picture = sharp(await page.screenshot());
       if (scene) picture.resize(Math.round(width * 1.333));
