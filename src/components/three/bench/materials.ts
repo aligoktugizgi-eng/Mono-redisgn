@@ -226,6 +226,21 @@ const steady = /* glsl */ `
   }
 `;
 
+/**
+ * A round groove within one pixel: the share of the pixel it takes up, how far it leans there on average and how
+ * much that varies. Looked up at a single point instead, a groove as narrow as a pixel breaks up into dots.
+ * Both numbers count from the middle of the groove to its edge.
+ */
+const grooved = /* glsl */ `
+  vec3 grooved( float across, float pixel ) {
+    // Never quite sharp, so that the edges stay round.
+    pixel = max( pixel, 0.4 );
+    float a = clamp( across - 0.5 * pixel, -1.0, 1.0 ), b = clamp( across + 0.5 * pixel, -1.0, 1.0 );
+    vec3 all = vec3( b - a, 0.5 * ( b * b - a * a ), ( b * b * b - a * a * a ) / 3.0 ) / pixel;
+    return vec3( all.xy, all.z - all.y * all.y );
+  }
+`;
+
 const OWN = { floor: 0, ring: 1, ball: 2, cube: 3 };
 
 /** The eye. For the mirror image it looks up from below the floor. */
@@ -236,7 +251,7 @@ const eye = /* glsl */ `
 
 function material(own: keyof typeof OWN, vertexShader: string, fragmentShader: string, uniforms: Record<string, IUniform>) {
   // Seen in the floor, things are inside out, so both sides are drawn.
-  return new ShaderMaterial({ defines: { OWN: OWN[own] }, uniforms, vertexShader, fragmentShader: things + eye + steady + fragmentShader, side: DoubleSide });
+  return new ShaderMaterial({ defines: { OWN: OWN[own] }, uniforms, vertexShader, fragmentShader: things + eye + steady + grooved + fragmentShader, side: DoubleSide });
 }
 
 const solidVertex = /* glsl */ `
@@ -282,15 +297,17 @@ export const steelMaterial = (shared: Shared, scene: Things, { resin }: Pictures
       float calm = smoothstep( 0.98, 0.86, abs( own.y ) );
       // The groove: a round cut 5 mm deep.
       float across = own.y / 0.021;
-      float cut = 1.0 - smoothstep( 0.75, 1.1, abs( across ) );
-      vec3 n = normalize( g + south * ( ( fine.r - 0.5 ) * 0.014 * calm - clamp( across, -1.0, 1.0 ) * 0.85 * cut ) );
+      vec3 cut = grooved( across, length( vec2( dFdx( across ), dFdy( across ) ) ) );
+      vec3 whole = normalize( g + south * ( fine.r - 0.5 ) * 0.014 * calm );
+      vec3 n = normalize( whole - south * 0.85 * cut.y );
       float facing = max( dot( n, v ), 0.0 );
-      float rough = steady( 0.15 + 0.09 * haze.b + 0.10 * cut, n );
+      float rough = steady( 0.15 + 0.09 * haze.b + 0.10 * cut.x, whole );
+      rough = sqrt( rough * rough + 1.4 * cut.z );
       vec3 metal = vec3( 0.47, 0.475, 0.485 );
       vec3 shine = metal + ( 1.0 - metal ) * pow( 1.0 - facing, 5.0 );
       vec3 r = reflect( -v, n );
       if ( dot( r, g ) < 0.0 ) r = reflect( r, g );
-      vec3 colour = shine * around( vWorld, r, rough, 1.0, 0.0 ) * ( 1.0 - 0.45 * cut );
+      vec3 colour = shine * around( vWorld, r, rough, 1.0, 0.0 ) * ( 1.0 - 0.45 * cut.x );
       // What is too fine to mirror anything scatters.
       colour += metal * 0.055 * gathered( vWorld, n, 0.0 );
       gl_FragColor = vec4( colour, 1.0 );
@@ -439,7 +456,8 @@ export const rubberMaterial = (shared: Shared, scene: Things, { resin }: Picture
       // Two cuts, half a turn apart. Each starts on the outside, runs over the top and ends on the inside.
       float groove = 0.0;
       float lean = 0.0;
-      float px = fwidth( vPlace.y ) * 6.2832 * vRod.w;
+      float vary = 0.0;
+      vec2 round1 = vec2( dFdx( vPlace.x ), dFdy( vPlace.x ) ), round2 = vec2( dFdx( vPlace.y ), dFdy( vPlace.y ) );
       for ( int i = 0; i < 2; i ++ ) {
         float along = fract( vPlace.x - 0.09 - 0.5 * float( i ) ) / 0.62;
         if ( along > 1.0 ) continue;
@@ -448,17 +466,23 @@ export const rubberMaterial = (shared: Shared, scene: Things, { resin }: Picture
         float v0 = vPlace.y > 0.75 ? 1.5 - vPlace.y : vPlace.y < 0.25 ? 0.5 - vPlace.y : vPlace.y;
         float away = ( v0 - path ) * 6.2832 * vRod.w;
         float wide = 0.0065 * smoothstep( 0.0, 0.16, along ) * smoothstep( 1.0, 0.84, along );
-        float side = away / max( wide, 1e-4 );
-        float inside = ( 1.0 - smoothstep( 0.7, 1.0 + px / max( wide, 1e-4 ), abs( side ) ) ) * step( 1e-4, wide );
-        groove = max( groove, inside );
-        lean += clamp( side, -1.0, 1.0 ) * inside * ( v0 == vPlace.y ? 1.0 : -1.0 );
+        if ( wide < 1e-4 ) continue;
+        float turned = v0 == vPlace.y ? 1.0 : -1.0;
+        // The groove runs at a slant, so both directions count for the width of a pixel.
+        float px = length( turned * round2 - 4.839 * along * ( 1.0 - along ) * round1 ) * 6.2832 * vRod.w;
+        vec3 cut = grooved( away / wide, px / wide );
+        groove = max( groove, cut.x );
+        lean += cut.y * turned;
+        vary += cut.z;
       }
       vec3 over = normalize( cross( axis, g ) );
       vec3 fine = texture2D( uResin, vPlace * vec2( 7.0, 2.0 ) ).rgb;
       vec3 broad = texture2D( uResin, vPlace * vec2( 2.0, 1.0 ) + 0.3 ).rgb;
-      vec3 n = normalize( g + over * lean * 0.7 + ( over * ( broad.r - 0.5 ) + axis * ( broad.g - 0.5 ) ) * 0.012 + ( over * ( fine.r - 0.5 ) + axis * ( fine.g - 0.5 ) ) * 0.004 );
+      vec3 whole = normalize( g + ( over * ( broad.r - 0.5 ) + axis * ( broad.g - 0.5 ) ) * 0.012 + ( over * ( fine.r - 0.5 ) + axis * ( fine.g - 0.5 ) ) * 0.004 );
+      vec3 n = normalize( whole + over * lean * 0.7 );
       float facing = max( dot( n, v ), 0.0 );
-      float rough = steady( 0.10 + 0.05 * broad.b + 0.25 * groove, n );
+      float rough = steady( 0.10 + 0.05 * broad.b + 0.25 * groove, whole );
+      rough = sqrt( rough * rough + vary );
 
       // Through the resin: bent on the way in, swallowed on its way, bent again on the way out.
       vec3 d = refract( -v, n, 0.667 );

@@ -177,7 +177,7 @@ export class Bench implements Film {
     cageTexture.minFilter = cageTexture.magFilter = NearestFilter;
 
     this.map = new WebGLRenderTarget(set.map, set.map, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, depthBuffer: false });
-    this.mirror = new WebGLRenderTarget(4, 4, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+    this.mirror = new WebGLRenderTarget(4, 4, { samples: 4, type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
     this.mirror.depthTexture = new DepthTexture(4, 4);
     things.uMap.value = this.map.texture;
 

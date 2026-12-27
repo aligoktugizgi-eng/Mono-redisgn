@@ -171,19 +171,26 @@ export class Lens {
     ${stretch}
     ${travel}
     ${defocus}
+    float depthAt( float x, float y ) { return texture2D( uDepth, vUv + uTexel * vec2( x, y ) ).r; }
+    float discAt( float x, float y ) { return defocus( depthAt( x, y ) ); }
     void main() {
-      vec4 depths = vec4(
-        texture2D( uDepth, vUv + uTexel * vec2( -0.5, -0.5 ) ).r, texture2D( uDepth, vUv + uTexel * vec2( 0.5, -0.5 ) ).r,
-        texture2D( uDepth, vUv + uTexel * vec2( -0.5, 0.5 ) ).r, texture2D( uDepth, vUv + uTexel * vec2( 0.5, 0.5 ) ).r
-      );
+      vec4 depths = vec4( depthAt( -0.5, -0.5 ), depthAt( 0.5, -0.5 ), depthAt( -0.5, 0.5 ), depthAt( 0.5, 0.5 ) );
       vec2 way = travel( depths.x, uTexel );
       bool moving = dot( way, way ) > 1.0;
       int count = moving ? 12 : 4;
-      // Four pixels become one, and one disc. What has another disc stays out of it, or its light would spread as wide as what lies behind.
       vec4 discs = vec4( defocus( depths.x ), defocus( depths.y ), defocus( depths.z ), defocus( depths.w ) );
+      // A pixel on an outline holds light from both sides, but only one depth. It goes with the nearer side,
+      // or the light on a sharp rim would blur along with what lies far behind it.
+      vec4 beside = min(
+        vec4( discAt( -1.5, -0.5 ), discAt( 1.5, -0.5 ), discAt( -1.5, 0.5 ), discAt( 1.5, 0.5 ) ),
+        vec4( discAt( -0.5, -1.5 ), discAt( 0.5, -1.5 ), discAt( -0.5, 1.5 ), discAt( 0.5, 1.5 ) )
+      );
+      beside = min( beside, min( discs.yxwz, discs.zwxy ) );
+      discs = mix( discs, beside, step( beside + 0.25, discs ) );
+      // Four pixels become one, and one disc. What has another disc stays out of it, or its light would spread as wide as what lies behind.
       vec2 rows = vec2( abs( discs.x ) > abs( discs.y ) ? discs.x : discs.y, abs( discs.z ) > abs( discs.w ) ? discs.z : discs.w );
       float disc = abs( rows.x ) > abs( rows.y ) ? rows.x : rows.y;
-      vec4 same = 1.0 - 0.98 * smoothstep( 0.5, 1.5, abs( discs - disc ) );
+      vec4 same = 1.0 - smoothstep( 0.1, 0.25, abs( discs - disc ) );
       float dither = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
       // Lamps are held back a little, so single bright pixels cannot flicker.
       vec4 sum = vec4( 0.0 );
@@ -213,7 +220,7 @@ export class Lens {
       vec4 sum = vec4( 0.0 );
       float weight = 0.0;
       for ( int i = 0; i < 4; i ++ ) {
-        float same = 1.0 - 0.98 * smoothstep( 0.5, 2.0, abs( four[ i ].a - widest.a ) );
+        float same = 1.0 - smoothstep( 0.25, 1.0, abs( four[ i ].a - widest.a ) );
         sum += four[ i ] * same;
         weight += same;
       }
@@ -292,11 +299,20 @@ export class Lens {
       if ( uOptics.w > 0.3 ) {
         float disc = discAt( 0.0, 0.0 );
         // The blurred picture has half the size. Each pixel takes from it what is as blurred as itself, so outlines stay whole.
+        // Whole pixels only, as in the pass before: between two of them lies light from both sides of an outline.
         vec4 soft = vec4( 0.0 );
         float weight = 0.0;
-        for ( int i = 0; i < 4; i ++ ) {
-          vec4 s = texture2D( uSoft, vUv + ( vec2( i & 1, i >> 1 ) * 1.4 - 0.7 ) * uTexel );
-          float w = 1.0 / ( 0.2 + abs( s.a - abs( disc ) ) );
+        vec2 at = vUv / uTexel;
+        ivec2 middle = ivec2( at );
+        vec2 off = at - vec2( middle ) - 0.5;
+        for ( int i = 0; i < 9; i ++ ) {
+          ivec2 step_ = ivec2( i % 3, i / 3 ) - 1;
+          vec4 s = texelFetch( uSoft, clamp( middle + step_, ivec2( 0 ), textureSize( uSoft, 0 ) - 1 ), 0 );
+          // Nearly the same for all nine, which evens out the pattern of the spiral.
+          vec2 share = mix( vec2( 0.6 ), 0.7 + off * vec2( step_ ), vec2( step_ * step_ ) );
+          // Strictly so along sharp outlines. Blurred ones have run into each other already.
+          float strict = mix( 12.0, 0.5, smoothstep( 0.8, 3.0, min( s.a, abs( disc ) ) ) );
+          float w = share.x * share.y * ( exp2( -strict * abs( s.a - abs( disc ) ) ) + 1e-5 );
           soft += s * w;
           weight += w;
         }
@@ -304,7 +320,7 @@ export class Lens {
         // Right next to the outline of something sharp, or nearly so, the sharp picture already holds a fine mix of both sides.
         if ( open > 0.0 && disc > 0.35 ) {
           float next = min( min( discAt( 1.0, 0.0 ), discAt( -1.0, 0.0 ) ), min( discAt( 0.0, 1.0 ), discAt( 0.0, -1.0 ) ) );
-          if ( next < disc - 0.5 ) open *= smoothstep( 1.0, 3.0, abs( next ) );
+          if ( next < disc - 0.25 ) open *= smoothstep( 1.0, 3.0, abs( next ) );
         }
         colour = mix( colour, soft.rgb / weight, open );
       }
@@ -391,7 +407,7 @@ export class Lens {
             ? texelFetch( uCoarse, clamp( ivec2( at * 0.5 ), ivec2( 0 ), textureSize( uCoarse, 0 ) - 1 ), 0 )
             : texelFetch( uHalf, clamp( ivec2( at ), ivec2( 0 ), textureSize( uHalf, 0 ) - 1 ), 0 );
           float size = abs( s.a );
-          float nearer = smoothstep( 0.5, 1.5, centre.a - s.a );
+          float nearer = smoothstep( 0.2, 0.8, centre.a - s.a );
           float over = nearer * smoothstep( radius - 0.75, radius + 0.75, size ) * smoothstep( 1.5, 3.5, size );
           front += vec4( s.rgb, 1.0 ) * over * area / max( size * size, 1.0 );
           behind += vec4( s.rgb, 1.0 ) * ( 1.0 - nearer ) * smoothstep( radius - 0.75, radius + 0.75, own ) * area;
