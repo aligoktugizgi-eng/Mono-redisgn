@@ -3,6 +3,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { dictionaries } from "@/lib/dictionary";
 import { systemIds } from "@/lib/floor-systems";
 import { routes, type Locale, type RouteKey } from "@/lib/routes";
+import { ContactPage } from "./contact";
 import { ExpertisePage } from "./expertise";
 import { SystemPage } from "./system";
 
@@ -12,6 +13,7 @@ export function StubPage({ locale, routeKey }: { locale: Locale; routeKey: Route
   const system = systemIds.find((id) => id === routeKey);
   if (system) return <SystemPage locale={locale} system={system} />;
   if (routeKey === "expertise") return <ExpertisePage locale={locale} />;
+  if (routeKey === "contact") return <ContactPage locale={locale} />;
   return (
     <PageHero
       title={text.routes[routeKey]}

@@ -68,7 +68,10 @@ export function Staff({ label, stops, down }: StaffProps) {
           ))}
           <li
             aria-hidden="true"
-            className={clsx("staff-mark absolute end-0 h-px w-9 bg-soft shadow-[0_0_14px_2px_rgb(233_234_236/0.5)]", down ? "top-(--mark)" : "bottom-(--mark)")}
+            className={clsx(
+              "staff-mark absolute end-0 h-px w-9 bg-soft shadow-[0_0_14px_2px_rgb(233_234_236/0.5)]",
+              down ? "top-0 [--way:1]" : "bottom-0 [--way:-1]",
+            )}
           />
         </ol>
       </nav>

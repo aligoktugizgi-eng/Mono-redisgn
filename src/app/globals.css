@@ -311,6 +311,11 @@ html[data-turn="match"] {
   translate: 0 calc(var(--off) * -4rem);
 }
 
+/* The contact page, the only one with an address in it, is where the call to action leads. */
+main:has(address) + footer [aria-labelledby="footer-cta"] {
+  display: none;
+}
+
 /* The floor behind the call to action. --lit runs from 0 to 1 while its lamps come on, from the far end. */
 .lamps {
   mask-image: linear-gradient(to bottom, #000 calc(var(--lit, 1) * 150% - 50%), transparent calc(var(--lit, 1) * 150%));
@@ -332,7 +337,8 @@ html[data-turn="match"] {
 /* The laser's mark on the staff beside a film. --scene stands in for --away where stills replace the film. */
 .staff-mark {
   --stop: 2.75rem;
-  --mark: calc(var(--stop) * (clamp(1, var(--away, var(--scene, 1)), var(--stops)) - 0.5));
+  /* --way is 1 on a staff that runs from the top down, -1 on one that grows up. */
+  translate: 0 calc(var(--way) * var(--stop) * (clamp(1, var(--away, var(--scene, 1)), var(--stops)) - 0.5));
 }
 
 /* The laser datum: a levelling line with measured graduations. */
