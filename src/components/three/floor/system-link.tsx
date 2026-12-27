@@ -18,9 +18,9 @@ export function SystemLink({ system, href, className, children }: SystemLinkProp
 
   useEffect(() => {
     let wait = 0;
-    const observer = new IntersectionObserver(([entry]) => {
+    const observer = new IntersectionObserver((entries) => {
       window.clearTimeout(wait);
-      if (entry?.isIntersecting) wait = window.setTimeout(() => fetchOpening(system), 400);
+      if (entries.at(-1)?.isIntersecting) wait = window.setTimeout(() => fetchOpening(system), 400);
     });
     if (holder.current) observer.observe(holder.current);
     return () => {

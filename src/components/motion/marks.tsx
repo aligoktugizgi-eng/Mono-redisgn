@@ -18,7 +18,6 @@ import type { ReactNode } from "react";
  *   data-opens            a picture as wide as the window, which opens from a slit as it comes up
  *   data-track            gets --p, which runs from 0 to 1 as it is scrolled past. It is 1 where nothing moves
  *   data-lamp             see Lamp
- *   data-stack            the slabs in it stick, and each goes back into the dark as the next is laid over it
  */
 export function Reveal({ children, className }: { children: ReactNode; className?: string }) {
   return (

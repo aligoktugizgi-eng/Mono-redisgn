@@ -328,6 +328,41 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
   display: none;
 }
 
+/* Photographs laid over one another on the home page. Live, their slabs hold still in one place, the canvas draws
+   the pictures behind their words, and the way to scroll is as long as before. See components/three/sheets. */
+.pile > canvas {
+  display: none;
+}
+.pile[data-live] {
+  &,
+  & > ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(var(--slabs) * 100lvh);
+  }
+  & > *,
+  [data-slab] {
+    grid-area: 1 / 1;
+  }
+  & > canvas {
+    display: block;
+    position: sticky;
+    top: 0;
+    width: 100%;
+    height: 100lvh;
+  }
+  [data-slab] {
+    background: none;
+    pointer-events: none;
+  }
+  [data-top] :is(p, h3, a) {
+    pointer-events: auto;
+  }
+  [data-picture] {
+    display: none;
+  }
+}
+
 /* The floor behind the call to action. --lit runs from 0 to 1 while its lamps come on, from the far end. */
 .lamps {
   mask-image: linear-gradient(to bottom, #000 calc(var(--lit, 1) * 150% - 50%), transparent calc(var(--lit, 1) * 150%));

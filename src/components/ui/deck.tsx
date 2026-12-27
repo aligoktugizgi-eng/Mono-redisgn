@@ -24,7 +24,7 @@ export function Deck({ photos, active, sizes, className }: DeckProps) {
   if (shown.now !== active) setShown({ now: active, before: shown.now });
 
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => entry?.isIntersecting && setNear(true), { rootMargin: "400px" });
+    const observer = new IntersectionObserver((entries) => entries.some(({ isIntersecting }) => isIntersecting) && setNear(true), { rootMargin: "400px" });
     if (frame.current) observer.observe(frame.current);
     return () => observer.disconnect();
   }, []);

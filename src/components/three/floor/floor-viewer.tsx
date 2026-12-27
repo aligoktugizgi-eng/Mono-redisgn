@@ -54,8 +54,8 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
       if (found) setView("loading");
     };
     const near = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
+      (entries) => {
+        if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
         near.disconnect();
         // At the top of the page the hero is still loading, so wait for the first scroll.
         if (window.scrollY > 8) load();
@@ -64,8 +64,8 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
       { rootMargin: "700px 0px" },
     );
     const inside = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
+      (entries) => {
+        if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
         inside.disconnect();
         setEntered(true);
       },

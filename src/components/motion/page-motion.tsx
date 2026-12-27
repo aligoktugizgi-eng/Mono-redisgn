@@ -48,7 +48,6 @@ export default function PageMotion() {
         gsap.utils.toArray<HTMLElement>("[data-lamps]").forEach(light);
         gsap.utils.toArray<HTMLElement>("[data-words]").forEach(words);
         gsap.utils.toArray<HTMLElement>("[data-opens]").forEach(open);
-        gsap.utils.toArray<HTMLElement>("[data-stack]").forEach(stack);
         gsap.utils.toArray<HTMLElement>("[data-track]").forEach(track);
         return () => undo.forEach((restore) => restore());
       });
@@ -224,19 +223,6 @@ function open(band: HTMLElement) {
 /** How far something has been scrolled past, as --p for its styles. */
 function track(scope: HTMLElement) {
   gsap.fromTo(scope, { "--p": 0 }, { "--p": 1, ease: "none", scrollTrigger: { trigger: scope, start: "top 78%", end: "bottom 62%", scrub: 0.4 } });
-}
-
-/** Slabs that stick at the top of the window. Each goes back into the dark while the next is laid over it. */
-function stack(pile: HTMLElement) {
-  const slabs = gsap.utils.toArray<HTMLElement>(":scope > *", pile);
-  slabs.slice(0, -1).forEach((slab, i) =>
-    gsap.to(slab.querySelector("[data-slab]"), {
-      scale: 0.93,
-      opacity: 0.28,
-      ease: "none",
-      scrollTrigger: { trigger: slabs[i + 1], start: "top bottom", end: "top top", scrub: true },
-    }),
-  );
 }
 
 /** A picture behind its frame. Moving by a seventh of its height, it never shows its edge. */

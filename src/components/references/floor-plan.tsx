@@ -64,8 +64,9 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
   // Nothing is loaded until the plan is less than a screen away.
   useEffect(() => {
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
+      (entries) => {
+        const entry = entries.findLast(({ isIntersecting }) => isIntersecting);
+        if (!entry) return;
         const { width, height } = entry.boundingClientRect;
         const [w, d] = shapes[width < height * 0.95 ? "tall" : "wide"];
         setPlan(layPlan(w, d, locale === "ar"));
@@ -78,7 +79,7 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
   }, [locale]);
   useEffect(() => {
     if (entered) return;
-    const observer = new IntersectionObserver(([entry]) => entry?.isIntersecting && setEntered(ready ? "now" : "late"), { threshold: SHARE });
+    const observer = new IntersectionObserver((entries) => entries.some(({ isIntersecting }) => isIntersecting) && setEntered(ready ? "now" : "late"), { threshold: SHARE });
     observer.observe(section.current!);
     return () => observer.disconnect();
   }, [ready, entered]);

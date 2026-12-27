@@ -281,7 +281,7 @@ export default function FloorScene(props: FloorSceneProps) {
   useEffect(() => {
     const element = surface.current;
     if (!element) return;
-    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry?.isIntersecting ?? true), {
+    const observer = new IntersectionObserver((entries) => setOnScreen(entries.at(-1)?.isIntersecting ?? true), {
       rootMargin: "200px",
     });
     observer.observe(element);
