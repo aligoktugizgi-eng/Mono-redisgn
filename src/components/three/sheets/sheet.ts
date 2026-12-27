@@ -88,7 +88,7 @@ export class Sheet {
       for (let i = 0; i < COLUMNS; i++) {
         const dx = (across(i) - x) * this.aspect;
         const dy = upwards(j) - y;
-        this.speed[(j * COLUMNS + i) * 3 + 2]! -= force * Math.exp(-(dx * dx + dy * dy) / 0.014);
+        this.speed[(j * COLUMNS + i) * 3 + 2]! -= force * Math.exp(-(dx * dx + dy * dy) / 0.009);
       }
     }
     this.busy = true;

@@ -8,7 +8,7 @@ const pull = { from: 0.06, gives: 0.56, back: 0.42 };
 /** How far a flat sheet stretches with the scrolling page, per window height a second, and at most. */
 const tug = { by: 0.011, most: 0.042 };
 /** Dents behind a moving hand: per window height it travels, and at most at a time. */
-const dent = { by: 5, most: 0.2 };
+const dent = { by: 11, most: 0.42 };
 
 /**
  * Lays the photographs of a pile on sheets of rubber, see Sheet. Their words stay in the page and ride on the sheets.

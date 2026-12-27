@@ -139,9 +139,11 @@ const fragmentShader = /* glsl */ `
     float bent = smoothstep( 0.0, 0.16, length( slope ) );
     vec3 n = normalize( vec3( - slope * 1.5, 1.0 ) );
     float faces = dot( n.xy, vec2( - 0.42, 0.91 ) );
-    colour *= 1.0 + bent * clamp( faces * 1.5, -0.8, 1.1 );
+    colour *= 1.0 + bent * clamp( faces * 1.5, -0.8, 0.9 );
     float high = faces - 0.30, low = faces + 0.34;
-    float gloss = exp( - high * high / 0.011 ) * mix( 0.36, 0.13, uPull.y ) + exp( - low * low / 0.007 ) * 0.10;
+    // Full gloss in flight, a wet sheen on the ripples of a sheet that lies.
+    float shine = mix( 0.11, 0.36, smoothstep( 0.04, 0.3, vStrain ) ) * ( 1.0 - 0.6 * uPull.y );
+    float gloss = exp( - high * high / 0.011 ) * shine + exp( - low * low / 0.007 ) * 0.28 * shine;
     colour += vec3( 0.84, 0.91, 1.0 ) * gloss * bent;
 
     // Under strain, a fine measuring grid shows in the rubber. Flat again, it is gone.
