@@ -110,6 +110,6 @@ function drift(layer: HTMLElement) {
     yPercent: Number(layer.dataset.drift),
     opacity: Number(layer.dataset.driftTo),
     ease: "none",
-    scrollTrigger: { trigger: layer.closest("section"), start: "top top", end: "bottom top", scrub: true },
+    scrollTrigger: { trigger: layer.closest("[data-drift-scope]") ?? layer.closest("section"), start: "top top", end: "bottom top", scrub: true },
   });
 }

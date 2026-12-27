@@ -65,7 +65,10 @@ export function Navbar({ locale, text }: { locale: Locale; text: NavText }) {
       }}
       className={clsx(
         "fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300",
-        solid ? "border-line bg-jet" : "border-transparent",
+        // Never fully opaque: behind a solid bar, Chrome cuts the same height off the other end of a 3D canvas.
+        "before:absolute before:inset-0 before:-z-10 before:bg-jet/98 before:transition-opacity before:duration-300",
+        "lg:before:bg-jet/80 lg:before:backdrop-blur-xl",
+        solid ? "border-line" : "border-transparent before:opacity-0",
       )}
     >
       <Container className="flex h-header items-center justify-between gap-5 xl:gap-6">
@@ -142,7 +145,7 @@ export function Navbar({ locale, text }: { locale: Locale; text: NavText }) {
       <div
         id="expertise-panel"
         className={clsx(
-          "absolute inset-x-0 top-full -z-10 hidden border-y border-line bg-jet-soft transition-[opacity,translate,visibility] duration-250 ease-level lg:block",
+          "absolute inset-x-0 top-full -z-10 hidden border-y border-line bg-jet-soft/98 transition-[opacity,translate,visibility] duration-250 ease-level lg:block",
           !panel && "invisible -translate-y-2 opacity-0",
         )}
       >

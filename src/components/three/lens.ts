@@ -27,6 +27,8 @@ export interface LensOptions {
   taps: number;
   /** Halvings of the picture for the glow, three or more. Each one doubles its reach. */
   reach: number;
+  /** Where the fall-off into the page starts and ends, counted in squares from the middle. */
+  fall?: readonly [number, number];
 }
 
 export interface Optics {
@@ -41,6 +43,22 @@ const triangle = new BufferGeometry().setAttribute(
   new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3),
 );
 const still = new Camera();
+const quad = new Mesh<BufferGeometry, ShaderMaterial>(triangle);
+quad.frustumCulled = false;
+
+/** Fills a target, or the canvas, with a pass. */
+export function paint(gl: WebGLRenderer, material: ShaderMaterial, to: WebGLRenderTarget | null) {
+  quad.material = material;
+  gl.setRenderTarget(to);
+  gl.render(quad, still);
+}
+
+/** Builds the shader of a pass ahead of its first use, for the kind of target it draws into. */
+export function compilePass(gl: WebGLRenderer, material: ShaderMaterial, to: WebGLRenderTarget | null) {
+  quad.material = material;
+  gl.setRenderTarget(to);
+  return gl.compileAsync(quad, still);
+}
 
 /**
  * Last lines of every shader in front of the lens. Edges are smoothed by averaging samples, and one
@@ -64,7 +82,8 @@ const vertex = /* glsl */ `
   }
 `;
 
-const pass = (fragmentShader: string, uniforms: Record<string, IUniform>, defines = {}) =>
+/** A shader that fills a picture. `vUv` runs from 0 to 1 across it. */
+export const pass = (fragmentShader: string, uniforms: Record<string, IUniform>, defines = {}) =>
   new ShaderMaterial({
     vertexShader: vertex,
     fragmentShader,
@@ -88,7 +107,6 @@ export class Lens {
   private readonly half = buffer();
   private readonly soft = buffer();
   private readonly glow: WebGLRenderTarget[];
-  private readonly quad = new Mesh(triangle);
   /** Side of the square in the middle that every shape of picture shows in full. Blur and corners are measured against it. */
   private square = 4;
 
@@ -163,8 +181,9 @@ export class Lens {
     uniform sampler2D uSoft;
     uniform sampler2D uGlow;
     uniform vec3 uPage;
-    /** Size of the picture, counted in squares. */
+    /** Size of the picture for the falloff, counted in squares. */
     uniform vec2 uShape;
+    uniform vec2 uFall;
     uniform vec2 uTexel;
     uniform float uTime;
     uniform float uGlare;
@@ -190,7 +209,7 @@ export class Lens {
       #include <colorspace_fragment>
 
       float out_ = length( ( vUv - 0.5 ) * uShape );
-      float fall = smoothstep( 0.30, 0.86, out_ );
+      float fall = smoothstep( uFall.x, uFall.y, out_ );
       vec3 film = gl_FragColor.rgb;
       // Grain sits in the middle tones, as on film. Black stays black, so the page can meet the picture.
       float tone = dot( film, vec3( 0.2126, 0.7152, 0.0722 ) );
@@ -209,6 +228,7 @@ export class Lens {
       uGlow: { value: null },
       uPage: { value: new Vector3() },
       uShape: { value: new Vector2(1, 1) },
+      uFall: { value: new Vector2() },
       uTexel: { value: new Vector2() },
       uTime: { value: 0 },
       uGlare: { value: 0.07 },
@@ -218,13 +238,14 @@ export class Lens {
 
   constructor(
     private readonly gl: WebGLRenderer,
-    { page, taps, reach }: LensOptions,
+    { page, taps, reach, fall = [0.3, 0.86] }: LensOptions,
   ) {
     this.shot = new WebGLRenderTarget(4, 4, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter, samples: 4 });
     this.shot.depthTexture = new DepthTexture(4, 4);
     this.glow = Array.from({ length: reach }, buffer);
     const { r, g, b } = page.clone().convertLinearToSRGB();
     this.develop.uniforms.uPage!.value.set(r, g, b);
+    this.develop.uniforms.uFall!.value.set(...fall);
     // Discs of light, gathered along a sunflower spiral as wide as the widest blur nearby. Sharp areas
     // cost nothing. A sharp thing in front keeps its outline: what lies behind it may not spill over.
     this.blur = pass(
@@ -261,13 +282,13 @@ export class Lens {
     );
     this.grow.blending = NormalBlending;
     this.grow.transparent = true;
-    this.quad.frustumCulled = false;
   }
 
   /** In real pixels. */
   setSize(width: number, height: number, square = Math.min(width, height)) {
     this.square = square;
-    this.develop.uniforms.uShape!.value.set(width / square, height / square);
+    // Very long pictures are framed like the stills: no darker towards the far ends than a common 16:9 or 2:3 one.
+    this.develop.uniforms.uShape!.value.set(Math.min(width / square, 1.78), Math.min(height / square, 1.5));
     if (this.shot.width === width && this.shot.height === height) return;
     this.shot.setSize(width, height);
     let w = Math.max(2, width >> 1);
@@ -281,25 +302,20 @@ export class Lens {
     }
   }
 
+  /** Side of that square in real pixels. */
+  get side() {
+    return this.square;
+  }
+
   /** Builds every shader ahead of the first frame, each for the kind of target it draws into. */
   async compile(scene: Scene, camera: Camera) {
     const { gl } = this;
     gl.setRenderTarget(this.shot);
     const scenes = gl.compileAsync(scene, camera);
-    const passes = [this.prepare, this.blur, this.shrink, this.grow].map((material) => {
-      this.quad.material = material;
-      return gl.compileAsync(this.quad, still);
-    });
-    gl.setRenderTarget(null);
-    this.quad.material = this.develop;
-    await Promise.all([scenes, ...passes, gl.compileAsync(this.quad, still)]);
+    const passes = [this.prepare, this.blur, this.shrink, this.grow].map((material) => compilePass(gl, material, this.half));
+    await Promise.all([scenes, ...passes, compilePass(gl, this.develop, null)]);
   }
 
-  private draw(material: ShaderMaterial, to: WebGLRenderTarget | null) {
-    this.quad.material = material;
-    this.gl.setRenderTarget(to);
-    this.gl.render(this.quad, still);
-  }
 
   render(scene: Scene, camera: PerspectiveCamera, focus: Optics, seconds: number) {
     const { gl, shot, half, soft, glow, prepare, blur, shrink, grow, develop } = this;
@@ -313,13 +329,13 @@ export class Lens {
     prepare.uniforms.uTexel!.value.set(1 / shot.width, 1 / shot.height);
     const spread = focus.aperture * this.square * 0.5;
     prepare.uniforms.uOptics!.value = [camera.near, camera.far, focus.distance, spread];
-    this.draw(prepare, half);
+    paint(gl, prepare, half);
 
     let from = half;
     for (const level of glow) {
       shrink.uniforms.uFrom!.value = from.texture;
       shrink.uniforms.uTexel!.value.set(1 / from.width, 1 / from.height);
-      this.draw(shrink, level);
+      paint(gl, shrink, level);
       from = level;
     }
 
@@ -328,14 +344,14 @@ export class Lens {
       blur.uniforms.uHalf!.value = half.texture;
       blur.uniforms.uNear!.value = glow[2]!.texture;
       blur.uniforms.uTexel!.value.set(1 / half.width, 1 / half.height);
-      this.draw(blur, soft);
+      paint(gl, blur, soft);
     }
 
     for (let i = glow.length - 1; i > 0; i--) {
       const level = glow[i]!;
       grow.uniforms.uFrom!.value = level.texture;
       grow.uniforms.uTexel!.value.set(1 / level.width, 1 / level.height);
-      this.draw(grow, glow[i - 1]!);
+      paint(gl, grow, glow[i - 1]!);
     }
 
     develop.uniforms.uShot!.value = shot.texture;
@@ -343,7 +359,7 @@ export class Lens {
     develop.uniforms.uTexel!.value.set(1 / soft.width, 1 / soft.height);
     develop.uniforms.uGlow!.value = glow[0]!.texture;
     develop.uniforms.uTime!.value = seconds;
-    this.draw(develop, null);
+    paint(gl, develop, null);
     gl.autoClear = clears;
   }
 

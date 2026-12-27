@@ -149,6 +149,29 @@
 /* Signature utilities                                                 */
 /* ------------------------------------------------------------------ */
 
+/* The opening picture without live 3D: scrolling still carries the visitor down the aisle to the floor. */
+@utility push-in {
+  transform-origin: 50% 25%;
+  @media (orientation: landscape) {
+    transform-origin: 70% 48%;
+    &:dir(rtl) {
+      transform-origin: 30% 48%;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      animation: push-in linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 150lvh;
+    }
+  }
+}
+@keyframes push-in {
+  to {
+    transform: translateY(-24%) scale(1.7);
+  }
+}
+
 /* The laser datum: a levelling line with measured graduations. */
 @utility datum {
   height: 9px;

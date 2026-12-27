@@ -1,0 +1,237 @@
+import {
+  Color,
+  Group,
+  HalfFloatType,
+  LinearMipmapLinearFilter,
+  MathUtils,
+  Mesh,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Points,
+  Scene,
+  WebGLRenderTarget,
+  type Object3D,
+  type ShaderMaterial,
+  type WebGLRenderer,
+} from "three";
+import type { Quality } from "@/lib/three-support";
+import { compilePass, Lens, paint, type Optics } from "../lens";
+import { applyFraming, cameraHome, type Framing } from "./framing";
+import { createBakedMaterial, createDust, createFloorMaterial, createHallUniforms, createLightMaterial, createSmear, door, lamps } from "./materials";
+
+const settings = {
+  low: { mirror: 0.35, dust: 60, taps: 24, reach: 4 },
+  high: { mirror: 0.55, dust: 150, taps: 36, reach: 5 },
+} satisfies Record<Quality, object>;
+
+/** Same as --color-jet. The corners of the picture fall off into it. */
+const PAGE = "#050505";
+
+/** Of the film. The still pictures use it too. */
+export const exposure = 2 ** 0.7;
+
+/** Stiffness of the camera, per kind of move. Lower is slower and heavier. */
+const paces = { intro: 0.75, pointer: 2.2, scroll: 8 };
+
+/** Where scrolling ends: height above the floor, metres travelled, how far the camera looks down, and what is sharp. */
+const floorShot = { y: 0.58, travel: 4.2, tilt: 0.74, focus: 1.2 };
+
+/** Follows a goal on a critically damped spring: every move starts and ends softly. */
+class Spring {
+  private speed = 0;
+  goal: number;
+  constructor(
+    public at: number,
+    private readonly pace: number,
+  ) {
+    this.goal = at;
+  }
+
+  step(seconds: number) {
+    const away = this.at - this.goal;
+    const push = (this.speed + this.pace * away) * seconds;
+    const fade = Math.exp(-this.pace * seconds);
+    this.at = this.goal + (away + push) * fade;
+    this.speed = (this.speed - this.pace * push) * fade;
+    return Math.abs(away) + Math.abs(this.speed) > 4e-4;
+  }
+}
+
+/** The warehouse aisle at the top of the page: its light, its air and the camera in it. */
+export class Hall {
+  readonly camera = new PerspectiveCamera(50, 1, 0.05, 120);
+  readonly optics: Optics = { distance: 9, aperture: 0 };
+  readonly shared = createHallUniforms();
+  private readonly scene = new Scene();
+  private readonly racks: Object3D;
+  private readonly walls = new Group();
+  private readonly lights = new Group();
+  private readonly floor: Mesh<PlaneGeometry, ShaderMaterial>;
+  private readonly dust: Points<ReturnType<typeof createDust>["geometry"], ShaderMaterial>;
+  private readonly mirror = new WebGLRenderTarget(4, 4, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+  private readonly smeared = new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false });
+  private readonly smear = createSmear(this.mirror.texture);
+  private readonly lens: Lens;
+  private readonly set;
+
+  private time = 0;
+  /** 0 to 1 while nobody moves. The dust settles towards the end, so the last picture does not freeze. */
+  calm = 0;
+  private readonly drift = { speed: 1, seconds: 0 };
+  private readonly walk = new Spring(0, paces.intro);
+  private readonly x = new Spring(0, paces.pointer);
+  private readonly y = new Spring(0, paces.pointer);
+  private readonly dive = new Spring(0, paces.scroll);
+
+  constructor(
+    private readonly gl: WebGLRenderer,
+    model: Object3D,
+    quality: Quality,
+  ) {
+    this.set = settings[quality];
+    const { shared, scene, lights } = this;
+    this.lens = new Lens(gl, { page: new Color(PAGE), taps: this.set.taps, reach: this.set.reach, fall: [0.62, 1.5] });
+
+    const baked = createBakedMaterial(shared);
+    this.racks = model.clone();
+    this.racks.traverse((object) => {
+      if (object instanceof Mesh) object.material = baked;
+    });
+
+    const strip = new PlaneGeometry(lamps.width, lamps.length).rotateX(Math.PI / 2);
+    const lamp = createLightMaterial(shared, lamps.light, true);
+    for (let i = 0; i < lamps.count; i++) {
+      const mesh = new Mesh(strip, lamp);
+      mesh.position.set(0, lamps.height, -(i * lamps.gap + lamps.first));
+      lights.add(mesh);
+    }
+    const exit = new Mesh(new PlaneGeometry(door.width, door.height), createLightMaterial(shared, door.light, false));
+    exit.position.set(0, door.height / 2, -door.distance);
+    lights.add(exit);
+
+    // Behind the racks it is dark, but the haze in front still shows.
+    for (const side of [-1, 1]) {
+      const wall = new Mesh(new PlaneGeometry(130, 18).rotateY((-side * Math.PI) / 2), createLightMaterial(shared, new Color(0.0012, 0.0014, 0.0018), false));
+      wall.position.set(side * 2.62, 9, -40);
+      this.walls.add(wall);
+    }
+
+    this.floor = new Mesh(
+      new PlaneGeometry(9, 90).rotateX(-Math.PI / 2).translate(0, 0, -38),
+      createFloorMaterial(shared, this.smeared.texture),
+    );
+    const { geometry, material } = createDust(shared, this.set.dust);
+    this.dust = new Points(geometry, material);
+    this.dust.frustumCulled = false;
+
+    scene.background = new Color(0, 0, 0);
+    scene.add(this.racks, this.walls, lights, this.floor, this.dust);
+    this.pose();
+  }
+
+  /** Width and height on the page, and how many real pixels each of theirs gets. */
+  resize(framing: Framing, width: number, height: number, ratio: number) {
+    applyFraming(this.camera, framing, width, height);
+    const w = Math.round(width * ratio);
+    const h = Math.round(height * ratio);
+    this.lens.setSize(w, h);
+    const { mirror } = this.set;
+    this.mirror.setSize(Math.max(8, Math.round(w * mirror)), Math.max(8, Math.round(h * mirror)));
+    this.smeared.setSize(Math.max(8, Math.round((w * mirror) / 2)), Math.max(8, Math.round((h * mirror) / 3)));
+    this.floor.material.uniforms.uResolution!.value.set(w, h);
+  }
+
+  /** Where the visitor points, -0.5 to 0.5 across the window, and how far the page has scrolled, in heights of the picture. */
+  steer({ x, y, scroll }: { x?: number; y?: number; scroll?: number }) {
+    if (x !== undefined) this.x.goal = x;
+    if (y !== undefined) this.y.goal = y;
+    if (scroll !== undefined) this.dive.goal = scroll;
+  }
+
+  /** Moves on by a frame. True while the camera is still travelling. */
+  step(seconds: number) {
+    this.time += seconds;
+    this.drift.speed = MathUtils.damp(this.drift.speed, this.calm < 0.8 ? 1 : 0, 1.4, seconds);
+    this.drift.seconds += this.drift.speed * seconds;
+    if (this.time > 0.2) this.walk.goal = 1;
+    const moving = [this.walk, this.x, this.y, this.dive].map((axis) => axis.step(seconds));
+    this.pose();
+    return moving.some(Boolean);
+  }
+
+  /** 0 to 1 while the text of the opening shot leaves. */
+  get away() {
+    return MathUtils.smoothstep(this.dive.at, 0.22, 0.66);
+  }
+
+  private pose() {
+    const { camera, optics, shared, time } = this;
+    const walk = this.walk.at;
+    const dive = MathUtils.smoothstep(this.dive.at, 0, 0.95);
+
+    // Slowly forward at first. Scrolling then goes on down the aisle, dips and looks down at the floor.
+    camera.position.set(
+      cameraHome.x + this.x.at * 0.5 * walk,
+      MathUtils.lerp(cameraHome.y - this.y.at * 0.24 * walk, floorShot.y, dive),
+      cameraHome.z - walk * 1.9 - this.dive.at * floorShot.travel,
+    );
+    camera.rotation.x = -floorShot.tilt * dive;
+    camera.updateMatrixWorld();
+
+    // One levelling pass down the aisle. The lamps rise in its wake.
+    const pass = MathUtils.smootherstep(time, 0.3, 5.2);
+    shared.uLaser.value.set(MathUtils.lerp(1.2, -16, pass) - this.dive.at * 8, MathUtils.smoothstep(time, 0.3, 1.1) * MathUtils.lerp(1, 0.4, pass));
+    shared.uWave.value.x = MathUtils.lerp(8, -86, MathUtils.smootherstep(time, 0.5, 6.5));
+    shared.uWave.value.z = 0.5 * MathUtils.smoothstep(time, 0.5, 1.5) * (1 - MathUtils.smoothstep(time, 5, 6.5));
+    shared.uTime.value = this.drift.seconds;
+
+    optics.distance = MathUtils.lerp(9, floorShot.focus, dive);
+    optics.aperture = MathUtils.lerp(0.0032, 0.0085, dive);
+    const focus = this.dust.material.uniforms.uFocus!.value;
+    focus.x = optics.distance;
+    focus.w = MathUtils.smoothstep(time, 0.8, 4);
+  }
+
+  draw() {
+    const { gl, camera, scene, racks, walls, lights, floor, dust, shared, optics, lens, smear } = this;
+    const { elements } = camera.projectionMatrix;
+    // Where a level ray lands on the picture, from bottom to top.
+    smear.uniforms.uHorizon!.value = 0.5 + (elements[5]! * Math.tan(-camera.rotation.x) - elements[9]!) / 2;
+    const { height } = lens.shot;
+    const focus = dust.material.uniforms.uFocus!.value;
+    focus.y = optics.aperture * lens.side;
+    focus.z = (elements[5]! * height) / 2;
+
+    // The floor works out the lights itself, so its mirror image shows only the racks.
+    floor.visible = lights.visible = dust.visible = false;
+    racks.scale.y = walls.scale.y = -1;
+    shared.uMirrored.value = 1;
+    gl.setRenderTarget(this.mirror);
+    gl.render(scene, camera);
+    paint(gl, smear, this.smeared);
+
+    floor.visible = lights.visible = dust.visible = true;
+    racks.scale.y = walls.scale.y = 1;
+    shared.uMirrored.value = 0;
+    lens.render(scene, camera, optics, this.time);
+  }
+
+  async compile() {
+    await Promise.all([this.lens.compile(this.scene, this.camera), compilePass(this.gl, this.smear, this.smeared)]);
+  }
+
+  dispose() {
+    this.mirror.dispose();
+    this.smeared.dispose();
+    this.smear.dispose();
+    this.lens.dispose();
+    const materials = new Set<ShaderMaterial>();
+    this.scene.traverse((object) => {
+      if (!(object instanceof Mesh || object instanceof Points)) return;
+      materials.add(object.material);
+      // The model is shared with the next hall, should the visitor come back.
+      if (!this.racks.getObjectById(object.id)) object.geometry.dispose();
+    });
+    for (const material of materials) material.dispose();
+  }
+}

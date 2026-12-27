@@ -5,7 +5,7 @@ import type { PerspectiveCamera } from "three";
  * the lens shift and the CSS object-fit crop makes both line up to the pixel,
  * so the canvas can fade in over the picture without a jump.
  */
-interface Framing {
+export interface Framing {
   width: number;
   height: number;
   /** Tangent of half the vertical field of view. */

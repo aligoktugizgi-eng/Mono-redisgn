@@ -46,8 +46,9 @@ With reduced motion it stays interactive, but the camera does not travel. How th
 
 ## 3D hero
 
-`HeroStage` draws over the still picture in `public/images`, and only after the page has loaded.
+`HeroStage` draws over the still picture in `public/images`, and only after the page has loaded. A levelling laser runs
+down the aisle and the lamps rise behind it. Scrolling then takes the camera down to the floor, into the next section.
 Visitors keep the still picture if they prefer reduced motion, save data, have little memory, lack WebGL 2 or get slow frames.
-Drawing stops when nothing moves and when the hero is off screen.
+Drawing stops a while after the last movement and when the hero is off screen.
 
-`public/models/aisle.glb` and the stills come from one Blender scene in `assets/hero`, which is why they line up.
+How the model and the stills are made: `assets/hero/README.md`.

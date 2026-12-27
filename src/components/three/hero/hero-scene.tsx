@@ -2,31 +2,20 @@
 
 import { useGLTF } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Color,
-  CustomToneMapping,
-  Group,
-  HalfFloatType,
-  LinearMipmapLinearFilter,
-  MathUtils,
-  Mesh,
-  MeshBasicMaterial,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Vector3,
-  WebGLRenderTarget,
-} from "three";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CustomToneMapping } from "three";
 import type { Quality } from "@/lib/three-support";
-import { applyFraming, cameraHome, framings } from "./framing";
-import { createBakedMaterial, createFloorMaterial, createLampMaterial, door, lamps } from "./materials";
-
-const MODEL = "/models/aisle.glb";
-const INTRO_SECONDS = 5;
+import { framings } from "./framing";
+import { exposure, Hall } from "./hall";
 
 const settings = {
-  low: { dpr: 1.5, mirror: 0.35, taps: 9 },
-  high: { dpr: 1.75, mirror: 0.6, taps: 13 },
+  /**
+   * pixels: real pixels per frame, in millions. Large screens would otherwise pay for detail nobody sees.
+   * ratio: real pixels per pixel of the page, at most.
+   * rest: how long the dust keeps drifting when nobody moves, in seconds.
+   */
+  low: { pixels: 0.85, ratio: 1.5, rest: 20 },
+  high: { pixels: 2.6, ratio: 1.75, rest: 60 },
 } satisfies Record<Quality, object>;
 
 interface SceneProps {
@@ -38,86 +27,70 @@ interface SceneProps {
   onLost: () => void;
 }
 
-function buildLights() {
-  const group = new Group();
-  const strip = new PlaneGeometry(lamps.width, lamps.length).rotateX(Math.PI / 2);
-  const stripMaterial = createLampMaterial(lamps.color.clone().multiplyScalar(lamps.power));
-  for (let i = 0; i < lamps.count; i++) {
-    const mesh = new Mesh(strip, stripMaterial);
-    mesh.position.set(0, lamps.height, -(i * lamps.gap + lamps.first));
-    group.add(mesh);
-  }
-  const exit = new Mesh(new PlaneGeometry(door.width, door.height), createLampMaterial(door.color.clone().multiplyScalar(door.power)));
-  exit.position.set(0, door.height / 2, -door.distance);
-  group.add(exit);
-  return group;
+interface AisleProps extends SceneProps {
+  onCompiled: () => void;
+  /** Real pixels per pixel of the page that suit this screen and device. */
+  onRatio: (ratio: number) => void;
+  /** 0 to 1 as the camera leaves its opening shot. */
+  onAway: (away: number) => void;
 }
 
-function AisleScene({ quality, flip, onReady, onLost }: SceneProps) {
-  const { gl, scene, size, invalidate, setDpr } = useThree();
-  const { taps, mirror: mirrorScale, dpr } = settings[quality];
+function Aisle({ quality, flip, onReady, onLost, onCompiled, onRatio, onAway }: AisleProps) {
+  const { gl, size, viewport, frameloop, invalidate } = useThree();
+  const { pixels, ratio, rest } = settings[quality];
   // Second and third arguments: no Draco, Meshopt decoder bundled with the page.
-  const model = useGLTF(MODEL, false, true);
+  const model = useGLTF("/models/aisle.glb", false, true);
+  const hall = useMemo(() => new Hall(gl, model.scene, quality), [gl, model, quality]);
+  useEffect(() => () => hall.dispose(), [hall]);
 
-  const parts = useMemo(() => {
-    const shared = { uLaserZ: { value: 2 }, uLaser: { value: 0 } };
-    const target = new WebGLRenderTarget(4, 4, {
-      type: HalfFloatType,
-      generateMipmaps: true,
-      minFilter: LinearMipmapLinearFilter,
-    });
-    const baked = createBakedMaterial(shared);
-    const world = new Group();
-    const racks = model.scene.clone();
-    racks.traverse((object) => {
-      if (object instanceof Mesh) object.material = baked;
-    });
-    const lights = buildLights();
-    world.add(racks, lights);
-    const floorMaterial = createFloorMaterial(shared, target.texture, taps);
-    const floor = new Mesh(new PlaneGeometry(9, 90).rotateX(-Math.PI / 2).translate(0, 0, -38), floorMaterial);
-    const camera = new PerspectiveCamera(50, 1, 0.05, 120);
-    camera.position.set(cameraHome.x, cameraHome.y, cameraHome.z);
-    return { shared, target, baked, world, lights, floor, floorMaterial, camera };
-  }, [model, taps]);
+  const now = useRef({ frames: 0, slow: 0, still: 0 });
+  const [share, setShare] = useState(1);
 
-  useEffect(
-    () => () => {
-      parts.target.dispose();
-      parts.baked.dispose();
-      parts.floorMaterial.dispose();
-      parts.floor.geometry.dispose();
-      parts.world.traverse((object) => {
-        if (object instanceof Mesh && object.material instanceof MeshBasicMaterial) {
-          object.geometry.dispose();
-          object.material.dispose();
-        }
-      });
-    },
-    [parts],
-  );
-
-  // Match the still picture's crop, and size the mirror to the canvas.
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const fitting = Math.sqrt((pixels * 1e6) / (size.width * size.height));
+    onRatio(Math.min(window.devicePixelRatio, ratio, fitting) * share);
+  }, [pixels, ratio, size, share, onRatio]);
+  // A new size or resolution empties the canvas, so draw again before the browser can show that.
+  useLayoutEffect(() => {
+    // The same crop as the still picture.
     const framing = window.matchMedia("(orientation: landscape)").matches ? framings.wide : framings.tall;
-    applyFraming(parts.camera, framing, size.width, size.height);
-    const width = Math.max(8, Math.round(size.width * dpr * mirrorScale));
-    const height = Math.max(8, Math.round(size.height * dpr * mirrorScale));
-    parts.target.setSize(width, height);
+    hall.resize(framing, size.width, size.height, viewport.dpr);
+    if (now.current.frames > 0) hall.draw();
     invalidate();
-  }, [parts, size, dpr, mirrorScale, invalidate]);
+  }, [hall, size, viewport.dpr, invalidate]);
 
-  const goal = useRef({ x: 0, y: 0, scroll: 0 });
+  const latest = useRef({ onReady, onLost, onCompiled });
   useEffect(() => {
-    const onPointer = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
-      goal.current.x = (event.clientX / window.innerWidth - 0.5) * (flip ? -1 : 1);
-      goal.current.y = event.clientY / window.innerHeight - 0.5;
+    latest.current = { onReady, onLost, onCompiled };
+  });
+  useEffect(() => {
+    let current = true;
+    hall.compile().then(
+      () => current && latest.current.onCompiled(),
+      () => current && latest.current.onLost(),
+    );
+    return () => {
+      current = false;
+    };
+  }, [hall]);
+  useEffect(() => invalidate(), [frameloop, invalidate]);
+
+  useEffect(() => {
+    const wake = () => {
+      now.current.still = 0;
       invalidate();
     };
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      hall.steer({
+        x: (event.clientX / window.innerWidth - 0.5) * (flip ? -1 : 1),
+        y: event.clientY / window.innerHeight - 0.5,
+      });
+      wake();
+    };
     const onScroll = () => {
-      goal.current.scroll = Math.min(window.scrollY / window.innerHeight, 1);
-      invalidate();
+      hall.steer({ scroll: Math.min(window.scrollY / size.height, 1.1) });
+      wake();
     };
     onScroll();
     window.addEventListener("pointermove", onPointer, { passive: true });
@@ -126,80 +99,43 @@ function AisleScene({ quality, flip, onReady, onLost }: SceneProps) {
       window.removeEventListener("pointermove", onPointer);
       window.removeEventListener("scroll", onScroll);
     };
-  }, [flip, invalidate]);
+  }, [hall, flip, size.height, invalidate]);
 
-  const clock = useRef({ time: 0, frames: 0, slow: 0 });
-  const next = useMemo(() => new Vector3(), []);
-
-  // Priority 1 takes over rendering: first the mirrored aisle, then the visible one.
-  useFrame((_, rawDelta) => {
-    const state = clock.current;
-    const { camera, world, lights, floor, floorMaterial, shared, target } = parts;
-    const first = state.frames === 0;
+  // Priority 1 takes over drawing, so the picture goes through the lens.
+  useFrame((_, delta) => {
+    const state = now.current;
     // After a pause the browser reports one long frame. Do not jump.
-    const delta = first ? 0 : Math.min(rawDelta, 1 / 20);
+    const seconds = state.frames === 0 ? 0 : Math.min(delta, 1 / 20);
     state.frames += 1;
-    state.time += delta;
 
-    // If the device struggles during the intro, halve the pixels once, then give up on 3D.
+    // Slow devices first get fewer pixels, then the still picture.
     // 1/24 s leaves room for phones that cap at 30 frames a second in low power mode.
-    if (state.frames > 5 && state.time < INTRO_SECONDS && rawDelta > 1 / 24) {
-      state.slow += 1;
-      if (state.slow === 20) setDpr(Math.max(0.75, dpr * 0.7));
-      if (state.slow === 70) onLost();
+    if (state.frames > 8 && delta < 0.5) {
+      state.slow = Math.max(0, state.slow + (delta > 1 / 24 ? 1 : -0.5));
+      if (state.slow > 60) onLost();
+      else if (state.slow > 24 && share === 1) {
+        state.slow = 0;
+        setShare(0.65);
+      }
     }
 
-    const intro = MathUtils.smootherstep(state.time, 0.4, INTRO_SECONDS);
-    const { x, y, scroll } = goal.current;
-    next.set(
-      cameraHome.x + x * 0.5 * intro,
-      cameraHome.y - y * 0.24 * intro,
-      cameraHome.z - intro * 1.6 - scroll * 5,
-    );
-    camera.position.x = MathUtils.damp(camera.position.x, next.x, 2.6, delta);
-    camera.position.y = MathUtils.damp(camera.position.y, next.y, 2.6, delta);
-    camera.position.z = MathUtils.damp(camera.position.z, next.z, 3.2, delta);
-
-    // One levelling pass down the aisle, which then rests as a faint datum.
-    shared.uLaserZ.value = MathUtils.lerp(1, -15, intro) - scroll * 8;
-    shared.uLaser.value = MathUtils.smoothstep(state.time, 0.4, 1.2) * MathUtils.lerp(1, 0.45, intro);
-
-    camera.updateMatrixWorld();
-    const pixels = gl.getDrawingBufferSize(floorMaterial.uniforms.uResolution!.value);
-    // The camera never tilts, so the horizon is where a level ray lands.
-    const horizon = 0.5 - camera.projectionMatrix.elements[9]! / 2;
-    floorMaterial.uniforms.uHorizon!.value = horizon;
-
-    // The floor works out the lights itself, so its mirror image shows only the racks.
-    floor.visible = lights.visible = false;
-    world.scale.y = -1;
-    world.updateMatrixWorld();
-    gl.setRenderTarget(target);
-    gl.render(scene, camera);
-
-    gl.setRenderTarget(null);
-    floor.visible = lights.visible = true;
-    world.scale.y = 1;
-    world.updateMatrixWorld();
-    gl.render(scene, camera);
-
-    if (first && pixels.x > 0) onReady();
-    // Keep drawing only while something is still moving.
-    if (state.time < INTRO_SECONDS || camera.position.distanceToSquared(next) > 1e-6) invalidate();
+    const travelling = hall.step(seconds);
+    state.still = travelling ? 0 : state.still + seconds;
+    hall.calm = state.still / rest;
+    hall.draw();
+    onAway(hall.away);
+    if (state.frames === 2) latest.current.onReady();
+    if (state.still < rest) invalidate();
   }, 1);
 
-  return (
-    <>
-      <primitive object={parts.world} />
-      <primitive object={parts.floor} />
-    </>
-  );
+  return null;
 }
 
-export default function HeroScene({ quality, flip, onReady, onLost }: SceneProps) {
+export default function HeroScene(props: SceneProps) {
   const holder = useRef<HTMLDivElement>(null);
+  const [compiled, setCompiled] = useState(false);
+  const [ratio, setRatio] = useState(1);
   const [onScreen, setOnScreen] = useState(true);
-  const { dpr } = settings[quality];
 
   // No drawing at all once the hero has scrolled away.
   useEffect(() => {
@@ -210,21 +146,27 @@ export default function HeroScene({ quality, flip, onReady, onLost }: SceneProps
     return () => observer.disconnect();
   }, []);
 
+  // The text and the shade behind it leave with the opening shot.
+  const away = useCallback((value: number) => {
+    holder.current?.closest("section")?.style.setProperty("--away", value.toFixed(3));
+  }, []);
+  useEffect(() => () => away(0), [away]);
+
   return (
     <div ref={holder} className="size-full">
       <Canvas
-        frameloop={onScreen ? "demand" : "never"}
-        dpr={[1, dpr]}
+        frameloop={compiled && onScreen ? "demand" : "never"}
+        dpr={ratio}
         resize={{ scroll: false }}
-        gl={{ antialias: true, alpha: false, stencil: false, powerPreference: "high-performance" }}
+        // The lens smooths edges itself, before it blurs and grades.
+        gl={{ antialias: false, alpha: false, stencil: false, depth: false, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.toneMapping = CustomToneMapping;
-          gl.toneMappingExposure = 2 ** 0.35;
-          gl.domElement.addEventListener("webglcontextlost", onLost, { once: true });
+          gl.toneMappingExposure = exposure;
+          gl.domElement.addEventListener("webglcontextlost", props.onLost, { once: true });
         }}
       >
-        <color attach="background" args={["#020203"]} />
-        <AisleScene quality={quality} flip={flip} onReady={onReady} onLost={onLost} />
+        <Aisle {...props} onCompiled={useCallback(() => setCompiled(true), [])} onRatio={setRatio} onAway={away} />
       </Canvas>
     </div>
   );

@@ -6,41 +6,14 @@
  *   npm install --no-save esbuild playwright
  *   node assets/floor/render-stills.mjs
  */
-import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-import { extname, join } from "node:path";
-import { build } from "esbuild";
-import { chromium } from "playwright";
+import { join } from "node:path";
 import sharp from "sharp";
+import { openStage, root } from "../stage.mjs";
 
-const root = join(import.meta.dirname, "../..");
 const systems = ["coating", "xcoat", "polishing", "concrete"]; // the order in src/lib/floor-systems.ts
 const SAMPLE = 96;
 
-const script = await build({
-  entryPoints: [join(import.meta.dirname, "stills.ts")],
-  bundle: true,
-  write: false,
-  format: "esm",
-  target: "es2022",
-  alias: { "@": join(root, "src") },
-});
-const types = { ".webp": "image/webp", ".glb": "model/gltf-binary" };
-const server = createServer(async ({ url }, response) => {
-  if (url === "/stills.js") return response.setHeader("content-type", "text/javascript").end(script.outputFiles[0].text);
-  if (url === "/") return response.setHeader("content-type", "text/html").end("<!doctype html><style>*{margin:0}</style><body><script type=module src=/stills.js></script>");
-  const file = await readFile(join(root, "public", url)).catch(() => null);
-  response.writeHead(file ? 200 : 404, { "content-type": types[extname(url)] ?? "" }).end(file);
-}).listen(0);
-
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const open = async (width, height) => {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
-  await page.goto(`http://localhost:${server.address().port}/`);
-  await page.waitForFunction(() => "still" in window, null, { timeout: 60_000 });
-  return page;
-};
-
+const { open, close } = await openStage(join(import.meta.dirname, "stills.ts"));
 const wide = await open(1200, 1000);
 for (const system of systems) {
   await wide.evaluate((id) => window.still(id), system);
@@ -62,5 +35,4 @@ await sharp({ create: { width: 4 * SAMPLE, height: 4 * SAMPLE, channels: 3, back
   .webp({ quality: 82, effort: 6 })
   .toFile(join(root, "public/images/floor-samples.webp"));
 
-await browser.close();
-server.close();
+await close();
