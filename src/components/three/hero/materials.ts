@@ -343,6 +343,8 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defin
       /** How much lighter it looks where its stones show. */
       uStone: { value: 1.8 },
       uRough: { value: 0.125 },
+      /** Up close: roughness of the cement and of the stones, as a multiple, how much of the light cement keeps, and how far stones lean. */
+      uPolish: { value: new Vector4(1.2, 0.72, 0.6, 0.007) },
       /** Work on the floor: how far it has come along the aisle, how steep and how worn the old floor is, strength of the measuring lines. */
       uWork: { value: new Vector4(0, 0, 0, 0) },
     } satisfies Record<string, IUniform>,
@@ -357,6 +359,7 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defin
       uniform vec2 uWaves;
       uniform float uStone;
       uniform float uRough;
+      uniform vec4 uPolish;
       ${hall}
       #ifdef UPKEEP
         uniform vec4 uWork;
@@ -388,9 +391,10 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defin
       }
       /**
        * Crushed stone, packed tightly in cement and cut open by the grinding.
-       * Gives the colour under this point as a multiple of the average.
+       * Gives the colour under this point as a multiple of the average. cut says how it was ground: 1 on a stone and
+       * 0 on cement, which way the face of that stone leans, and how hard it is.
        */
-      vec3 aggregate( vec2 p, float blur ) {
+      vec3 aggregate( vec2 p, float blur, out vec4 cut ) {
         // No side is quite straight.
         p += 0.11 * sin( p.yx * vec2( 2.3, 2.9 ) + sin( p * 1.3 ) );
         vec2 i = floor( p );
@@ -411,6 +415,7 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defin
         // Large stones nearly touch, small ones sit in more cement.
         float gap = 0.07 + 0.6 * stone.z * stone.z;
         float solid = smoothstep( gap - blur, gap + blur, next - near );
+        cut = vec4( solid, stone.xy - 0.5, fract( stone.x * 9.0 + stone.z * 23.0 ) );
         float shade = fract( stone.z * 17.0 + stone.x * 5.0 );
         vec3 tint = mix( vec3( 1.1, 1.0, 0.86 ), vec3( 0.92, 1.0, 1.12 ), fract( stone.y * 7.0 + stone.z * 3.0 ) );
         return mix( vec3( 0.72 ), tint * ( 0.42 + 2.9 * shade * shade * shade ), solid );
@@ -459,6 +464,31 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defin
           wave += old * uWork.y * noise( vWorld.xz * vec2( 0.8, 0.62 ) + 5.7 ).yz * smoothstep( 0.5, 0.1, pixel * 0.8 );
         #endif
         float rough = uRough * ( 1.0 + ( broad.x * 0.65 + fine.x * 0.35 - 0.5 ) * 0.22 * smoothstep( 16.0, 5.0, away ) );
+
+        // Under the gloss, close to the camera: ground concrete. Further off it blends to one tone.
+        // Judged for a picture 1000 pixels high, so every screen shows the same.
+        vec3 mineral = vec3( 1.0 );
+        float gloss = 1.0;
+        float size = pixel * uResolution.y * 0.001;
+        if ( size < 0.016 ) {
+          vec4 cut;
+          vec3 seen = aggregate( vWorld.xz * 34.0, 0.04 + pixel * 17.0, cut );
+          float cement = 1.0;
+          if ( size < 0.005 ) {
+            vec4 grit;
+            vec3 sand = aggregate( vWorld.xz * 170.0 + 7.3, 0.1 + pixel * 85.0, grit );
+            float close = smoothstep( 0.005, 0.0015, size );
+            seen *= mix( vec3( 1.0 ), sand, 0.4 * close );
+            // Sand grains in the cement shine like small stones.
+            cement = 1.0 - 0.85 * grit.x * grit.w * close;
+          }
+          float near = smoothstep( 0.016, 0.004, size );
+          mineral = mix( mineral, seen * uStone, near );
+          // Stones are harder than cement. They come out of the grinding with a tighter shine, each face with a lean of its own.
+          rough *= mix( 1.0, mix( mix( 1.0, uPolish.x, cement ), mix( 1.0, uPolish.y, cut.w ), cut.x ), near );
+          gloss = mix( 1.0, mix( mix( 1.0, uPolish.z, cement ), 1.0, cut.x ), near );
+          wave += cut.yz * cut.x * uPolish.w * near;
+        }
         #ifdef UPKEEP
           // Years of traffic have taken the gloss. Tyres have left dark streaks along their tracks, and pallets have scuffed the rest.
           float aside = ( abs( vWorld.x ) - 0.5 ) * 5.0;
@@ -468,19 +498,6 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defin
           rough = mix( rough, 0.29 + 0.16 * broad.x - 0.06 * track, worn );
         #endif
         float a = rough * rough;
-
-        // Under the gloss, close to the camera: ground concrete. Further off it blends to one tone.
-        // Judged for a picture 1000 pixels high, so every screen shows the same.
-        vec3 mineral = vec3( 1.0 );
-        float size = pixel * uResolution.y * 0.001;
-        if ( size < 0.016 ) {
-          vec3 seen = aggregate( vWorld.xz * 34.0, 0.04 + pixel * 17.0 );
-          if ( size < 0.005 ) {
-            vec3 sand = aggregate( vWorld.xz * 170.0 + 7.3, 0.1 + pixel * 85.0 );
-            seen *= mix( vec3( 1.0 ), sand, 0.4 * smoothstep( 0.005, 0.0015, size ) );
-          }
-          mineral = mix( mineral, seen * uStone, smoothstep( 0.016, 0.004, size ) );
-        }
 
         // Where a perfect mirror would show the ceiling and the end wall, measured from here.
         float ceiling = - view.z * LAMP_HEIGHT / view.y;
@@ -539,7 +556,7 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defin
           ruler = max( ruler, line( every( vWorld.z, 0.3 ), 0.006, grain.y ) * step( 0.0, across_ ) * smoothstep( reach + grain.x, reach, across_ ) );
           marks = vec3( 0.36, 0.38, 0.42 ) * uWork.w * ruler * ( 1.0 - old ) * ( 0.75 + 2.5 * exp( - max( run, 0.0 ) * 1.4 ) );
         #endif
-        vec3 color = body + texture2D( uMirror, image ).rgb * schlick( eye.y ) * clean + ( uLampLight * light + uDoorLight * portal ) * open + laserLight( vWorld ) + marks;
+        vec3 color = body + ( texture2D( uMirror, image ).rgb * schlick( eye.y ) * clean + ( uLampLight * light + uDoorLight * portal ) * open ) * gloss + laserLight( vWorld ) + marks;
         gl_FragColor = vec4( air( color, vWorld ), 1.0 );
         ${finish}
       }`,
