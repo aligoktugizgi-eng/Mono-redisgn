@@ -38,7 +38,7 @@ export function PageHero({ title, lead, actions, picture = "aisle", photo, stage
       <div className={clsx("absolute inset-x-0 top-0 -z-10", film ? "h-full" : full ? "h-[calc(100%+100lvh)] motion-reduce:h-full" : "h-[200%] motion-reduce:h-full")}>
         <div data-cover={size} className={clsx("sticky top-0", film ? "h-lvh" : full ? "h-lvh motion-reduce:h-full" : "h-1/2 motion-reduce:h-full")}>
           <div className={full ? "push-in absolute inset-0" : undefined}>
-            <Framed picture={photo ? openingPhoto(photo) : openingPicture(picture)} className={photo && "animate-settle"} />
+            <Framed picture={photo ? openingPhoto(photo) : openingPicture(picture)} fetchPriority="high" className={photo && "animate-settle"} />
           </div>
           {photo && <Lamp />}
           {stage}

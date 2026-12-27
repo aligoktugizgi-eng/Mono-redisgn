@@ -207,7 +207,8 @@ function words(statement: HTMLElement) {
     onSplit: (split) =>
       gsap.fromTo(
         split.words,
-        { opacity: 0.16 },
+        // Still readable before it lights up.
+        { opacity: 0.4 },
         { opacity: 1, stagger: 0.5, duration: 1, ease: "none", scrollTrigger: { trigger: statement, start: "top 82%", end: "bottom 48%", scrub: 0.4 } },
       ),
   });
