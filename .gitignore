@@ -10,3 +10,6 @@ public/sized
 assets/floor/raw.glb
 assets/floor/fracture.npz
 __pycache__
+
+# The code map, see CLAUDE.md
+graphify-out
