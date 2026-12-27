@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Quiet } from "@/components/three/quiet";
 import { buttonStyles } from "@/components/ui/button";
 import { Slab } from "@/components/ui/card";
-import { ArrowIcon } from "@/components/ui/icons";
+import { ArrowIcon, ResetIcon } from "@/components/ui/icons";
 import { Name } from "@/components/ui/name";
 import { stars, systemIds, type FloorText, type SystemId } from "@/lib/floor-systems";
 import { detectQuality, prefersReducedMotion, type Quality } from "@/lib/three-support";
@@ -32,6 +32,13 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
   const [view, setView] = useState<View>("still");
   const [entered, setEntered] = useState(false);
   const [touched, setTouched] = useState(false);
+  /** Where the camera has gone from its first view: up close to the picked layer, or to where a hand has turned it. */
+  const [away, setAway] = useState<"close" | "turned" | null>(null);
+  const [resets, setResets] = useState(0);
+  /** Rows under the mouse, on the model and in the list. Two values, because leaving one overlaps with entering the other. */
+  const [onModel, setOnModel] = useState(-1);
+  const [onList, setOnList] = useState(-1);
+  const hovered = onList >= 0 ? onList : onModel;
   const [exploded, setExploded] = useState(true);
   const [{ system, row, picks }, setShown] = useState({ system: "coating" as SystemId, row: stars.coating, picks: 0 });
   const { frame, line, onOutline } = useConnector(row, calm);
@@ -79,8 +86,24 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
     setView("still");
     setTimeout(() => setQuality(null), 1000);
   }, []);
-  const onGrab = useCallback(() => setTouched(true), []);
-  const pick = useCallback((next: number) => setShown((now) => ({ ...now, row: next, picks: now.picks + 1 })), []);
+  const onGrab = useCallback(() => {
+    setTouched(true);
+    setAway("turned");
+  }, []);
+  // The same layer picked again leads back out, see Director.show().
+  const pick = useCallback(
+    (next: number) => {
+      setShown((now) => ({ ...now, row: next, picks: now.picks + 1 }));
+      setAway((now) => (next === row && now === "close" ? null : "close"));
+    },
+    [row],
+  );
+  const reset = () => {
+    setResets((count) => count + 1);
+    setAway(null);
+    // The button goes away, so the keyboard returns to the model.
+    surface.current?.focus({ preventScroll: true });
+  };
   const live = view === "live";
   const { layers } = text.systems[system];
 
@@ -95,7 +118,10 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
               type="button"
               data-reveal
               aria-pressed={active}
-              onClick={() => setShown((now) => ({ ...now, system: id, row: stars[id] }))}
+              onClick={() => {
+                setShown((now) => ({ ...now, system: id, row: stars[id] }));
+                setAway(null);
+              }}
               className={clsx(
                 "relative px-gutter py-4 text-start transition-colors duration-300 focus-visible:outline-offset-[-4px] lg:px-8 lg:py-6 laptop:py-3.5",
                 active ? "bg-navy-1" : "bg-jet-soft hover:bg-jet-raised",
@@ -145,10 +171,13 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                     system={system}
                     row={row}
                     picks={picks}
+                    hovered={hovered}
+                    resets={resets}
                     exploded={exploded}
                     entered={live && entered}
                     calm={calm}
                     onSelect={pick}
+                    onHover={setOnModel}
                     onGrab={onGrab}
                     onOutline={onOutline}
                     onReady={onReady}
@@ -167,10 +196,26 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
               live ? "opacity-100" : "invisible opacity-0",
             )}
           >
-            <p className={clsx("text-small text-muted transition-opacity duration-500", touched && "opacity-0")}>{text.hint}</p>
+            <div className="grid items-center justify-items-end text-small *:[grid-area:1/1] *:transition-[opacity,visibility] *:duration-500">
+              <p className={clsx("text-muted", (touched || away) && "opacity-0")}>{text.hint}</p>
+              <button
+                type="button"
+                onClick={reset}
+                className={clsx(
+                  "group/reset pointer-events-auto inline-flex min-h-11 items-center gap-2.5 text-soft",
+                  !away && "pointer-events-none invisible opacity-0",
+                )}
+              >
+                <ResetIcon className="shrink-0 text-muted transition-[rotate,color] duration-500 ease-level group-hover/reset:-rotate-90 group-hover/reset:text-soft" />
+                {text.reset}
+              </button>
+            </div>
             <button
               type="button"
-              onClick={() => setExploded((value) => !value)}
+              onClick={() => {
+                setExploded((value) => !value);
+                setAway(null);
+              }}
               className={clsx(buttonStyles({ variant: "secondary" }), "pointer-events-auto shrink-0 bg-jet-soft/70")}
             >
               {exploded ? text.assemble : text.explode}
@@ -188,10 +233,12 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => pick(index)}
+                    onPointerEnter={(event) => event.pointerType === "mouse" && setOnList(index)}
+                    onPointerLeave={() => setOnList(-1)}
                     className={clsx(
                       "relative flex flex-col items-center gap-2.5 px-1 py-4 text-center transition-colors duration-300 focus-visible:outline-offset-[-4px]",
                       "lg:flex-row-reverse lg:justify-between lg:gap-6 lg:px-8 lg:py-5 lg:text-start laptop:py-2.5",
-                      active ? "bg-navy-1" : "bg-jet-soft hover:bg-jet-raised",
+                      active ? "bg-navy-1" : index === hovered ? "bg-jet-raised" : "bg-jet-soft",
                     )}
                   >
                     <span

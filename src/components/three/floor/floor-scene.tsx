@@ -40,12 +40,17 @@ export interface FloorSceneProps {
   row: number;
   /** Counts the picks, so the same layer can be picked again. */
   picks: number;
+  /** Layer under the mouse, on the model or in the list. -1 for none. */
+  hovered: number;
+  /** Counts the wishes to return to the first view. */
+  resets: number;
   exploded: boolean;
   /** True once the section is well in view: the entrance may play. */
   entered: boolean;
   /** For visitors who prefer reduced motion: still interactive, but nothing travels. */
   calm: boolean;
   onSelect: (row: number) => void;
+  onHover: (row: number) => void;
   onGrab: () => void;
   /** Left and right ends of the picked layer on screen, for the line to the list, and whether it is picked out yet. */
   onOutline: (left: Point, right: Point, seconds: number, shown: boolean) => void;
@@ -62,7 +67,7 @@ interface StageProps extends FloorSceneProps {
 }
 
 function Stage(props: StageProps) {
-  const { quality, surface, system, row, picks, exploded, entered, calm, pace, extra } = props;
+  const { quality, surface, system, row, picks, hovered, resets, exploded, entered, calm, pace, extra } = props;
   const { gl, scene, size, viewport, frameloop, invalidate } = useThree();
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const floor = useFloor(quality);
@@ -80,6 +85,8 @@ function Stage(props: StageProps) {
 
   useEffect(() => director.show(system, row, picks), [director, system, row, picks]);
   useEffect(() => director.part(exploded), [director, exploded]);
+  useEffect(() => director.hover(systems[system].rows[hovered] ?? null), [director, system, hovered]);
+  useEffect(() => director.reset(), [director, resets]);
   useEffect(() => {
     // Already on screen: take over from the still picture exactly as it is. Otherwise wait in the dark.
     const box = surface.current?.getBoundingClientRect();
@@ -125,7 +132,7 @@ function Stage(props: StageProps) {
       return director.hit(caster.ray);
     };
     const hover = (part: ReturnType<typeof at>) => {
-      director.hover(part);
+      latest.current.onHover(part ? systems[latest.current.system].rows.indexOf(part) : -1);
       element.style.cursor = part ? "pointer" : "";
     };
     return connectHands(element, director.rig, {
@@ -135,6 +142,7 @@ function Stage(props: StageProps) {
         latest.current.onGrab();
       },
       onMove: invalidate,
+      onRelease: () => director.letGo(),
       onTap: (x, y) => {
         const part = at(x, y);
         const picked = part ? systems[latest.current.system].rows.indexOf(part) : -1;

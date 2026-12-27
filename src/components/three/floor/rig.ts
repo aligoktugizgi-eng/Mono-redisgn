@@ -102,6 +102,11 @@ export class Rig {
     this.swayLeft = drift.lasts;
   }
 
+  /** Whether that travel is on, or has been let run out. */
+  get floats() {
+    return this.swayGoal > 0;
+  }
+
   /** The camera leans to where the mouse is. */
   look(x: number, y: number) {
     this.gaze.toX = x;
@@ -203,6 +208,8 @@ interface Hands {
   /** The first touch, drag, zoom or key press. */
   onGrab: () => void;
   onMove: () => void;
+  /** The hand has let go again. */
+  onRelease?: () => void;
   /** A press without a drag. Coordinates run from -1 to 1. */
   onTap: (x: number, y: number) => void;
   onHover: (x: number, y: number) => void;
@@ -243,6 +250,7 @@ export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands, flip 
     hands.onGrab();
     move();
     rig.release();
+    hands.onRelease?.();
     hands.onMove();
   };
 
@@ -287,8 +295,10 @@ export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands, flip 
     if (!pointers.delete(event.pointerId)) return;
     spread = gap();
     if (pointers.size > 0) return;
-    if (holding) rig.release(event.timeStamp - last < 60 ? speed * 280 : 0);
-    else if (event.type === "pointerup") hands.onTap(...place(event));
+    if (holding) {
+      rig.release(event.timeStamp - last < 60 ? speed * 280 : 0);
+      hands.onRelease?.();
+    } else if (event.type === "pointerup") hands.onTap(...place(event));
     holding = false;
     hands.onMove();
   };

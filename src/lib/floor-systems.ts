@@ -34,6 +34,8 @@ export interface FloorText {
   list: string;
   viewer: string;
   hint: string;
+  /** Leads back to the first view after the model has been turned. */
+  reset: string;
   explode: string;
   assemble: string;
   scale: string;
@@ -52,6 +54,7 @@ export const floorText: Record<Locale, FloorText> = {
     list: "Zemin katmanları",
     viewer: "Döndürülebilir 3D zemin kesiti. Çevirmek için ok tuşlarını, yakınlaşmak için artı ve eksi tuşlarını kullanın.",
     hint: "Sürükleyip çevirin",
+    reset: "Görünümü sıfırla",
     explode: "Katmanları ayır",
     assemble: "Katmanları birleştir",
     scale: "Kesit temsilidir, kalınlıklar ölçekli değildir. Her sistem projeye göre belirlenir.",
@@ -188,6 +191,7 @@ export const floorText: Record<Locale, FloorText> = {
     list: "Floor layers",
     viewer: "Rotatable 3D floor section. Use the arrow keys to turn it, and plus or minus to zoom.",
     hint: "Drag to rotate",
+    reset: "Reset view",
     explode: "Separate layers",
     assemble: "Assemble layers",
     scale: "Illustrative section. Thicknesses are not to scale, and every system is specified per project.",
@@ -324,6 +328,7 @@ export const floorText: Record<Locale, FloorText> = {
     list: "طبقات الأرضية",
     viewer: "مقطع أرضية ثلاثي الأبعاد قابل للدوران. استخدم مفاتيح الأسهم للتدوير، وعلامتي الزائد والناقص للتكبير والتصغير.",
     hint: "اسحب للتدوير",
+    reset: "إعادة ضبط العرض",
     explode: "افصل الطبقات",
     assemble: "اجمع الطبقات",
     scale: "مقطع توضيحي، والسماكات ليست بمقياس حقيقي. يُحدَّد كل نظام حسب المشروع.",

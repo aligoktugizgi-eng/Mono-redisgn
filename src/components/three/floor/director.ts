@@ -3,7 +3,7 @@ import { systemIds, type SystemId } from "@/lib/floor-systems";
 import { gsap } from "@/lib/gsap";
 import { fronts, HALF, type Animate, type Floor, type Part } from "./model";
 import { Rig, type View } from "./rig";
-import { casting, closeups, opening, stairs, systems, whole, wide, type PartId } from "./systems";
+import { casting, closeups, opening, partIds, stairs, systems, whole, wide, type PartId } from "./systems";
 
 /** Path of the levelling laser across a layer, and its resting place out of sight. */
 const laser = { from: -1.75, to: 1.75, off: -9 };
@@ -21,6 +21,11 @@ const pouring = { duration: 1.35, gap: 0.34, ease: "power1.inOut" };
 /** Layers part with a soft start and a long settle, and come to rest on each other gently. */
 const parting = { duration: 2.1, ease: "power1.out" };
 const joining = { duration: 1.1, ease: "sine.inOut" };
+
+/** Layers that hang apart are never quite still: how far each one rises and sinks in metres, how fast, and how gently it starts. */
+const hang = { topcoat: 0.008, coating: 0.006, primer: 0.0045, base: 0.0035, underlay: 0, speed: 0.62, pace: 0.9 };
+/** After a hand has let go, the slow travel sets in again: seconds until then, and its reach. */
+const idle = { after: 2.4, reach: 0.4 };
 
 /**
  * Stages the model: camera, studio light, the gap between layers and the materials all move
@@ -49,6 +54,8 @@ export class Director {
   private scene: gsap.core.Timeline | undefined;
   /** A hand has turned the camera, so running scenes leave the angle alone until the next wish. */
   private held = false;
+  private waiting: gsap.core.Tween | undefined;
+  private readonly swing = { reach: 0, time: 0 };
 
   constructor(
     private readonly floor: Floor,
@@ -86,9 +93,29 @@ export class Director {
   /** Called when a visitor starts turning the model by hand. From a close-up the camera makes room for all of it. */
   grab() {
     this.held = true;
+    this.waiting?.kill();
     if (!this.close) return;
     this.close = false;
     this.rig.reframe(this.apart ? wide : whole);
+  }
+
+  /** The hand has let go. After a moment the camera drifts again, around where the visitor left it. */
+  letGo() {
+    this.waiting?.kill();
+    if (this.calm) return;
+    this.waiting = gsap.delayedCall(idle.after, () => {
+      this.rig.float(idle.reach);
+      this.redraw();
+    });
+  }
+
+  /** Back to the first view, from a close-up or from wherever a hand has turned the model. */
+  reset() {
+    if (!this.held && !this.close) return;
+    this.held = this.close = false;
+    this.waiting?.kill();
+    this.shoot(this.apart ? wide : { ...whole, az: wide.az });
+    this.float(0.8);
   }
 
   /** Lights down, camera low by the broken corner of the bare slab: how the section waits to be scrolled to. */
@@ -318,7 +345,12 @@ export class Director {
 
   /** Sets model, light, camera and focus to the current moment. Without a duration the focus jumps. True while it travels. */
   frame(camera: PerspectiveCamera, aspect: number, seconds = Infinity) {
-    const { floor, rig, optics } = this;
+    const { floor, rig, optics, swing } = this;
+    if (seconds < 1) {
+      swing.time += seconds * hang.speed;
+      swing.reach = MathUtils.damp(swing.reach, rig.floats ? 1 : 0, hang.pace, seconds);
+      partIds.forEach((id, i) => (floor.parts[id].hover = Math.sin(swing.time - i * 1.7) * hang[id] * swing.reach));
+    }
     floor.arrange(this.open);
     floor.shared.uPower.value = this.power;
 
@@ -349,7 +381,7 @@ export class Director {
       view.dist - (sharp.height - view.y) * Math.cos(view.pol) - MathUtils.lerp(0.3, sharp.front * Math.sin(view.pol) - 0.05, near);
     // As with a real lens, the closer the camera, the shallower the focus.
     optics.aperture = iris.open * (wide.dist / view.dist) ** 1.3;
-    return Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004;
+    return Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004 || swing.reach > 0.01;
   }
 
   /** The layer under a ray. Solved on the slabs themselves, which costs nothing. */
@@ -368,6 +400,7 @@ export class Director {
 
   dispose() {
     this.scene?.kill();
+    this.waiting?.kill();
     gsap.killTweensOf([this, this.floor.shared.uTubes.value, ...systemIds.flatMap((id) => this.floor.pours(id).flat())]);
     for (const part of Object.values(this.floor.parts)) {
       gsap.killTweensOf([part, part.setup, ...Object.values(part.focus)]);

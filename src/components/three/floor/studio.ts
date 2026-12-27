@@ -55,7 +55,9 @@ export const studio = /* glsl */ `
   const vec3 KICK_AT = vec3( 3.6, 0.9, 5.2 );
   const vec3 KICK_TO = vec3( -0.4818, -0.0175, -0.8761 );
   /** The long lights of a hall: first one, spacing, height, half width. They run away from the camera. */
-  const vec4 LINES = vec4( -4.9, 3.1, 5.4, 0.10 );
+  const vec4 LINES = vec4( -4.9, 3.1, 5.4, 0.11 );
+  /** Each is a bright tube in a white tray, made of lengths with a joint between them: half width of the tube, length, half a joint. */
+  const vec3 LAMP = vec3( 0.036, 1.5, 0.045 );
 
   vec3 toRig( vec3 v ) { return vec3( uRig.x * v.x - uRig.y * v.z, v.y, uRig.y * v.x + uRig.x * v.z ); }
   vec3 fromRig( vec3 v ) { return vec3( uRig.x * v.x + uRig.y * v.z, v.y, uRig.x * v.z - uRig.y * v.x ); }
@@ -159,10 +161,13 @@ export const studio = /* glsl */ `
     float s = t * ( 0.0008 + 2.0 * a * max( facing, 0.12 ) );
     vec4 from = q.x - LINES.x - vec4( 0.0, 1.0, 2.0, 3.0 ) * LINES.y;
     vec4 left = LINES.w - from, right = LINES.w + from;
-    float lines = 0.5 * dot( left / sqrt( left * left + s * s ) + right / sqrt( right * right + s * s ), uTubes );
+    float tray = 0.5 * dot( left / sqrt( left * left + s * s ) + right / sqrt( right * right + s * s ), uTubes );
+    left = LAMP.x - from; right = LAMP.x + from;
+    float tube = 0.5 * dot( left / sqrt( left * left + s * s ) + right / sqrt( right * right + s * s ), uTubes );
     float along = t * ( 0.004 + 2.0 * a );
     float inside = band( q.y + 16.0, 14.5, along );
-    lines *= inside;
+    float joint = band( ( fract( q.y / LAMP.y ) - 0.5 ) * LAMP.y, LAMP.z, along );
+    float lines = ( tray * ( 0.30 - 0.22 * joint ) + tube * 2.1 * ( 1.0 - joint ) ) * inside;
     // The lamps light the roof around them, and the trusses that carry it.
     if ( clear_ ) {
       float roof = dot( 1.0 / ( 1.0 + 1.6 * from * from ), uTubes ) * inside;

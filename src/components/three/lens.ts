@@ -12,6 +12,7 @@ import {
   ShaderMaterial,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderTarget,
   type Color,
   type IUniform,
@@ -68,6 +69,18 @@ const travel = /* glsl */ `
     vec4 was = uBefore * vec4( now, 1.0 );
     vec2 way = ( now.xy - was.xy / was.w ) * 0.5 * uOpen / texel;
     return way * min( 1.0, 16.0 / max( length( way ), 0.001 ) );
+  }
+`;
+
+/** How far a depth is out of focus: radius of its disc in pixels of the half-size picture, below 0 in front of the focus. */
+const defocus = /* glsl */ `
+  #include <packing>
+  uniform sampler2D uDepth;
+  /** Near and far plane, focus distance, blur in pixels far behind the focus. */
+  uniform vec4 uOptics;
+  float defocus( float depth ) {
+    float z = - perspectiveDepthToViewZ( depth, uOptics.x, uOptics.y );
+    return clamp( uOptics.w * ( z - uOptics.z ) / z, -16.0, 16.0 );
   }
 `;
 
@@ -141,38 +154,43 @@ export class Lens {
   private square = 4;
 
   private readonly shutter = { uBefore: { value: new Matrix4() }, uOpen: { value: 0 } };
+  private readonly focus = { uDepth: { value: null as DepthTexture | null }, uOptics: { value: new Vector4() } };
   /** The camera of the last frame, and when that was. */
   private readonly before = new Matrix4();
   private seen = 0;
 
   private readonly prepare = pass(
     /* glsl */ `
-    #include <packing>
     varying vec2 vUv;
     uniform sampler2D uShot;
-    uniform sampler2D uDepth;
     uniform vec2 uTexel;
-    /** Near and far plane, focus distance, blur in pixels far behind the focus. */
-    uniform vec4 uOptics;
     ${stretch}
     ${travel}
+    ${defocus}
     void main() {
-      float depth = texture2D( uDepth, vUv ).r;
-      vec2 way = travel( depth, uTexel );
+      vec4 depths = vec4(
+        texture2D( uDepth, vUv + uTexel * vec2( -0.5, -0.5 ) ).r, texture2D( uDepth, vUv + uTexel * vec2( 0.5, -0.5 ) ).r,
+        texture2D( uDepth, vUv + uTexel * vec2( -0.5, 0.5 ) ).r, texture2D( uDepth, vUv + uTexel * vec2( 0.5, 0.5 ) ).r
+      );
+      vec2 way = travel( depths.x, uTexel );
       bool moving = dot( way, way ) > 1.0;
       int count = moving ? 12 : 4;
+      // Four pixels become one. What is sharp stays out of it next to something blurred, or it would smudge what lies behind.
+      vec4 discs = vec4( defocus( depths.x ), defocus( depths.y ), defocus( depths.z ), defocus( depths.w ) );
+      vec2 rows = vec2( abs( discs.x ) > abs( discs.y ) ? discs.x : discs.y, abs( discs.z ) > abs( discs.w ) ? discs.z : discs.w );
+      float disc = abs( rows.x ) > abs( rows.y ) ? rows.x : rows.y;
+      vec4 same = 1.0 - 0.98 * smoothstep( 0.5, 1.5, abs( discs - disc ) ) * ( 1.0 - smoothstep( 0.35, 1.3, 2.0 * abs( discs ) ) );
       float dither = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
       // Lamps are held back a little, so single bright pixels cannot flicker.
       vec4 sum = vec4( 0.0 );
       for ( int i = 0; i < count; i ++ ) {
         vec2 at = vUv + uTexel * ( moving ? way * ( ( float( i ) + dither ) / 12.0 - 0.5 ) : vec2( i & 1, i >> 1 ) - 0.5 );
         vec3 c = stretch( texture2D( uShot, at ).rgb );
-        sum += vec4( c, 1.0 ) / ( 1.0 + max( c.r, max( c.g, c.b ) ) * 0.12 );
+        sum += vec4( c, 1.0 ) * ( moving ? 1.0 : same[ i ] ) / ( 1.0 + max( c.r, max( c.g, c.b ) ) * 0.12 );
       }
-      float z = - perspectiveDepthToViewZ( depth, uOptics.x, uOptics.y );
-      gl_FragColor = vec4( sum.rgb / sum.a, clamp( uOptics.w * ( z - uOptics.z ) / z, -16.0, 16.0 ) );
+      gl_FragColor = vec4( sum.rgb / sum.a, disc );
     }`,
-    { uShot: { value: null }, uDepth: { value: null }, uTexel: { value: new Vector2() }, uOptics: { value: [0, 0, 0, 0] }, ...this.shutter },
+    { uShot: { value: null }, uTexel: { value: new Vector2() }, ...this.shutter, ...this.focus },
   );
 
   /** Half the resolution once more, for wide discs. Blurred places count more than sharp ones, which would bleed into them. */
@@ -246,10 +264,13 @@ export class Lens {
     uniform vec2 uShape;
     uniform vec2 uFall;
     uniform vec2 uTexel;
+    uniform vec2 uPixel;
     uniform float uTime;
     uniform float uGlare;
     uniform float uGrain;
     ${stretch}
+    ${defocus}
+    float discAt( float x, float y ) { return defocus( texture2D( uDepth, vUv + vec2( x, y ) * uPixel ).r ); }
 
     float hash( vec2 p ) {
       vec3 q = fract( vec3( p.xyx ) * 0.1031 );
@@ -259,11 +280,25 @@ export class Lens {
 
     void main() {
       vec3 colour = stretch( texture2D( uShot, vUv ).rgb );
-      vec4 soft = 0.25 * (
-        texture2D( uSoft, vUv + vec2( 0.7, 0.7 ) * uTexel ) + texture2D( uSoft, vUv + vec2( -0.7, 0.7 ) * uTexel ) +
-        texture2D( uSoft, vUv + vec2( 0.7, -0.7 ) * uTexel ) + texture2D( uSoft, vUv + vec2( -0.7, -0.7 ) * uTexel )
-      );
-      colour = mix( colour, soft.rgb, smoothstep( 0.35, 1.3, soft.a ) );
+      if ( uOptics.w > 0.3 ) {
+        float disc = discAt( 0.0, 0.0 );
+        // The blurred picture has half the size. Each pixel takes from it what is as blurred as itself, so outlines stay whole.
+        vec4 soft = vec4( 0.0 );
+        float weight = 0.0;
+        for ( int i = 0; i < 4; i ++ ) {
+          vec4 s = texture2D( uSoft, vUv + ( vec2( i & 1, i >> 1 ) * 1.4 - 0.7 ) * uTexel );
+          float w = 1.0 / ( 0.2 + abs( s.a - abs( disc ) ) );
+          soft += s * w;
+          weight += w;
+        }
+        float open = smoothstep( 0.35, 1.3, soft.a / weight );
+        // Right next to the outline of something sharp, the sharp picture already holds a fine mix of both sides.
+        if ( open > 0.0 && disc > 0.35 ) {
+          float next = min( min( discAt( 1.0, 0.0 ), discAt( -1.0, 0.0 ) ), min( discAt( 0.0, 1.0 ), discAt( 0.0, -1.0 ) ) );
+          if ( next < disc - 0.5 ) open *= smoothstep( 0.35, 1.3, 2.0 * abs( next ) );
+        }
+        colour = mix( colour, soft.rgb / weight, open );
+      }
       colour = mix( colour, texture2D( uGlow, vUv ).rgb, uGlare );
       gl_FragColor = vec4( colour, 1.0 );
       #include <tonemapping_fragment>
@@ -291,9 +326,11 @@ export class Lens {
       uShape: { value: new Vector2(1, 1) },
       uFall: { value: new Vector2() },
       uTexel: { value: new Vector2() },
+      uPixel: { value: new Vector2() },
       uTime: { value: 0 },
       uGlare: { value: 0.07 },
       uGrain: { value: 0.035 },
+      ...this.focus,
     },
   );
 
@@ -302,7 +339,7 @@ export class Lens {
     { page, taps, reach, fall = [0.3, 0.86] }: LensOptions,
   ) {
     this.shot = new WebGLRenderTarget(4, 4, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter, samples: 4 });
-    this.shot.depthTexture = new DepthTexture(4, 4);
+    this.shot.depthTexture = this.focus.uDepth.value = new DepthTexture(4, 4);
     this.glow = Array.from({ length: reach }, buffer);
     const { r, g, b } = page.clone().convertLinearToSRGB();
     this.develop.uniforms.uPage!.value.set(r, g, b);
@@ -347,7 +384,7 @@ export class Lens {
         }
         gl_FragColor = vec4( sum / count, max( widest, smear ) );
       }`,
-      { uHalf: { value: null }, uCoarse: { value: null }, uNear: { value: null }, uDepth: { value: null }, uTexel: { value: new Vector2() }, ...this.shutter },
+      { uHalf: { value: null }, uCoarse: { value: null }, uNear: { value: null }, uDepth: this.focus.uDepth, uTexel: { value: new Vector2() }, ...this.shutter },
       { TAPS: taps },
     );
     this.grow.blending = NormalBlending;
@@ -415,10 +452,9 @@ export class Lens {
     const clears = gl.autoClear;
     gl.autoClear = false;
     prepare.uniforms.uShot!.value = shot.texture;
-    prepare.uniforms.uDepth!.value = shot.depthTexture;
     prepare.uniforms.uTexel!.value.set(1 / shot.width, 1 / shot.height);
     const spread = focus.aperture * this.square * 0.5;
-    prepare.uniforms.uOptics!.value = [camera.near, camera.far, focus.distance, spread];
+    this.focus.uOptics.value.set(camera.near, camera.far, focus.distance, spread);
     paint(gl, prepare, half);
 
     let from = half;
@@ -437,7 +473,6 @@ export class Lens {
       blur.uniforms.uHalf!.value = half.texture;
       blur.uniforms.uCoarse!.value = coarse.texture;
       blur.uniforms.uNear!.value = glow[2]!.texture;
-      blur.uniforms.uDepth!.value = shot.depthTexture;
       blur.uniforms.uTexel!.value.set(1 / half.width, 1 / half.height);
       paint(gl, blur, soft);
     }
@@ -452,6 +487,7 @@ export class Lens {
     develop.uniforms.uShot!.value = shot.texture;
     develop.uniforms.uSoft!.value = blurred ? soft.texture : null;
     develop.uniforms.uTexel!.value.set(1 / soft.width, 1 / soft.height);
+    develop.uniforms.uPixel!.value.set(1 / shot.width, 1 / shot.height);
     develop.uniforms.uGlow!.value = glow[0]!.texture;
     develop.uniforms.uTime!.value = seconds;
     paint(gl, develop, null);

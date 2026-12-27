@@ -90,15 +90,19 @@ const varyings = /* glsl */ `
 
 /** The picked layer gets a fine line of light along its upper edge and one pass of the levelling laser. */
 const focus = /* glsl */ `
-  vec3 picked( vec2 at, float cut, float below, float width, float facing ) {
+  vec3 picked( vec2 at, float cut, float below, float width, vec3 n, vec3 v ) {
+    // Which way the nearest side of the slab faces.
+    vec2 room = HALF - abs( at );
+    float corner = ( HALF.x + HALF.y - cut - at.x - at.y ) * 0.70711;
+    vec2 side = min( room.x, room.y ) > corner ? vec2( 0.70711 ) : room.x < room.y ? vec2( sign( at.x ), 0.0 ) : vec2( 0.0, sign( at.y ) );
     // Zero in the middle of the rounded edge, growing across the top and down the side alike.
     // The pixel size is taken before the sign is dropped, or the line would break up where it crosses zero.
     float across = inset( at, cut ) - below;
     float px = max( fwidth( across ), 1e-4 );
     float rim = abs( across );
     float line = 1.0 - smoothstep( width, max( width, px * 0.4 ) + px * 1.2, rim );
-    // Along the back the edge lies on the outline, thinner than a pixel. Only its glow is left there.
-    line *= smoothstep( 0.02, 0.2, facing );
+    // Along the back the edge lies on the outline, thinner than a pixel, and would break into dots. Only its glow is left there.
+    line *= smoothstep( 0.02, 0.2, dot( n, v ) ) * smoothstep( -0.02, 0.1, dot( side, v.xz ) );
     float glow = exp( -rim * 24.0 ) * 0.055;
     float sweep = dot( at, vec2( 0.80, 0.60 ) ) - uScan;
     float beam = exp( -sweep * sweep / 0.00016 ) * 0.9 + exp( -abs( sweep ) * 15.0 ) * 0.05;
@@ -271,7 +275,7 @@ export function concreteMaterial(options: Options, surfaces: Surfaces, side: boo
       #endif
       vec2 at = p.xz / uLayer.w;
       float corner = smoothstep( 0.02, 0.10, ( HALF.x + HALF.y - uLayer.x - at.x - at.y ) * 0.70711 ) * whole;
-      colour = colour * uDim + picked( at, uLayer.x, uLayer.y + uLayer.z - p.y, 0.0016, dot( g, v ) ) * corner;
+      colour = colour * uDim + picked( at, uLayer.x, uLayer.y + uLayer.z - p.y, 0.0016, g, v ) * corner;
       gl_FragColor = vec4( colour, 1.0 );
       ${expose}
       #ifdef MIRRORED
@@ -446,6 +450,8 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       // rougher one does. Without this, thin edges would break into pearls.
       vec3 bx = dFdx( vBend ), by = dFdy( vBend );
       float soft = min( ( dot( bx, bx ) + dot( by, by ) ) * 0.25, 0.16 );
+      // The lower edge turns into shadow. Thinner than a pixel, that turn would come and go in dots, so it is left out.
+      if ( n.y < 0.0 ) n = normalize( vec3( n.x, n.y * ( 1.0 - soft / 0.16 ), n.z ) );
       float rough = uRough * ( 0.82 + 0.36 * broad.b );
 
       // Colour of the body: resin with drifting pigment, or ground concrete.
@@ -510,7 +516,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
           float tall = clamp( ( y - uShape.y ) / uShape.z, 0.0, 1.0 );
           // Brightest along both rims, darker between them, with faint marks of the saw.
           float pipe = 0.16 + 0.84 * smoothstep( 0.5, 1.0, tall ) + 0.40 * smoothstep( 0.30, 0.0, tall );
-          pipe *= 0.72 + 0.3 * texture2D( uResin, vec2( run * 2.7, 0.2 ) ).b + 0.26 * texture2D( uResin, vec2( run * 19.0, y * 1.3 ) ).g;
+          pipe *= 0.78 + 0.3 * texture2D( uResin, vec2( run * 2.7, 0.2 ) ).b + 0.14 * texture2D( uResin, vec2( run * 19.0, y * 1.3 ) ).g;
           edge = vec3( 0.30, 0.335, 0.38 ) * uEdge * pipe * light * mix( 0.15, 0.7, smoked );
           if ( smoked < 1.0 ) edge += carried( p, v, n, sqrt( sqrt( 0.0025 + soft ) + poured.z ) ) * pipe * ( 1.0 - smoked );
         }
@@ -525,7 +531,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         float line = behind( p.xz, uFront ) - 0.012;
         colour += vec3( 0.88, 0.94, 1.0 ) * ( 1.0 - uWild ) * ( exp( -line * line / 0.00005 ) * 0.9 + exp( -abs( line ) * 14.0 ) * 0.05 );
       }
-      colour = colour * uDim + picked( at, uShape.x, uShape.y + uShape.z - y, 0.0016, dot( cut, v ) ) * max( uShape.w, 0.0 );
+      colour = colour * uDim + picked( at, uShape.x, uShape.y + uShape.z - y, 0.0016, cut, v ) * max( uShape.w, 0.0 );
       gl_FragColor = vec4( colour, density );
       ${expose}
     }`,
@@ -552,16 +558,19 @@ export function quartzMaterial(options: Options, foot: number) {
     varying float vSeed;
     uniform float uFoot;
     void main() {
-      vec3 n = normalize( cross( dFdx( vWorld ), dFdy( vWorld ) ) );
-      n = normalize( mix( n, normalize( vNormal ), 0.35 ) );
+      vec3 facet = normalize( cross( dFdx( vWorld ), dFdy( vWorld ) ) );
+      vec3 n = normalize( mix( facet, normalize( vNormal ), 0.35 ) );
       vec3 v = normalize( cameraPosition - vWorld );
       float tone = vSeed < 0.46 ? 0.035 : vSeed < 0.72 ? 0.08 : vSeed < 0.91 ? 0.17 : 0.40;
       vec3 body = tone * ( 0.7 + 0.6 * fract( vSeed * 57.0 ) ) * mix( vec3( 0.94, 0.98, 1.06 ), vec3( 1.04, 1.0, 0.94 ), fract( vSeed * 91.0 ) );
-      vec3 r = reflect( -v, n );
+      // One grain in three is a clear crystal with flat faces. It flashes when a face turns a lamp towards the eye.
+      bool crystal = fract( vSeed * 13.7 ) > 0.66;
+      vec3 r = reflect( -v, crystal ? facet : n );
+      float finish = crystal ? 0.13 : 0.3;
       float deep = smoothstep( uLayer.y + uFoot - 0.003, uLayer.y + uFoot + 0.013, vWorld.y );
       float facing = max( dot( n, v ), 0.0 );
       vec3 colour = body * received( vWorld, n ) * mix( 0.22, 1.0, deep );
-      colour += seen( vWorld, r, 0.3, facing ) * fresnel( 0.05, facing ) * deep * between( vWorld, r, 0.3 ).x;
+      colour += seen( vWorld, r, finish, facing ) * fresnel( 0.05, facing ) * deep * between( vWorld, r, finish ).x;
       gl_FragColor = vec4( colour * uDim, 1.0 );
       ${expose}
     }`,
