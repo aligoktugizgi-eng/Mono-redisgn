@@ -2,7 +2,7 @@ import { DoubleSide, ShaderMaterial, type Color, type IUniform, type Matrix3, ty
 import { trowel, type Shared, type SheetLook } from "../floor/materials";
 import { course, studio } from "../floor/studio";
 import { expose, pass } from "../lens";
-import { POINTS, SLICES } from "./rubber";
+import { POINTS, shape, SLICES } from "./rubber";
 
 /** Where everything on the stage is, for every shader: what stands around casts shadows and shows in what shines. */
 export interface Things {
@@ -45,8 +45,10 @@ const things = /* glsl */ `
   uniform vec4 uCube;
   uniform mat3 uTurn;
   uniform mat3 uSpun;
-  /** What the resin of the ring swallows per metre. */
-  const vec3 SWALLOW = vec3( 14.8, 13.6, 11.9 );
+  /** What the resin of the ring swallows per metre, by the radius it has there. Pulled thin, its pigment is spread out. */
+  vec3 swallow( float radius ) {
+    return vec3( 14.8, 13.6, 11.9 ) * exp( 3.4 * min( radius / ${shape.tube} - 1.0, 0.0 ) );
+  }
   /** Sizes of both lamps, seen from the stage. */
   const vec2 WIDE = vec2( 0.11, 0.17 );
   const vec3 UP = vec3( 0.0, 1.0, 0.0 );
@@ -162,7 +164,8 @@ const things = /* glsl */ `
           float hit = past( uBall.w - miss, 0.002 + a * t );
           vec3 n = normalize( r * ( t - sqrt( max( uBall.w * uBall.w - miss * miss, 0.0 ) ) ) - c );
           vec3 q = uBall.xyz + n * uBall.w;
-          light = mix( light, 0.55 * hall( q, reflect( r, n ), 0.12, 1.0 ) + 0.10 * lit( q, n ), hit );
+          // The ball is only a few pixels wide in there. Sharp lamps on it would break up into dots.
+          light = mix( light, 0.55 * hall( q, reflect( r, n ), 0.38, 1.0 ) + 0.10 * lit( q, n ), hit );
         }
       }
       #endif
@@ -470,7 +473,7 @@ export const rubberMaterial = (shared: Shared, scene: Things, { resin }: Picture
         float turned = v0 == vPlace.y ? 1.0 : -1.0;
         // The groove runs at a slant, so both directions count for the width of a pixel.
         float px = length( turned * round2 - 4.839 * along * ( 1.0 - along ) * round1 ) * 6.2832 * vRod.w;
-        vec3 cut = grooved( away / wide, px / wide );
+        vec3 cut = grooved( away / wide, px / wide ) * smoothstep( 0.15, 0.6, wide / px );
         groove = max( groove, cut.x );
         lean += cut.y * turned;
         vary += cut.z;
@@ -490,18 +493,21 @@ export const rubberMaterial = (shared: Shared, scene: Things, { resin }: Picture
       float chord = 2.0 * vRod.w * max( - dot( d, round_ ), 0.02 ) / flat_;
       vec3 q = vWorld + d * chord;
       vec3 far = normalize( q - vRod.xyz - axis * dot( q - vRod.xyz, axis ) );
-      vec3 out_ = refract( d, -far, 1.5 );
-      if ( dot( out_, out_ ) < 0.5 ) out_ = reflect( d, -far );
-      vec3 through = exp( - SWALLOW * chord ) * around( vec3( q.x, max( q.y, 0.004 ), q.z ), out_, 0.25, 1.0, slice );
+      // Where it meets the far side at a slant it is thrown back inside. The change is gradual, or an edge would show.
+      vec3 out_ = normalize( mix( reflect( d, -far ), refract( d, -far, 1.5 ), smoothstep( 0.745, 0.93, dot( d, far ) ) ) );
+      vec3 swallows = swallow( vRod.w );
+      vec3 through = exp( - swallows * chord ) * around( vec3( q.x, max( q.y, 0.004 ), q.z ), out_, 0.25, 1.0, slice );
 
       // Light that enters on the lit side and scatters inside, further where the resin is thin.
       vec3 arrives = gathered( vWorld, normalize( n + g * 0.6 ), slice );
-      vec3 behind = gathered( q, far, slice ) * exp( - SWALLOW * chord * 0.55 );
+      vec3 behind = gathered( q, far, slice ) * exp( - swallows * chord * 0.55 );
       vec3 colour = vec3( 0.0034, 0.0047, 0.0070 ) * arrives + vec3( 0.0122, 0.0150, 0.0188 ) * behind + through * ( 1.0 - fresnel( 0.045, facing ) );
       colour *= 1.0 - 0.75 * groove;
 
       vec3 r = reflect( -v, n );
       if ( dot( r, g ) < 0.0 ) r = reflect( r, g );
+      // The far ends of the lamps meet at the horizon. Sharp, they would look like a scratch.
+      rough = mix( 0.42, rough, smoothstep( 0.0, 0.24, abs( r.y ) ) );
       // Lamps that something else stands in front of do not shine on it.
       // The mirror image is too coarse for the thin bright line along the outline.
       float line = uFlip < 0.0 ? smoothstep( 0.05, 0.32, facing ) : 1.0;
@@ -591,7 +597,7 @@ export const lightMaterial = (shared: Shared, scene: Things) =>
           if ( near.x > r || near.y <= 0.0 ) continue;
           float in_ = near.x / r;
           float gather = 0.7 + 1.9 * exp( - in_ * in_ * 9.0 ) * smoothstep( 0.4 * r, 2.2 * r, near.y );
-          through = max( through, exp( - SWALLOW * 2.0 * r * sqrt( 1.0 - in_ * in_ ) ) * gather );
+          through = max( through, exp( - swallow( r ) * 2.0 * r * sqrt( 1.0 - in_ * in_ ) ) * gather );
         }
       }
       float k = passes( p, d, WIDE.x, 0.0 );
