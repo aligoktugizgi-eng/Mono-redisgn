@@ -16,8 +16,12 @@ export function StorySlides({ system }: { system: SystemId }) {
   useEffect(() => {
     const picture = holder.current;
     if (!picture) return;
-    setCount(picture.closest("section")?.querySelectorAll("[data-scene]").length ?? 0);
-    return follow(picture, (scene) => setAt(Math.round(scene)));
+    const section = picture.closest("section");
+    setCount(section?.querySelectorAll("[data-scene]").length ?? 0);
+    return follow(picture, (scene) => {
+      setAt(Math.round(scene));
+      section?.style.setProperty("--scene", String(Math.round(scene)));
+    });
   }, []);
 
   return (

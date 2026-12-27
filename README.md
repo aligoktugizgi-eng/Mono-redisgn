@@ -53,7 +53,8 @@ Each system's page is a film that the visitor plays by scrolling. It opens on th
 what was there before, and lays the floor again layer by layer, each one with its text. At the end the layers part, and
 the model can be turned by hand. `story.ts` holds the camera shots; every moment follows from the scroll position alone,
 so it plays forwards, backwards and from anywhere. The page marks its scenes with `data-scene`, and `follow.ts` tells
-the film which one is in the window. Texts keep step through the CSS variable `--away`.
+the film which one is in the window. Texts keep step through the CSS variable `--away`, and so does the laser's mark on
+the levelling staff at the edge, whose graduations are links to the scenes.
 
 `film.tsx` runs these films and the hero alike, with the same rules for slow devices. Where 3D cannot run, or visitors
 prefer less motion, a still picture of each scene takes its place.
@@ -63,6 +64,7 @@ prefer less motion, a still picture of each scene takes its place.
 `HeroStage` draws over the still picture in `public/images`, and only after the page has loaded. A levelling laser runs
 down the aisle and the lamps rise behind it. Scrolling then takes the camera down to the floor, into the next section.
 Visitors keep the still picture if they prefer reduced motion, save data, have little memory, lack WebGL 2 or get slow frames.
+All 3D pictures go through one lens, `lens.ts`: focus, glow, grain, and a shutter that smears what a fast camera passes.
 `pace.ts` finds the sharpest picture each device can draw in time: more pixels while frames come on time, fewer when not.
 Drawing stops a while after the last movement and when the hero is off screen.
 

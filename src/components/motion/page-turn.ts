@@ -50,6 +50,8 @@ export function usePageTurn() {
           arrived.current = done;
           router.push(link.pathname + link.search + link.hash);
         });
+        // A menu that was still closing over the old page is gone from the new one.
+        for (const menu of document.querySelectorAll("dialog:not([open])")) for (const change of menu.getAnimations({ subtree: true })) change.finish();
         await pictured();
       });
       current = turn;

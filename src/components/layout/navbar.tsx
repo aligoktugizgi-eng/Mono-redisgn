@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { ChevronIcon, MenuIcon } from "@/components/ui/icons";
 import { Container } from "@/components/ui/section";
@@ -66,7 +66,7 @@ export function Navbar({ locale, text }: { locale: Locale; text: NavText }) {
       className={clsx(
         "fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300",
         // Never fully opaque: behind a solid bar, Chrome cuts the same height off the other end of a 3D canvas.
-        "before:absolute before:inset-0 before:-z-10 before:bg-jet/98 before:transition-opacity before:duration-300",
+        "before:absolute before:inset-0 before:-z-10 before:bg-jet/99.5 before:transition-opacity before:duration-300",
         "lg:before:bg-jet/80 lg:before:backdrop-blur-xl",
         solid ? "border-line" : "border-transparent before:opacity-0",
       )}
@@ -141,18 +141,16 @@ export function Navbar({ locale, text }: { locale: Locale; text: NavText }) {
         </div>
       </Container>
 
-      {/* Hidden by visibility, which also takes its links out of the tab order. */}
+      {/* Closed, it is hidden by visibility, which also takes its links out of the tab order. */}
       <div
         id="expertise-panel"
-        className={clsx(
-          "absolute inset-x-0 top-full -z-10 hidden border-y border-line bg-jet-soft/98 transition-[opacity,translate,visibility] duration-250 ease-level lg:block",
-          !panel && "invisible -translate-y-2 opacity-0",
-        )}
+        data-open={panel || undefined}
+        className="menu-panel absolute inset-x-0 top-full -z-10 hidden border-y border-line bg-jet-soft/99.5 lg:block"
       >
         <Container className="py-8">
           <ul className="-mx-4 grid grid-cols-3 gap-x-4 gap-y-1 xl:grid-cols-4">
-            {expertiseNav.map((key) => (
-              <li key={key}>
+            {expertiseNav.map((key, i) => (
+              <li key={key} data-row style={{ "--i": i } as CSSProperties}>
                 <Link
                   href={routes[key][locale]}
                   className="block h-full rounded-cut p-4 transition-colors hover:bg-navy-2"

@@ -291,6 +291,12 @@ html[data-turn="grow"] {
   translate: 0 calc(var(--off) * -4rem);
 }
 
+/* The laser's mark on the staff beside a film. --scene stands in for --away where stills replace the film. */
+.staff-mark {
+  --stop: 2.75rem;
+  bottom: calc(var(--stop) * (clamp(1, var(--away, var(--scene, 1)), 5) - 0.5));
+}
+
 /* The laser datum: a levelling line with measured graduations. */
 @utility datum {
   height: 9px;
@@ -317,26 +323,107 @@ html[data-turn="grow"] {
   }
 }
 
-/* Mobile menu sheet: native dialog, CSS-only transition */
+/* Both menus are laid over the page like a slab: from the top down, the front edge lit. Then their rows rise, one
+   after another. The phone menu is a native dialog, so this has to work without scripts. */
 @layer components {
-  .menu-sheet {
+  .menu-sheet,
+  .menu-panel {
+    --slab: cubic-bezier(0.6, 0, 0.12, 1);
+    clip-path: inset(0 0 100%);
     transition:
-      opacity 240ms var(--ease-level),
-      translate 240ms var(--ease-level),
-      overlay 240ms allow-discrete,
-      display 240ms allow-discrete;
-    opacity: 0;
-    translate: 0 -12px;
+      clip-path 320ms var(--slab),
+      visibility 320ms,
+      overlay 320ms allow-discrete,
+      display 320ms allow-discrete;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border-bottom: 1px solid var(--color-soft);
+      background: linear-gradient(to top, rgb(233 234 236 / 0.09), transparent 7rem);
+      translate: 0 -100%;
+      pointer-events: none;
+      /* Closing, it stays out of sight until the slab is gone. */
+      transition:
+        translate 0ms 320ms,
+        opacity 0ms 320ms;
+    }
+    [data-row] {
+      opacity: 0;
+      translate: 0 1.5rem;
+      transition:
+        opacity 160ms,
+        translate 0ms 320ms;
+    }
+    [data-rule] {
+      position: relative;
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto;
+        height: 1px;
+        background: var(--color-line);
+      }
+    }
   }
-  .menu-sheet[open] {
-    opacity: 1;
-    translate: 0 0;
+  .menu-sheet[open],
+  .menu-panel[data-open] {
+    clip-path: inset(0);
+    transition-duration: 640ms;
+    &::before {
+      opacity: 0;
+      translate: 0 0;
+      transition:
+        translate 640ms var(--slab),
+        opacity 500ms 480ms;
+    }
+    [data-row] {
+      opacity: 1;
+      translate: 0 0;
+      transition:
+        opacity 500ms,
+        translate 800ms var(--ease-level);
+      transition-delay: calc(200ms + var(--i, 0) * 45ms);
+    }
+    [data-rule]::before {
+      transform-origin: left;
+      transition: scale 900ms calc(160ms + var(--i, 0) * 45ms) var(--slab);
+    }
+    [data-rule]:dir(rtl)::before {
+      transform-origin: right;
+    }
+  }
+  .menu-panel:not([data-open]) {
+    visibility: hidden;
   }
   @starting-style {
     .menu-sheet[open] {
-      opacity: 0;
-      translate: 0 -12px;
+      clip-path: inset(0 0 100%);
+      &::before {
+        opacity: 1;
+        translate: 0 -100%;
+      }
+      [data-row] {
+        opacity: 0;
+        translate: 0 1.5rem;
+      }
+      [data-rule]::before {
+        scale: 0 1;
+      }
     }
+  }
+  .menu-sheet details::details-content {
+    display: grid;
+    grid-template-rows: 0fr;
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        grid-template-rows 420ms var(--ease-level),
+        content-visibility 420ms allow-discrete;
+    }
+  }
+  .menu-sheet details[open]::details-content {
+    grid-template-rows: 1fr;
   }
 }
 

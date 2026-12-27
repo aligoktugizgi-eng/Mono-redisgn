@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import Link from "next/link";
-import type { RefObject } from "react";
+import type { CSSProperties, RefObject } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { ChevronIcon, CloseIcon } from "@/components/ui/icons";
 import { expertiseNav, isWithin, mainNav, routes, type Locale } from "@/lib/routes";
@@ -18,6 +18,9 @@ interface MobileMenuProps {
   pathname: string;
 }
 
+/** Its place in the queue of rows that rise when the menu opens. See "Both menus" in globals.css. */
+const at = (i: number) => ({ "--i": i }) as CSSProperties;
+
 /** Native modal dialog: the browser handles focus, Escape and the inert page behind it. */
 export function MobileMenu({ ref, locale, text, pathname }: MobileMenuProps) {
   const row = "flex min-h-14 flex-1 items-center text-[1.375rem] font-medium leading-tight";
@@ -30,7 +33,7 @@ export function MobileMenu({ ref, locale, text, pathname }: MobileMenuProps) {
       onClick={(event) => {
         if ((event.target as Element).closest("a")) ref.current?.close();
       }}
-      className="menu-sheet fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto overscroll-contain bg-jet text-soft lg:hidden"
+      className="menu-sheet fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto overscroll-contain bg-jet bg-[radial-gradient(130%_55%_at_100%_100%,var(--color-navy-2),transparent)] text-soft lg:hidden"
     >
       <div className="flex min-h-full flex-col px-gutter pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div className="sticky top-0 z-10 -mx-gutter flex h-header shrink-0 items-center justify-between bg-jet px-gutter">
@@ -46,13 +49,14 @@ export function MobileMenu({ ref, locale, text, pathname }: MobileMenuProps) {
         </div>
 
         <nav aria-label={text.nav.label} className="mt-2">
-          <ul className="divide-y divide-line border-y border-line">
-            {mainNav.map((key) => {
+          <ul className="border-b border-line">
+            {mainNav.map((key, i) => {
               const active = isWithin(pathname, key, locale);
               if (key !== "expertise") {
                 return (
-                  <li key={key}>
+                  <li key={key} data-rule style={at(i)}>
                     <Link
+                      data-row
                       href={routes[key][locale]}
                       aria-current={active ? "page" : undefined}
                       className={clsx(row, active ? "text-soft" : "text-soft/70")}
@@ -63,15 +67,15 @@ export function MobileMenu({ ref, locale, text, pathname }: MobileMenuProps) {
                 );
               }
               return (
-                <li key={key}>
-                  <details className="group">
+                <li key={key} data-rule style={at(i)}>
+                  <details data-row className="group">
                     <summary className={clsx(row, "cursor-pointer list-none justify-between [&::-webkit-details-marker]:hidden", active ? "text-soft" : "text-soft/70")}>
                       {text.routes[key]}
                       <ChevronIcon className="text-muted transition-[rotate] duration-200 group-open:rotate-180" />
                     </summary>
-                    <ul className="pb-4">
+                    <ul className="min-h-0 overflow-clip">
                       {[...expertiseNav, key].map((item) => (
-                        <li key={item}>
+                        <li key={item} className="last:pb-4">
                           <Link
                             href={routes[item][locale]}
                             aria-current={pathname === routes[item][locale] ? "page" : undefined}
@@ -89,7 +93,7 @@ export function MobileMenu({ ref, locale, text, pathname }: MobileMenuProps) {
           </ul>
         </nav>
 
-        <div className="mt-auto pt-10">
+        <div data-row style={at(mainNav.length + 1)} className="mt-auto pt-10">
           <LanguageSwitch locale={locale} label={text.nav.language} full />
           <ButtonLink href={routes.contact[locale]} size="lg" arrow className="mt-3 w-full">
             {text.routes.contact}

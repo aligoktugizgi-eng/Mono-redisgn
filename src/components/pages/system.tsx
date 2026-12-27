@@ -7,10 +7,13 @@ import { dictionaries } from "@/lib/dictionary";
 import { floorText, type SystemId } from "@/lib/floor-systems";
 import type { Locale } from "@/lib/routes";
 
+const idOf = (scene: number) => `layer-${scene}`;
+
 /** One stop of the film: a window's height of scrolling and more, with its text at rest in the middle of it. */
 function Scene({ at, surface, children }: { at: number; surface?: ReactNode; children: ReactNode }) {
   return (
-    <div data-scene className="h-[120svh]">
+    // A link here ends where the scene is at rest.
+    <div data-scene id={idOf(at)} className="h-[120svh] scroll-mt-[calc(-10svh-var(--spacing-header)-1rem)]">
       <div className="sticky top-0 flex h-svh items-end lg:items-center">
         {surface}
         <Container className="pb-[max(2.5rem,7svh)] lg:pb-0">
@@ -19,6 +22,36 @@ function Scene({ at, surface, children }: { at: number; surface?: ReactNode; chi
           </div>
         </Container>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A levelling staff beside the film, with a graduation for every scene. The laser's mark on it shows how high
+ * the floor has been built, and each graduation is a link to its scene.
+ */
+function Staff({ label, stops }: { label: string; stops: string[] }) {
+  return (
+    <div className="absolute inset-y-0 end-2 z-10 sm:end-4">
+      <nav aria-label={label} className="sticky top-0 flex h-svh items-center">
+        <ol className="relative flex flex-col-reverse before:absolute before:end-0 before:inset-y-[1.35rem] before:w-1.5 before:bg-[repeating-linear-gradient(to_top,var(--color-muted)_0_1px,transparent_1px_0.6875rem)] before:opacity-60">
+          {/* The floor grows from the bottom of the staff up. */}
+          {stops.map((name, i) => (
+            <li key={name}>
+              <a
+                href={`#${idOf(i + 1)}`}
+                data-glide
+                className="group/stop pointer-events-auto relative flex size-11 items-center justify-end outline-offset-0 after:h-px after:w-3 after:bg-soft/80 after:transition-[width] after:duration-300 hover:after:w-5"
+              >
+                <span className="pointer-events-none absolute end-full rounded-cut bg-jet/80 px-3 py-1.5 text-small whitespace-nowrap opacity-0 transition-opacity duration-300 group-hover/stop:opacity-100 group-focus-visible/stop:opacity-100">
+                  {name}
+                </span>
+              </a>
+            </li>
+          ))}
+          <li aria-hidden="true" className="staff-mark absolute end-0 h-px w-9 bg-soft shadow-[0_0_14px_2px_rgb(233_234_236/0.5)]" />
+        </ol>
+      </nav>
     </div>
   );
 }
@@ -36,13 +69,13 @@ export function SystemPage({ locale, system }: { locale: Locale; system: SystemI
       title={dictionaries[locale].routes[system]}
       lead={tag}
       actions={
-        <a href="#layers" data-glide className={buttonStyles({ variant: "secondary" })}>
+        <a href={`#${idOf(1)}`} data-glide className={buttonStyles({ variant: "secondary" })}>
           {floor.build}
         </a>
       }
     >
-      {/* A link here ends where the first scene is at rest. */}
-      <div id="layers" className="pointer-events-none scroll-mt-[calc(-10svh-var(--spacing-header)-1rem)]">
+      <div className="pointer-events-none relative">
+        <Staff label={floor.list} stops={[...steps.map(({ name }) => name), floor.title]} />
         <ol aria-label={floor.list}>
           {steps.map((layer, i) => (
             <li key={layer.name}>

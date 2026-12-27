@@ -5,6 +5,7 @@ import {
   Float32BufferAttribute,
   HalfFloatType,
   LinearFilter,
+  Matrix4,
   Mesh,
   NoBlending,
   NormalBlending,
@@ -45,6 +46,34 @@ const triangle = new BufferGeometry().setAttribute(
 const still = new Camera();
 const quad = new Mesh<BufferGeometry, ShaderMaterial>(triangle);
 quad.frustumCulled = false;
+
+/**
+ * How long the shutter stays open, in seconds. Whatever the camera sweeps past in that time smears along its path,
+ * which is what makes a fast move look filmed instead of flickering from place to place.
+ */
+const SHUTTER = 1 / 75;
+/** A move faster than this between two frames is a cut, in shares of the picture. Cuts stay sharp. */
+const CUT = 0.3;
+
+/**
+ * Where each point of the picture was one frame ago, told by its depth alone: all that moves it is the camera.
+ * Gives the way it travels while the shutter is open, in pixels of the target.
+ */
+const travel = /* glsl */ `
+  uniform mat4 uBefore;
+  uniform float uOpen;
+  vec2 travel( float depth, vec2 texel ) {
+    if ( uOpen <= 0.0 ) return vec2( 0.0 );
+    vec3 now = vec3( vUv, depth ) * 2.0 - 1.0;
+    vec4 was = uBefore * vec4( now, 1.0 );
+    vec2 way = ( now.xy - was.xy / was.w ) * 0.5 * uOpen / texel;
+    return way * min( 1.0, 16.0 / max( length( way ), 0.001 ) );
+  }
+`;
+
+const now = new Matrix4();
+const probe = new Vector3();
+const places = [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]] as const;
 
 /** Fills a target, or the canvas, with a pass. */
 export function paint(gl: WebGLRenderer, material: ShaderMaterial, to: WebGLRenderTarget | null) {
@@ -111,6 +140,11 @@ export class Lens {
   /** Side of the square in the middle that every shape of picture shows in full. Blur and corners are measured against it. */
   private square = 4;
 
+  private readonly shutter = { uBefore: { value: new Matrix4() }, uOpen: { value: 0 } };
+  /** The camera of the last frame, and when that was. */
+  private readonly before = new Matrix4();
+  private seen = 0;
+
   private readonly prepare = pass(
     /* glsl */ `
     #include <packing>
@@ -121,18 +155,24 @@ export class Lens {
     /** Near and far plane, focus distance, blur in pixels far behind the focus. */
     uniform vec4 uOptics;
     ${stretch}
+    ${travel}
     void main() {
+      float depth = texture2D( uDepth, vUv ).r;
+      vec2 way = travel( depth, uTexel );
+      bool moving = dot( way, way ) > 1.0;
+      int count = moving ? 12 : 4;
+      float dither = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
       // Lamps are held back a little, so single bright pixels cannot flicker.
       vec4 sum = vec4( 0.0 );
-      for ( int i = 0; i < 4; i ++ ) {
-        vec2 at = vUv + ( vec2( i & 1, i >> 1 ) - 0.5 ) * uTexel;
+      for ( int i = 0; i < count; i ++ ) {
+        vec2 at = vUv + uTexel * ( moving ? way * ( ( float( i ) + dither ) / 12.0 - 0.5 ) : vec2( i & 1, i >> 1 ) - 0.5 );
         vec3 c = stretch( texture2D( uShot, at ).rgb );
         sum += vec4( c, 1.0 ) / ( 1.0 + max( c.r, max( c.g, c.b ) ) * 0.12 );
       }
-      float z = - perspectiveDepthToViewZ( texture2D( uDepth, vUv ).r, uOptics.x, uOptics.y );
+      float z = - perspectiveDepthToViewZ( depth, uOptics.x, uOptics.y );
       gl_FragColor = vec4( sum.rgb / sum.a, clamp( uOptics.w * ( z - uOptics.z ) / z, -16.0, 16.0 ) );
     }`,
-    { uShot: { value: null }, uDepth: { value: null }, uTexel: { value: new Vector2() }, uOptics: { value: [0, 0, 0, 0] } },
+    { uShot: { value: null }, uDepth: { value: null }, uTexel: { value: new Vector2() }, uOptics: { value: [0, 0, 0, 0] }, ...this.shutter },
   );
 
   /** Half the resolution once more, for wide discs. Blurred places count more than sharp ones, which would bleed into them. */
@@ -275,11 +315,15 @@ export class Lens {
       uniform sampler2D uHalf;
       uniform sampler2D uCoarse;
       uniform sampler2D uNear;
+      uniform sampler2D uDepth;
       uniform vec2 uTexel;
+      ${travel}
       void main() {
         vec4 centre = texture2D( uHalf, vUv );
         float reach = min( texture2D( uNear, vUv ).a * 1.08, 16.0 );
-        if ( reach < 0.4 ) { gl_FragColor = vec4( centre.rgb, 0.0 ); return; }
+        // What the camera sweeps past is smeared already. A slow move keeps most of its sharpness.
+        float smear = uOpen > 0.0 ? 0.45 * length( travel( texture2D( uDepth, vUv ).r, uTexel ) ) : 0.0;
+        if ( reach < 0.4 ) { gl_FragColor = vec4( centre.rgb, smear ); return; }
         float own = abs( centre.a );
         vec3 sum = centre.rgb;
         float count = 1.0;
@@ -301,9 +345,9 @@ export class Lens {
           count += 1.0;
           widest = max( widest, size * in_ );
         }
-        gl_FragColor = vec4( sum / count, widest );
+        gl_FragColor = vec4( sum / count, max( widest, smear ) );
       }`,
-      { uHalf: { value: null }, uCoarse: { value: null }, uNear: { value: null }, uTexel: { value: new Vector2() } },
+      { uHalf: { value: null }, uCoarse: { value: null }, uNear: { value: null }, uDepth: { value: null }, uTexel: { value: new Vector2() }, ...this.shutter },
       { TAPS: taps },
     );
     this.grow.blending = NormalBlending;
@@ -343,10 +387,30 @@ export class Lens {
     await Promise.all([scenes, ...passes, compilePass(gl, this.develop, null)]);
   }
 
+  /** Notes how the camera has moved since the last frame, and for how much of that way the shutter is open. */
+  private expose(camera: PerspectiveCamera, distance: number, seconds: number) {
+    const { uBefore, uOpen } = this.shutter;
+    now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    uBefore.value.copy(now).invert().premultiply(this.before);
+    // How far the corners and the middle travel, at the distance that is in focus.
+    const depth = probe.set(0, 0, -distance).applyMatrix4(camera.projectionMatrix).z;
+    let way = 0;
+    for (const [x, y] of places) {
+      probe.set(x, y, depth).applyMatrix4(uBefore.value);
+      way = Math.max(way, Math.hypot(probe.x - x, probe.y - y) / 2);
+    }
+    const passed = seconds - this.seen;
+    const open = passed > 0 && way < CUT ? Math.min(SHUTTER / passed, 2) : 0;
+    uOpen.value = way * open * this.shot.width > 1 ? open : 0;
+    this.before.copy(now);
+    this.seen = seconds;
+  }
+
   render(scene: Scene, camera: PerspectiveCamera, focus: Optics, seconds: number) {
     const { gl, shot, half, coarse, soft, glow, prepare, gather, blur, shrink, grow, develop } = this;
     gl.setRenderTarget(shot);
     gl.render(scene, camera);
+    this.expose(camera, focus.distance, seconds);
 
     const clears = gl.autoClear;
     gl.autoClear = false;
@@ -373,6 +437,7 @@ export class Lens {
       blur.uniforms.uHalf!.value = half.texture;
       blur.uniforms.uCoarse!.value = coarse.texture;
       blur.uniforms.uNear!.value = glow[2]!.texture;
+      blur.uniforms.uDepth!.value = shot.depthTexture;
       blur.uniforms.uTexel!.value.set(1 / half.width, 1 / half.height);
       paint(gl, blur, soft);
     }
