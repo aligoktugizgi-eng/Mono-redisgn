@@ -1,0 +1,20 @@
+{
+  "widths": [384, 640, 828, 1200, 1600],
+  "cards": {
+    "home": "images/aisle-wide",
+    "about": "photos/dark-floor",
+    "expertise": "images/range-wide",
+    "concrete": "images/concrete-wide",
+    "coating": "images/coating-wide",
+    "xcoat": "images/xcoat-wide",
+    "polishing": "images/polishing-wide",
+    "levelling": "images/levelling-done-wide",
+    "testing": "images/testing-wide",
+    "maintenance": "images/maintenance-done-wide",
+    "monodizayn": "images/floor-apart-wide",
+    "references": "photos/istanbul-airport",
+    "distributors": "photos/partners/dramix",
+    "brands": "photos/fresh-concrete",
+    "contact": "images/dock-open-wide"
+  }
+}

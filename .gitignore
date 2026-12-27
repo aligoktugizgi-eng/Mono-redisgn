@@ -6,6 +6,7 @@ next-env.d.ts
 .env*
 
 # Made by the scripts in assets/
+public/sized
 assets/floor/raw.glb
 assets/floor/fracture.npz
 __pycache__

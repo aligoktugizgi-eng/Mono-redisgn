@@ -96,7 +96,7 @@ export type InnerPage = { key: RouteKey; partner?: undefined } | { key: "distrib
 
 export const pathOf = ({ key, partner }: InnerPage, locale: Locale) => (partner ? partnerPath(partner, locale) : routes[key][locale]);
 
-const innerPages: InnerPage[] = [
+export const innerPages: InnerPage[] = [
   ...(Object.keys(routes) as RouteKey[]).filter((key) => key !== "home").map((key) => ({ key })),
   ...partnerIds.map((partner) => ({ key: "distributors" as const, partner })),
 ];

@@ -8,7 +8,8 @@ import { monodizayn } from "@/content/monodizayn";
 import { referencesText } from "@/content/references";
 import { dictionaries } from "./dictionary";
 import { partnerText } from "./partners";
-import { locales, pathOf, slugsFor, type ExpertiseKey, type InnerPage, type Locale, type RouteKey } from "./routes";
+import type pictures from "./pictures.json";
+import { locales, pathOf, slugsFor, type ExpertiseKey, type InnerPage, type Locale, type PartnerId, type RouteKey } from "./routes";
 import { site } from "./site";
 
 export function rootMetadata(locale: Locale): Metadata {
@@ -17,8 +18,18 @@ export function rootMetadata(locale: Locale): Metadata {
     metadataBase: new URL(site.url),
     title: { default: meta.title, template: "%s | Monoblok" },
     description: meta.description,
-    openGraph: { type: "website", siteName: "Monoblok", locale, images: ["/images/aisle-wide.webp"] },
+    openGraph: preview(locale, "home"),
   };
+}
+
+const languages: Record<Locale, string> = { tr: "tr_TR", en: "en_GB", ar: "ar_AR" };
+
+type Card = keyof typeof pictures.cards | PartnerId;
+
+/** What a link to a page looks like in messages and on social media. assets/pictures.mjs makes a card for every page. */
+function preview(locale: Locale, card: Card): Metadata["openGraph"] {
+  const url = `/sized/cards/${card}.jpg`;
+  return { type: "website", siteName: "Monoblok", locale: languages[locale], images: [{ url, width: 1200, height: 630 }] };
 }
 
 /** Canonical URL plus the same page in every language. */
@@ -40,13 +51,13 @@ export function pageForSlug(locale: Locale, slug: string[]): InnerPage | undefin
 export function pageMetadata(locale: Locale, slug: string[]): Metadata {
   const page = pageForSlug(locale, slug);
   if (!page) return {};
-  return { ...titleOf(page, locale), alternates: alternatesFor(page, locale) };
+  return { ...titleOf(page, locale), alternates: alternatesFor(page, locale), openGraph: preview(locale, page.partner ?? page.key) };
 }
 
 function titleOf({ key, partner }: InnerPage, locale: Locale): Metadata {
   if (partner) {
     const { name, category, short } = partnerText[locale][partner];
-    return { title: `${name}, ${category}`, description: short };
+    return { title: `${name}${locale === "ar" ? "،" : ","} ${category}`, description: short };
   }
   return { title: dictionaries[locale].routes[key], description: leads[key]?.[locale].lead ?? expertiseText[locale][key as ExpertiseKey]?.lead };
 }

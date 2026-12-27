@@ -1,3 +1,4 @@
+import { CompanyData } from "@/components/layout/company-data";
 import { PageHero } from "@/components/layout/page-hero";
 import { Reveal } from "@/components/motion/marks";
 import { Areas } from "@/components/sections/areas";
@@ -17,6 +18,7 @@ export function HomePage({ locale }: { locale: Locale }) {
   const { engineering } = homeText[locale];
   return (
     <>
+      <CompanyData />
       <PageHero
         size="full"
         stage={<HeroStage />}

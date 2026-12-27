@@ -4,7 +4,7 @@ export interface ReferencesText {
   title: string;
   lead: string;
   figures: { listed: string; completed: string; ongoing: string };
-  featured: { title: string; hint: string };
+  featured: string;
   plan: {
     title: string;
     text: string;
@@ -37,7 +37,6 @@ export interface ReferencesText {
     none: string;
     noneHint: string;
     more: string;
-    open: string;
   };
   sheet: {
     close: string;
@@ -80,7 +79,7 @@ export const referencesText: Record<Locale, ReferencesText> = {
     title: "Uygulama deneyimimizi proje proje inceleyin",
     lead: "Lojistik, havacılık, üretim ve altyapıda hayata geçirdiğimiz her proje tek yerde.",
     figures: { listed: "listelenen proje", completed: "tamamlanan", ongoing: "devam eden" },
-    featured: { title: "Öne çıkan projeler", hint: "Yana kaydırın" },
+    featured: "Öne çıkan projeler",
     plan: {
       title: "Bütün zeminler, tek planda",
       text: "Her plak listedeki bir proje. Büyüklüğü, listede yazan alanıyla orantılı.",
@@ -111,7 +110,6 @@ export const referencesText: Record<Locale, ReferencesText> = {
       none: "Bu aramaya uyan proje yok.",
       noneHint: "Daha kısa bir kelime deneyin veya filtreleri temizleyin.",
       more: "Daha fazla göster",
-      open: "Projeyi aç",
     },
     sheet: {
       close: "Kapat",
@@ -136,7 +134,7 @@ export const referencesText: Record<Locale, ReferencesText> = {
     title: "Explore our applied experience, project by project",
     lead: "Every project we have delivered across logistics, aviation, manufacturing and infrastructure, in one place.",
     figures: { listed: "projects listed", completed: "completed", ongoing: "ongoing" },
-    featured: { title: "Selected projects", hint: "Swipe sideways" },
+    featured: "Selected projects",
     plan: {
       title: "Every floor, on one plan",
       text: "Each slab is one project in the list, as large as the area given there.",
@@ -167,7 +165,6 @@ export const referencesText: Record<Locale, ReferencesText> = {
       none: "No project matches this search.",
       noneHint: "Try a shorter word, or clear the filters.",
       more: "Show more",
-      open: "Open project",
     },
     sheet: {
       close: "Close",
@@ -192,7 +189,7 @@ export const referencesText: Record<Locale, ReferencesText> = {
     title: "استكشف خبرتنا التطبيقية مشروعاً تلو الآخر",
     lead: "كل مشروع أنجزناه في الخدمات اللوجستية والطيران والتصنيع والبنية التحتية، في مكان واحد.",
     figures: { listed: "مشروعاً مدرجاً", completed: "مكتملاً", ongoing: "قيد التنفيذ" },
-    featured: { title: "مشاريع مختارة", hint: "اسحب جانباً" },
+    featured: "مشاريع مختارة",
     plan: {
       title: "كل الأرضيات على مخطط واحد",
       text: "كل بلاطة مشروع في القائمة، وحجمها بحسب المساحة المذكورة فيها.",
@@ -223,7 +220,6 @@ export const referencesText: Record<Locale, ReferencesText> = {
       none: "لا يوجد مشروع يطابق هذا البحث.",
       noneHint: "جرّب كلمة أقصر أو امسح عوامل التصفية.",
       more: "عرض المزيد",
-      open: "افتح المشروع",
     },
     sheet: {
       close: "إغلاق",

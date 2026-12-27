@@ -62,7 +62,7 @@ export function ExpertisePage({ locale }: { locale: Locale }) {
       <Section id="services" aria-labelledby="more">
         <Reveal>
           <h2 id="more" data-reveal="lines" className="mb-10 text-h2 lg:mb-14">
-            {text.range.more}
+            {text.rest}
           </h2>
           <ul data-reveal className="slab overflow-hidden rounded-cut md:grid-cols-3">
             {services.map((key) => (

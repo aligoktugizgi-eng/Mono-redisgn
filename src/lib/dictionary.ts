@@ -21,7 +21,7 @@ export interface Dictionary {
   figures: { value: string; label: string }[];
   cta: { title: string; lead: string; action: string };
   footer: { about: string; corporate: string; brands: string; address: string[]; map: string };
-  range: { lead: string; more: string };
+  rest: string;
   notFound: { title: string; lead: string; back: string };
 }
 
@@ -94,7 +94,7 @@ const tr: Dictionary = {
     address: ["Atatürk Mah. Ataşehir Bulvarı", "Gardenya Plaza 7/1 Kat: 22 Daire: 132", "Ataşehir / İstanbul"],
     map: "Haritada aç",
   },
-  range: { lead: "Betondan yüzeye dört zemin sistemi. Birinden diğerine geçmek için kaydırın.", more: "Zeminin ömrü boyunca" },
+  rest: "Zeminin ömrü boyunca",
   notFound: { title: "Sayfa bulunamadı", lead: "Aradığınız sayfa taşınmış veya kaldırılmış olabilir.", back: "Ana sayfaya dön" },
 };
 
@@ -167,7 +167,7 @@ const en: Dictionary = {
     address: ["Atatürk Mah. Ataşehir Bulvarı", "Gardenya Plaza 7/1 Floor: 22 Suite: 132", "Ataşehir / İstanbul"],
     map: "Open in Maps",
   },
-  range: { lead: "Four floor systems, from the concrete up. Scroll to go from one to the next.", more: "For the whole life of the floor" },
+  rest: "For the whole life of the floor",
   notFound: { title: "Page not found", lead: "The page may have moved or been removed.", back: "Back to home" },
 };
 
@@ -238,7 +238,7 @@ const ar: Dictionary = {
     address: ["حي أتاتورك، جادة أتاشهير", "Gardenya Plaza 7/1، الطابق 22، مكتب 132", "أتاشهير / إسطنبول"],
     map: "افتح في الخرائط",
   },
-  range: { lead: "أربعة أنظمة أرضيات من الخرسانة إلى السطح. مرّر للانتقال من نظام إلى آخر.", more: "طوال عمر الأرضية" },
+  rest: "طوال عمر الأرضية",
   notFound: { title: "الصفحة غير موجودة", lead: "ربما نُقلت الصفحة أو أُزيلت.", back: "العودة إلى الرئيسية" },
 };
 

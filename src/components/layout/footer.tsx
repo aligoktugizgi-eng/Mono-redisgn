@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Reveal } from "@/components/motion/marks";
 import { Name } from "@/components/ui/name";
 import { Container, DatumLine } from "@/components/ui/section";
+import { brands } from "@/content/brands";
 import type { Dictionary } from "@/lib/dictionary";
 import { expertiseNav, routes, type Locale, type RouteKey } from "@/lib/routes";
 import { site } from "@/lib/site";
@@ -133,7 +134,7 @@ export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
           <p>© {new Date().getFullYear()} Monoblok</p>
           <nav aria-label={text.footer.brands}>
             <ul className="flex flex-wrap gap-x-7">
-              {site.brands.map((brand) => (
+              {brands.map((brand) => (
                 <li key={brand.name}>
                   <a
                     href={brand.href}

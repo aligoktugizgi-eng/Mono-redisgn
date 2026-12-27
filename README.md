@@ -8,21 +8,87 @@ npm run dev      # http://localhost:3000
 npm run build && npm start
 ```
 
-- `/` Turkish, `/en/` English, `/ar/` Arabic (right to left). Paths match the current monoblok.com.tr.
-- `/en/design-system/` shows every token and component.
+- `/` Turkish, `/en/` English, `/ar/` Arabic (right to left). Paths match the current monoblok.com.tr. Only the page of
+  the brands is new.
+- 28 pages per language: home, about, expertise with seven pages, MonoDizayn, references, distributors with thirteen
+  product lines, brands, contact. `sitemap.ts` lists them all from `src/lib/routes.ts`.
+- A wrong address is answered with status 404 in its own language, see `next.config.ts`.
+- `/en/design-system/` shows every token and component. Search engines are told to leave it out.
 
 | Where | What |
 | --- | --- |
 | `src/app/globals.css` | Design tokens: colour, type, spacing |
 | `src/components/ui` | Button, Card, Slab, Section, fields |
 | `src/components/layout` | Navbar, mobile menu, footer, page hero |
+| `src/components/pages` | One file per kind of page |
+| `src/components/sections` | What the pages are made of |
+| `src/components/references` | Search, filters, list and sheets of the projects |
+| `src/components/contact` | Enquiry form |
 | `src/components/motion` | Smooth scrolling and scroll entrances |
-| `src/lib/dictionary.ts` | All text, in three languages |
+| `src/content` | Texts of each page and the list of projects, in three languages |
+| `src/lib/dictionary.ts` | Menus, footer, home page and what pages share, in three languages |
+| `src/lib/partners.ts` | The thirteen product lines |
 | `src/lib/floor-systems.ts` | Text of the four floor systems |
 | `src/lib/routes.ts` | All URLs and menus |
 | `src/components/layout/logo.tsx` | The official white logo |
 | `src/components/three/hero` | Live 3D hero |
 | `src/components/three/floor` | Interactive floor systems |
+| `src/components/three/plan` | The floor plan of all projects |
+
+## Content
+
+All texts, figures, names, logos and photographs come from monoblok.com.tr as it was on 27 December 2026. Do not add
+achievements, clients or technical values without a source there. What is ours: the titles and hints that explain the
+interactive parts, the 3D pictures, and most of the Arabic, which a native speaker should read once.
+
+`src/content/projects.json` holds the 602 entries of the Turkish references page, in its order. One row per project:
+
+```
+[number, name, district, city, area in m² (0 = not given), category, system (if the name says so), 1 if ongoing]
+```
+
+- The categories are not on the old site. They were sorted by hand from the names, see `src/lib/projects.ts`.
+- Spelling mistakes in names were corrected. Entries that appear twice were kept.
+- No total is shown for the areas, because of those doubles.
+
+To add a project, append a row. Search, filters, the plan and the figures at the top follow. Then render the still picture
+of the plan again (`node assets/plan/render-stills.mjs`).
+
+Photographs were darkened to fit the site with `assets/photos/prepare.py`. Its list says which original became which file.
+
+`npm run build` first makes every picture in several widths, and a card with the logo for links shared in messages
+(`assets/pictures.mjs`, sizes and cards in `src/lib/pictures.json`). Nothing is converted while visitors wait. A new picture
+only has to be put into `public/images` or `public/photos`.
+
+## Enquiry form
+
+The form on the contact page needs an address to send to. Set it before building:
+
+```bash
+NEXT_PUBLIC_ENQUIRY_URL=https://example.com/enquiries
+```
+
+It gets a `POST` with JSON: `name`, `email`, `phone`, `subject`, `message`. Any answer with a status of 200 to 299 counts as
+sent, and the visitor is told so. After anything else the form keeps the text, says that it was not sent, and names e-mail and phone.
+
+Without this address the form does not pretend: it prepares an e-mail to info@monoblok.com.tr that visitors send from their own
+mail program, or copy. Buttons across the site lead to the form with `?about=<page>` or `?project=<number>`, which fills in the
+subject. The old site has no privacy notice. Add one before the form sends by itself, as it collects personal data.
+
+## References
+
+`explorer.tsx` keeps search, filters, sorting and the open project in the address, so every view can be shared and the back
+button works. `use-explorer.ts` reads and writes it.
+
+Above the list lies a plan with every listed floor to scale, grouped by kind of site. `src/lib/floor-plan.ts` works out where
+each slab goes. The visitor flies into a group, and a tap on a slab opens its project. Where 3D cannot run, a still picture
+stands there and the list does the same work.
+
+## Two pictures and a line
+
+`compare.tsx` lays two pictures from one camera over each other: the aisle before and after levelling or renewal, and on the
+MonoDizayn page a technical drawing and the floor it describes. The line between them moves by mouse, touch and arrow keys.
+The drawing is worked out from the 3D model's own measurements (`assets/floor/drawing.ts`), so both match to the pixel.
 
 ## Motion
 

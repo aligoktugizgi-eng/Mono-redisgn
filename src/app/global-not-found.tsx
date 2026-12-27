@@ -1,23 +1,17 @@
 import type { Metadata } from "next";
-import { PageHero } from "@/components/layout/page-hero";
 import { RootShell } from "@/components/layout/root-shell";
-import { ButtonLink } from "@/components/ui/button";
+import { NotFoundPage } from "@/components/pages/not-found";
 import { dictionaries } from "@/lib/dictionary";
 import { archivo } from "@/lib/fonts";
 import "./globals.css";
 
-const text = dictionaries.tr;
+export const metadata: Metadata = { title: `${dictionaries.tr.notFound.title} | Monoblok`, robots: { index: false } };
 
-export const metadata: Metadata = { title: `${text.notFound.title} | Monoblok`, robots: { index: false } };
-
+/** For wrong addresses in Turkish. Those below /en/ and /ar/ have their own, see next.config.ts. */
 export default function GlobalNotFound() {
   return (
     <RootShell locale="tr" fontClass={archivo.variable}>
-      <PageHero
-        title={text.notFound.title}
-        lead={text.notFound.lead}
-        actions={<ButtonLink href="/">{text.notFound.back}</ButtonLink>}
-      />
+      <NotFoundPage locale="tr" />
     </RootShell>
   );
 }

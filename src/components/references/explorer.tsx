@@ -32,7 +32,7 @@ export function Explorer({ locale, text, kinds, featured, systems, contact }: Ex
 
   return (
     <>
-      <Featured locale={locale} text={{ ...text.featured, previous: text.sheet.previous, next: text.sheet.next }} items={featured} onOpen={show} />
+      <Featured locale={locale} text={{ title: text.featured, previous: text.sheet.previous, next: text.sheet.next }} items={featured} onOpen={show} />
       <FloorPlan
         locale={locale}
         text={text.plan}

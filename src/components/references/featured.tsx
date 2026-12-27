@@ -21,7 +21,7 @@ export interface FeaturedProject {
 
 interface FeaturedProps {
   locale: Locale;
-  text: ReferencesText["featured"] & { previous: string; next: string };
+  text: { title: string; previous: string; next: string };
   items: FeaturedProject[];
   onOpen: (project: number) => void;
 }

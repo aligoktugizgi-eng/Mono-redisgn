@@ -1,5 +1,6 @@
 import { CopyButton } from "@/components/contact/copy-button";
 import { Enquiry } from "@/components/contact/enquiry";
+import { CompanyData } from "@/components/layout/company-data";
 import { PageHero } from "@/components/layout/page-hero";
 import { Reveal } from "@/components/motion/marks";
 import { DockStage } from "@/components/three/hero/dock-stage";
@@ -20,6 +21,7 @@ export function ContactPage({ locale }: { locale: Locale }) {
   const address = footer.address.join(", ");
   return (
     <>
+      <CompanyData />
       <PageHero
         picture="dock"
         stage={<DockStage />}

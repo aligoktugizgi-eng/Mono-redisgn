@@ -5,10 +5,4 @@ export const site = {
   map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     "Gardenya Plaza 7/1, Ataşehir Bulvarı, Ataşehir, İstanbul",
   )}`,
-  brands: [
-    { name: "Scientific Floor", href: "https://scientificfloor.com" },
-    { name: "Perfector Floor", href: "https://perfectorfloor.com/" },
-    { name: "Perfector Lab", href: "https://perfectorlab.com/" },
-    { name: "Scientifix", href: "http://scientifix.com.tr/" },
-  ],
 } as const;

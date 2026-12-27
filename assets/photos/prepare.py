@@ -1,6 +1,7 @@
 """
 Photographs and logos from monoblok.com.tr, brought into the look of this site.
 Run with Pillow and numpy:  python assets/photos/prepare.py <folder with the originals> [name ...]
+The name "icons" makes the icons of the site from the official white logo in public/images.
 
 Dark originals stay nearly as they are. Bright ones are printed down like night shots: less exposure, deeper
 shadows with a trace of navy, quieter colours. Logos on white become soft white marks on nothing.
@@ -164,6 +165,17 @@ def mark(image):
     return Image.fromarray(out, "RGBA")
 
 
+def icons():
+    """The ring of the logo on near-black: src/app/icon.png for browsers, and apple-icon.png for the home screen of a phone."""
+    logo = Image.open(root.parent / "images" / "monoblok-logo-white.png").convert("RGBA")
+    ring = logo.crop((0, 0, 78, 77))
+    for name, size, across in (("icon", 96, 78), ("apple-icon", 180, 122)):
+        icon = Image.new("RGBA", (size, size), (10, 10, 10, 255))
+        scaled = ring if across == ring.width else ring.resize((across, round(across * ring.height / ring.width)), Image.LANCZOS)
+        icon.alpha_composite(scaled, ((size - scaled.width) // 2, (size - scaled.height) // 2))
+        icon.convert("RGB").save(root.parents[1] / "src" / "app" / f"{name}.png", optimize=True)
+
+
 if __name__ == "__main__":
     originals, only = Path(sys.argv[1]), set(sys.argv[2:])
     for name, (source, *how) in photos.items():
@@ -181,3 +193,5 @@ if __name__ == "__main__":
         logo = mark(rocland(logo) if name == "rocland" else logo)
         logo.thumbnail((640, 200), Image.LANCZOS)
         logo.save(path, quality=88, alpha_quality=92, method=6)
+    if not only or "icons" in only:
+        icons()

@@ -19,7 +19,10 @@ cd ../.. && npm install --no-save esbuild playwright && node assets/floor/render
 ```
 
 Run it again whenever the model, its materials or a camera shot change. The page fades from the still to the live
-scene, so the two must match. `viewer`, `film` or `hall` after the command renders only that part.
+scene, so the two must match. `viewer`, `film`, `apart` or `hall` after the command renders only that part.
+
+`drawing.ts` draws the coating system as a technical drawing, from the same measurements and the same camera as the picture
+of the floor beside it. `apart` renders both, and prints where the names of the layers go.
 
 `reference.py` draws the same model, light and camera with Blender's path tracer. It is the picture the live
 materials and lights are measured against.

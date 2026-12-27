@@ -5,7 +5,7 @@ import type { Entry } from "./types";
 interface DistributorsText {
   title: string;
   lead: string;
-  portfolio: { title: string; text: string; all: string; groups: Record<PartnerGroup, string>; filter: string; open: string };
+  portfolio: { title: string; text: string; all: string; groups: Record<PartnerGroup, string>; filter: string };
   promise: Entry;
   supply: { title: string; text: string; points: Entry[] };
   detail: {
@@ -31,7 +31,6 @@ export const distributorsText: Record<Locale, DistributorsText> = {
       all: "Tümü",
       groups: { fibre: "Fiber Donatı", joint: "Derz Sistemleri", chemicals: "Yapı Kimyasalları", surface: "Yüzey ve Yardımcı" },
       filter: "Ürün grubuna göre süz",
-      open: "İncele",
     },
     promise: ["Distribütörlük", "Zeminleri daha güçlendirecek, daha hızlı ve daha ekonomik üretecek bir ürün varsa o mutlaka Monoblok'un portföyündedir."],
     supply: {
@@ -63,7 +62,6 @@ export const distributorsText: Record<Locale, DistributorsText> = {
       all: "All",
       groups: { fibre: "Fibre Reinforcement", joint: "Joint Systems", chemicals: "Construction Chemicals", surface: "Surface & Auxiliary" },
       filter: "Filter by product group",
-      open: "Explore",
     },
     promise: ["Distributorship", "If there is a product that will make floors stronger, faster and more economical to produce, it is in Monoblok's portfolio."],
     supply: {
@@ -95,7 +93,6 @@ export const distributorsText: Record<Locale, DistributorsText> = {
       all: "الكل",
       groups: { fibre: "ألياف التسليح", joint: "أنظمة الفواصل", chemicals: "كيماويات إنشائية", surface: "السطح والمواد المساعدة" },
       filter: "تصفية حسب مجموعة المنتجات",
-      open: "استعراض",
     },
     promise: ["الوكالة والتوزيع", "إذا كان هناك منتج يجعل الأرضيات أقوى وأسرع وأكثر اقتصاداً في الإنتاج، فهو ضمن محفظة Monoblok."],
     supply: {
