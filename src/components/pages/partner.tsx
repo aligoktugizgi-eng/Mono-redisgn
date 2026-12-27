@@ -121,7 +121,7 @@ export function PartnerPage({ locale, id }: { locale: Locale; id: PartnerId }) {
           <p data-reveal className="mb-5 text-muted">
             {detail.used}
           </p>
-          <div data-reveal className="overflow-hidden rounded-cut">
+          <div data-reveal="picture" className="overflow-hidden rounded-cut">
             <PhotoCard href={routes[expertise][locale]} photo={expertisePhoto[expertise]} title={text.routes[expertise]} sizes="(min-width: 80rem) 80rem, 180vw" className="lg:min-h-104">
               {text.expertise[expertise]}
             </PhotoCard>

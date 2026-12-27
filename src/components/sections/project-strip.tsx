@@ -34,9 +34,9 @@ export function ProjectStrip({ locale }: { locale: Locale }) {
             </ButtonLink>
           </div>
         </div>
-        <ul data-reveal className="slab overflow-hidden rounded-cut md:grid-cols-12 md:*:nth-[4n+1]:col-span-7 md:*:nth-[4n+2]:col-span-5 md:*:nth-[4n+3]:col-span-5 md:*:nth-[4n+4]:col-span-7">
+        <ul className="slab overflow-hidden rounded-cut md:grid-cols-12 md:*:nth-[4n+1]:col-span-7 md:*:nth-[4n+2]:col-span-5 md:*:nth-[4n+3]:col-span-5 md:*:nth-[4n+4]:col-span-7">
           {shown.map(({ photo, name, project, whole }) => (
-            <li key={photo} className="grid">
+            <li key={photo} data-reveal="picture" className="grid">
               <PhotoCard href={`${routes.references[locale]}?project=${project.n}`} photo={photo} title={name} sizes="(min-width: 48rem) 60vw, 160vw" className="lg:min-h-112">
                 <Facts items={[placeOf(project), whole && project.area > 0 && formatArea(project.area, locale)]} />
               </PhotoCard>

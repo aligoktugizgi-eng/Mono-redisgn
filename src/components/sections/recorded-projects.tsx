@@ -22,9 +22,9 @@ export function RecordedProjects({ locale, system }: { locale: Locale; system: E
       <h2 data-reveal="lines" className="mb-8 max-w-2xl text-h2 lg:mb-10">
         {text.projects}
       </h2>
-      <ul data-reveal className="border-b border-line">
+      <ul data-reveal="each">
         {sites.slice(0, most).map((project) => (
-          <li key={project.n}>
+          <li key={project.n} className="border-line last:border-b">
             <Link
               href={`${references}?project=${project.n}`}
               className="group/row grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1 border-t border-line py-5 transition-colors hover:bg-jet-soft focus-visible:outline-offset-[-3px] lg:grid-cols-[1.6fr_1fr_8rem_1.25rem]"

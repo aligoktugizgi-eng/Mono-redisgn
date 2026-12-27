@@ -5,6 +5,7 @@ import "lenis/dist/lenis.css";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { gsap, motionOk, ScrollTrigger, scrollMotionOk, SplitText, useGSAP, wheelOk } from "@/lib/gsap";
+import { reveal } from "./entrances";
 import { usePageTurn } from "./page-turn";
 
 /**
@@ -84,108 +85,6 @@ export default function PageMotion() {
   }, [pathname]);
 
   return null;
-}
-
-/** Blocks already on screen are left alone, so nothing a visitor is reading can blink. Returns what puts the page back. */
-function reveal(block: HTMLElement): (() => void)[] {
-  if (block.getBoundingClientRect().top < window.innerHeight) return [];
-  const marked = gsap.utils.toArray<HTMLElement>("[data-reveal]", block);
-  const of = (...kinds: string[]) => marked.filter(({ dataset }) => kinds.includes(dataset.reveal ?? ""));
-  const scrollTrigger = (start = "clamp(top 80%)") => ({ trigger: block, start, once: true });
-  const headings = of("lines");
-
-  for (const heading of headings) {
-    SplitText.create(heading, {
-      type: "lines",
-      mask: "lines",
-      linesClass: "reveal-line",
-      autoSplit: true,
-      onSplit: ({ lines }) =>
-        gsap.from(lines, { yPercent: 115, duration: 1.25, stagger: 0.1, ease: "power4.out", scrollTrigger: scrollTrigger() }),
-    });
-  }
-
-  const rising = of("", "true");
-  if (rising.length) {
-    gsap.from(rising, {
-      // Not hidden, only clear: the Tab key has to find the links in here.
-      opacity: 0,
-      y: 28,
-      delay: headings.length ? 0.18 : 0,
-      stagger: 0.085,
-      clearProps: "transform,opacity",
-      scrollTrigger: scrollTrigger(),
-    });
-  }
-
-  const rules = of("rule");
-  if (rules.length) {
-    gsap.from(rules, {
-      scaleX: 0,
-      transformOrigin: document.documentElement.dir === "rtl" ? "right center" : "left center",
-      duration: 1.6,
-      ease: "power3.inOut",
-      clearProps: "transform",
-      // As soon as it shows. The footer's line sits too low on the page to climb any higher.
-      scrollTrigger: scrollTrigger("top 96%"),
-    });
-  }
-
-  of("picture").forEach((picture, i) => {
-    const timing = { duration: 1.5, delay: 0.1 * i, ease: "power4.inOut", scrollTrigger: scrollTrigger() };
-    gsap.from(picture, { clipPath: "inset(100% 0% 0% 0%)", clearProps: "clipPath", ...timing });
-    gsap.from(picture.querySelectorAll("img"), { scale: 1.3, clearProps: "transform", ...timing, duration: 2.1, ease: "power3.out" });
-  });
-
-  // A figure can be a word, such as "Low-VOC". That one stands still.
-  return of("figure").flatMap((figure, i) => (/\d/.test(figure.textContent ?? "") ? [roll(figure, 0.12 * i, scrollTrigger())] : []));
-}
-
-/** Digits roll into place, like those of a measuring instrument. Returns what puts the plain text back. */
-function roll(figure: HTMLElement, delay: number, scrollTrigger: ScrollTrigger.Vars) {
-  const text = figure.textContent ?? "";
-  const make = (name: string, parent: Element) => {
-    const span = document.createElement("span");
-    span.className = name;
-    parent.append(span);
-    return span;
-  };
-  const restore = () => {
-    figure.textContent = text;
-  };
-  figure.textContent = "";
-  make("sr-only", figure).textContent = text;
-  const shown = make("", figure);
-  shown.ariaHidden = "true";
-  const strips: HTMLElement[] = [];
-  for (const piece of text.split(/(\d+[#%]?)/)) {
-    if (!/^\d/.test(piece)) {
-      shown.append(piece);
-      continue;
-    }
-    const digits = make("", shown);
-    // Digits run from left to right in every language.
-    digits.dir = "ltr";
-    for (const digit of piece) {
-      if (!/\d/.test(digit)) {
-        digits.append(digit);
-        continue;
-      }
-      const strip = make("", make("reel", digits));
-      strip.textContent = Array.from({ length: 11 + Number(digit) }, (_, n) => n % 10).join("\n");
-      strips.push(strip);
-    }
-  }
-  gsap.to(strips, {
-    yPercent: (_, strip: HTMLElement) => -100 * (1 - 1 / (strip.textContent ?? "").split("\n").length),
-    duration: 2.1,
-    delay,
-    stagger: 0.16,
-    ease: "power4.inOut",
-    onComplete: restore,
-    scrollTrigger,
-  });
-  return restore;
 }
 
 /** The lamps over the floor behind the call to action come on as it scrolls into view, from the far end. */

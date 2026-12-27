@@ -692,6 +692,69 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
   padding-bottom: 0.16em;
 }
 
+/* The saw that parts joined cards as they come into view, see entrances.ts. */
+.saw {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  /* The list may have rules for where its children go. */
+  grid-area: auto;
+  pointer-events: none;
+  & span {
+    position: absolute;
+  }
+}
+.saw-cover {
+  background: var(--color-jet-raised);
+}
+/* A joint, with room beside it for the glow of the blade, but none beyond its ends. */
+.saw-slot {
+  box-sizing: content-box;
+  margin: 0 -1rem;
+  padding: 0 1rem;
+  overflow: hidden;
+  & > .saw-cover {
+    inset: 0 1rem;
+  }
+  &.across {
+    margin: -1rem 0;
+    padding: 1rem 0;
+    & > .saw-cover {
+      inset: 1rem 0;
+    }
+  }
+}
+.saw-blade {
+  inset: auto 1rem 100%;
+  height: 5.5rem;
+  background: linear-gradient(to bottom, transparent, var(--color-soft));
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto -0.8rem -0.6rem;
+    height: 1.6rem;
+    background: radial-gradient(closest-side, rgb(236 237 239 / 0.34), transparent);
+  }
+  .across > & {
+    inset: 1rem 100% 1rem auto;
+    width: 5.5rem;
+    height: auto;
+    background: linear-gradient(to right, transparent, var(--color-soft));
+    &::after {
+      inset: -0.8rem -0.6rem -0.8rem auto;
+      width: 1.6rem;
+      height: auto;
+    }
+  }
+  [dir="rtl"] .across > & {
+    inset: 1rem auto 1rem 100%;
+    background: linear-gradient(to left, transparent, var(--color-soft));
+    &::after {
+      inset: -0.8rem auto -0.8rem -0.6rem;
+    }
+  }
+}
+
 /* Arabic letters join: tracking breaks them, and they need more line height.
    Unlayered on purpose, so it wins over the type utilities. */
 html[lang="ar"] :is(h1, h2, h3, p, a, span, button, dd) {

@@ -100,9 +100,12 @@ Server components only mark what should move:
 ```tsx
 <Reveal>
   <h2 data-reveal="lines">Heading, line by line</h2>
-  <p data-reveal>Rises and fades</p>
+  <p data-reveal>Light passes over it</p>
 </Reveal>
 ```
+
+What something is decides how it arrives (`entrances.ts`): light passes over texts and lists, rows slide out from under their
+line, joined cards come as one slab whose joints are sawn, figures roll into place. `marks.tsx` lists all marks.
 
 Touch screens keep their native scrolling. With reduced motion, or without scripts, everything is simply there.
 

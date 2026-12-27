@@ -88,7 +88,7 @@ export function AboutPage({ locale }: { locale: Locale }) {
             </h2>
             <ul className="mt-4">
               {values.names.map((name) => (
-                <li key={name} data-reveal className="text-display font-[560] [font-stretch:112%]">
+                <li key={name} data-reveal="widen" className="text-display font-[560] [font-stretch:112%]">
                   {name}
                 </li>
               ))}
@@ -125,7 +125,7 @@ export function AboutPage({ locale }: { locale: Locale }) {
               </ButtonLink>
             </div>
           </div>
-          <ul dir="ltr" data-reveal className="grid gap-x-8 text-h3 font-medium sm:grid-cols-2 rtl:text-right">
+          <ul dir="ltr" data-reveal="each" className="grid gap-x-8 text-h3 font-medium sm:grid-cols-2 rtl:text-right">
             {brands.map(({ name }) => (
               <li key={name} className="border-t border-line-strong py-5">
                 {name}

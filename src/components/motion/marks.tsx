@@ -6,11 +6,14 @@ import type { ReactNode } from "react";
  * They are plain server HTML: without scripts, or with reduced motion, the content is simply there.
  *
  * Inside a Reveal, mark what should move:
- *   data-reveal           rises and fades, one after another
+ *   data-reveal           light passes over it in the direction of reading. In a row with a rule it slides out from under that
+ *   data-reveal="each"    a list, whose entries light up one after another
  *   data-reveal="lines"   a heading, each line from behind its own baseline
  *   data-reveal="rule"    a line drawn from the reading side
  *   data-reveal="figure"  a number, whose digits roll into place
- *   data-reveal="picture" a picture, uncovered from the bottom up while its camera comes to rest
+ *   data-reveal="picture" a picture or a card with one, uncovered from the bottom up while its camera comes to rest
+ *   data-reveal="slab"    joined cards, one piece until a saw has cut the joints between them
+ *   data-reveal="widen"   large words, which spread from the narrowest cut of the typeface to their full width
  *
  * Anywhere:
  *   data-words            a statement, whose words light up one by one as it is scrolled past

@@ -134,14 +134,13 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
 
   return (
     <div ref={frame} data-reveal-block className="relative -mx-gutter lg:mx-0">
-      <Slab role="group" aria-label={text.systemsLabel} className="mb-[3px] grid-cols-2 max-lg:rounded-none lg:grid-cols-4 lg:rounded-b-none">
+      <Slab role="group" aria-label={text.systemsLabel} data-reveal="slab" className="mb-[3px] grid-cols-2 max-lg:rounded-none lg:grid-cols-4 lg:rounded-b-none">
         {systemIds.map((id) => {
           const active = id === system;
           return (
             <button
               key={id}
               type="button"
-              data-reveal
               aria-pressed={active}
               onClick={() => {
                 setShown((now) => ({ ...now, system: id, row: stars[id] }));

@@ -16,7 +16,7 @@ export function PartnerWall({ locale }: { locale: Locale }) {
         <h2 id="partners" data-reveal="lines" className="mb-10 text-h2 lg:mb-14">
           {title}
         </h2>
-        <ul data-reveal className="slab grid-cols-2 overflow-hidden rounded-cut [--logo:7.5rem] md:grid-cols-5 lg:[--logo:6.6rem] xl:grid-cols-7">
+        <ul data-reveal="slab" className="slab grid-cols-2 overflow-hidden rounded-cut [--logo:7.5rem] md:grid-cols-5 md:[--logo:5.9rem] lg:[--logo:6.6rem] xl:grid-cols-7">
           {partnerIds.map((id) => (
             <li key={id}>
               <Link

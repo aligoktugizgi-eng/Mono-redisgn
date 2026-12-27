@@ -12,7 +12,7 @@ export function Sectors({ locale }: { locale: Locale }) {
         <h2 id="sectors" data-reveal="lines" className="max-w-2xl text-h2">
           {sectorsTitle[locale]}
         </h2>
-        <ul data-reveal className="group/wall mt-10 flex flex-wrap gap-x-[0.9em] gap-y-1 text-h3 text-muted lg:mt-14 lg:text-h2">
+        <ul data-reveal="each" className="group/wall mt-10 flex flex-wrap gap-x-[0.9em] gap-y-1 text-h3 text-muted lg:mt-14 lg:text-h2">
           {sectors.map(({ category, ...name }) => (
             <li key={name.en} className="transition-opacity duration-300 hover:opacity-100! group-has-[a:hover]/wall:opacity-35">
               {category ? (

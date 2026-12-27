@@ -150,11 +150,11 @@ export function ExpertiseDetails({ locale, id }: { locale: Locale; id: Expertise
         <Section aria-labelledby="products" tone="soft">
           {heading(labels.products, "products")}
           <Reveal>
-            <ul data-reveal className={clsx("slab overflow-hidden rounded-cut", productColumns[products.length])}>
+            <ul className={clsx("slab overflow-hidden rounded-cut", productColumns[products.length])}>
               {products.map((partner) => {
                 const { name, short } = partnerText[locale][partner];
                 return (
-                  <li key={partner} className="grid">
+                  <li key={partner} data-reveal="picture" className="grid">
                     <PhotoCard href={partnerPath(partner, locale)} photo={`partners/${partner}`} title={name} sizes="(min-width: 48rem) 60vw, 150vw">
                       {short}
                     </PhotoCard>
