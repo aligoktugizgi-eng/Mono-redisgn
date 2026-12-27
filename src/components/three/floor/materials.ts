@@ -71,8 +71,10 @@ const varyings = /* glsl */ `
 const focus = /* glsl */ `
   vec3 picked( vec2 at, float cut, float below, float width ) {
     // Zero in the middle of the rounded edge, growing across the top and down the side alike.
-    float rim = abs( inset( at, cut ) - below );
-    float px = max( fwidth( rim ), 1e-4 );
+    // The pixel size is taken before the sign is dropped, or the line would break up where it crosses zero.
+    float across = inset( at, cut ) - below;
+    float px = max( fwidth( across ), 1e-4 );
+    float rim = abs( across );
     float line = 1.0 - smoothstep( width, max( width, px * 0.4 ) + px * 1.2, rim );
     float glow = exp( -rim * 24.0 ) * 0.055;
     float sweep = dot( at, vec2( 0.80, 0.60 ) ) - uScan;
@@ -211,7 +213,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
     uniform float uGround;
     uniform float uStrata;
     uniform float uEdge;
-    /** Corner cut, foot and height of this sheet, and whether it carries the highlight. */
+    /** Corner cut, foot and height of this sheet. Then its top: -1 is open quartz, 1 takes the highlight. */
     uniform vec4 uShape;
     uniform sampler2D uResin;
     uniform sampler2D uLayers;
@@ -245,6 +247,8 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       stone = mix( stone, stone * stone * 1.7 + stone * 0.22, 1.0 - smoothstep( 0.12, 0.5, uRough ) );
       body = mix( body, stone, uMineral );
       rough = mix( rough, uRough * ( 1.18 - 0.5 * stone.g ), uMineral );
+      // Resin buried in quartz does not mirror the lights.
+      rough = mix( rough, 0.6, uStrata * max( -uShape.w, 0.0 ) );
 
       // Cut edge: the build-up of the coating, or light carried inside clear resin.
       vec3 layers = texture2D( uLayers, vec2( run, 1.0 - y / 0.15 ) ).rgb;
@@ -267,7 +271,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       vec3 inner = mix( body, vec3( 0.36, 0.40, 0.45 ) * uEdge * pipe, cut );
 
       vec3 colour = inner * light * density + gloss;
-      colour = colour * uDim + picked( at, uShape.x, uShape.y + uShape.z - y, 0.0016 ) * uShape.w;
+      colour = colour * uDim + picked( at, uShape.x, uShape.y + uShape.z - y, 0.0016 ) * max( uShape.w, 0.0 );
       gl_FragColor = vec4( colour, density );
       ${finish}
     }`,

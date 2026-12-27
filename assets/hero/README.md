@@ -14,4 +14,5 @@ python grade.py wide.png ../../public/images/aisle-wide.webp
 python grade.py tall.png ../../public/images/aisle-tall.webp
 ```
 
-If you change the lens or shift, update `src/components/three/hero/framing.ts`.
+If you change the lens or shift, update `src/components/three/hero/framing.ts`. If you move or change a lamp,
+the door or the gloss of the floor, update `src/components/three/hero/materials.ts`, which works out their reflections live.

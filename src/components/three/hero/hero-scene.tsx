@@ -17,18 +17,16 @@ import {
   Vector3,
   WebGLRenderTarget,
 } from "three";
-import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import type { Quality } from "@/lib/three-support";
 import { applyFraming, cameraHome, framings } from "./framing";
-import { createBakedMaterial, createFloorMaterial, createHazeMaterial, createLampMaterial } from "./materials";
+import { createBakedMaterial, createFloorMaterial, createLampMaterial, door, lamps } from "./materials";
 
 const MODEL = "/models/aisle.glb";
-const AISLE_END = -73;
 const INTRO_SECONDS = 5;
 
 const settings = {
   low: { dpr: 1.5, mirror: 0.35, taps: 9 },
-  high: { dpr: 1.75, mirror: 0.6, taps: 17 },
+  high: { dpr: 1.75, mirror: 0.6, taps: 13 },
 } satisfies Record<Quality, object>;
 
 interface SceneProps {
@@ -42,19 +40,16 @@ interface SceneProps {
 
 function buildLights() {
   const group = new Group();
-  const strip = new PlaneGeometry(0.3, 4.2).rotateX(Math.PI / 2);
-  const stripMaterial = createLampMaterial(new Color(0.62, 0.82, 1).multiplyScalar(60));
-  for (let i = 0; i < 12; i++) {
+  const strip = new PlaneGeometry(lamps.width, lamps.length).rotateX(Math.PI / 2);
+  const stripMaterial = createLampMaterial(lamps.color.clone().multiplyScalar(lamps.power));
+  for (let i = 0; i < lamps.count; i++) {
     const mesh = new Mesh(strip, stripMaterial);
-    mesh.position.set(0, 13.6, -(i * 5.6 + 1.2));
+    mesh.position.set(0, lamps.height, -(i * lamps.gap + lamps.first));
     group.add(mesh);
   }
-  const door = new Mesh(
-    new PlaneGeometry(1.7, 4.2),
-    createLampMaterial(new Color(0.45, 0.72, 1).multiplyScalar(2.2)),
-  );
-  door.position.set(0, 2.1, AISLE_END + 0.2);
-  group.add(door);
+  const exit = new Mesh(new PlaneGeometry(door.width, door.height), createLampMaterial(door.color.clone().multiplyScalar(door.power)));
+  exit.position.set(0, door.height / 2, -door.distance);
+  group.add(exit);
   return group;
 }
 
@@ -71,37 +66,24 @@ function AisleScene({ quality, flip, onReady, onLost }: SceneProps) {
       generateMipmaps: true,
       minFilter: LinearMipmapLinearFilter,
     });
-    const haze = [0, 1].map(() => new WebGLRenderTarget(4, 4, {
-      type: HalfFloatType,
-      depthBuffer: false,
-      generateMipmaps: true,
-      minFilter: LinearMipmapLinearFilter,
-    })) as [
-      WebGLRenderTarget,
-      WebGLRenderTarget,
-    ];
-    const hazeMaterial = createHazeMaterial();
-    const hazeQuad = new FullScreenQuad(hazeMaterial);
     const baked = createBakedMaterial(shared);
     const world = new Group();
     const racks = model.scene.clone();
     racks.traverse((object) => {
       if (object instanceof Mesh) object.material = baked;
     });
-    world.add(racks, buildLights());
-    const floorMaterial = createFloorMaterial(shared, target.texture, haze[1].texture, taps);
+    const lights = buildLights();
+    world.add(racks, lights);
+    const floorMaterial = createFloorMaterial(shared, target.texture, taps);
     const floor = new Mesh(new PlaneGeometry(9, 90).rotateX(-Math.PI / 2).translate(0, 0, -38), floorMaterial);
     const camera = new PerspectiveCamera(50, 1, 0.05, 120);
     camera.position.set(cameraHome.x, cameraHome.y, cameraHome.z);
-    return { shared, target, haze, hazeMaterial, hazeQuad, baked, world, floor, floorMaterial, camera };
+    return { shared, target, baked, world, lights, floor, floorMaterial, camera };
   }, [model, taps]);
 
   useEffect(
     () => () => {
       parts.target.dispose();
-      parts.haze.forEach((item) => item.dispose());
-      parts.hazeMaterial.dispose();
-      parts.hazeQuad.dispose();
       parts.baked.dispose();
       parts.floorMaterial.dispose();
       parts.floor.geometry.dispose();
@@ -122,7 +104,6 @@ function AisleScene({ quality, flip, onReady, onLost }: SceneProps) {
     const width = Math.max(8, Math.round(size.width * dpr * mirrorScale));
     const height = Math.max(8, Math.round(size.height * dpr * mirrorScale));
     parts.target.setSize(width, height);
-    parts.haze.forEach((item) => item.setSize(width >> 1, height >> 1));
     invalidate();
   }, [parts, size, dpr, mirrorScale, invalidate]);
 
@@ -153,7 +134,7 @@ function AisleScene({ quality, flip, onReady, onLost }: SceneProps) {
   // Priority 1 takes over rendering: first the mirrored aisle, then the visible one.
   useFrame((_, rawDelta) => {
     const state = clock.current;
-    const { camera, world, floor, floorMaterial, shared, target, haze, hazeMaterial, hazeQuad } = parts;
+    const { camera, world, lights, floor, floorMaterial, shared, target } = parts;
     const first = state.frames === 0;
     // After a pause the browser reports one long frame. Do not jump.
     const delta = first ? 0 : Math.min(rawDelta, 1 / 20);
@@ -189,29 +170,17 @@ function AisleScene({ quality, flip, onReady, onLost }: SceneProps) {
     const horizon = 0.5 - camera.projectionMatrix.elements[9]! / 2;
     floorMaterial.uniforms.uHorizon!.value = horizon;
 
-    floor.visible = false;
+    // The floor works out the lights itself, so its mirror image shows only the racks.
+    floor.visible = lights.visible = false;
     world.scale.y = -1;
     world.updateMatrixWorld();
     gl.setRenderTarget(target);
     gl.render(scene, camera);
 
-    const blur = hazeMaterial.uniforms;
-    blur.uHorizon!.value = horizon;
-    blur.uSource!.value = target.texture;
-    blur.uLod!.value = 2.5;
-    blur.uAxis!.value.set((0.15 * size.height) / size.width, 0);
-    gl.setRenderTarget(haze[0]);
-    hazeQuad.render(gl);
-    blur.uSource!.value = haze[0].texture;
-    blur.uLod!.value = 2;
-    blur.uAxis!.value.set(0, 0.7);
-    gl.setRenderTarget(haze[1]);
-    hazeQuad.render(gl);
-
     gl.setRenderTarget(null);
+    floor.visible = lights.visible = true;
     world.scale.y = 1;
     world.updateMatrixWorld();
-    floor.visible = true;
     gl.render(scene, camera);
 
     if (first && pixels.x > 0) onReady();

@@ -1,4 +1,4 @@
-import { Color, DoubleSide, MeshBasicMaterial, ShaderMaterial, Vector2, type Texture } from "three";
+import { Color, DoubleSide, MeshBasicMaterial, ShaderMaterial, Vector2, Vector3, Vector4, type Texture } from "three";
 import "../tone";
 
 /**
@@ -60,25 +60,46 @@ export function createBakedMaterial(shared: LaserUniforms) {
       varying vec3 vWorld;
       ${laser}
       void main() {
+        // Blender bakes no view flatter than 0.2. Far down the aisle the racks are seen flatter still, and shine.
+        vec3 normal = normalize( cross( dFdx( vWorld ), dFdy( vWorld ) ) );
+        float facing = abs( dot( normal, normalize( cameraPosition - vWorld ) ) );
+        float sheen = max( pow( 1.0 - facing, 5.0 ) - 0.33, 0.0 ) * ( 0.01 - vWorld.z * 0.0008 ) * step( 0.7, abs( normal.x ) );
         // Stored as sqrt( light / 8 ) to keep precision in the dark tones.
-        gl_FragColor = vec4( vLight * vLight * 8.0 + laserLight( vWorld ) * 0.6, 1.0 );
+        vec3 light = vLight * vLight * 8.0 + vec3( 0.72, 1.05, 1.4 ) * sheen;
+        gl_FragColor = vec4( light + laserLight( vWorld ) * 0.6, 1.0 );
         ${grade}
         #include <colorspace_fragment>
       }`,
   });
 }
 
-/** Polished resin: a blurred mirror whose streaks lengthen towards the viewer. */
-export function createFloorMaterial(shared: LaserUniforms, mirror: Texture, haze: Texture, taps: number) {
+/** The lights of the aisle, in metres, as in assets/hero/scene.py. */
+export const lamps = { count: 12, first: 1.2, gap: 5.6, height: 13.6, width: 0.3, length: 4.2, color: new Color(0.62, 0.82, 1), power: 95 };
+export const door = { distance: 72.8, height: 4.2, width: 1.7, color: new Color(0.45, 0.72, 1), power: 2.2 };
+
+/**
+ * Polished resin. The lamps and the door are far brighter than the rest, so their reflections are
+ * solved exactly: how many of the floor's micro facets face just the right way to show each light.
+ * The racks around them come from a mirror image, softened a little.
+ */
+export function createFloorMaterial(shared: LaserUniforms, mirror: Texture, taps: number) {
+  const radiance = ({ color, power }: { color: Color; power: number }) => ({ value: color.clone().multiplyScalar(power) });
   return new ShaderMaterial({
-    defines: { TAPS: taps },
+    defines: { TAPS: taps, LAMPS: lamps.count },
     uniforms: {
       ...shared,
       uMirror: { value: mirror },
-      uHaze: { value: haze },
       uResolution: { value: new Vector2(1, 1) },
       uHorizon: { value: 0.5 },
       uBase: { value: new Color(0.0021, 0.0042, 0.0085) },
+      /** Distance of the first lamp, step to the next, height, half width. */
+      uLamps: { value: new Vector4(lamps.first, lamps.gap, lamps.height, lamps.width / 2) },
+      /** Half the length of a lamp. */
+      uReach: { value: lamps.length / 2 },
+      uLampLight: radiance(lamps),
+      /** Distance, height, half width. */
+      uDoor: { value: new Vector3(door.distance, door.height, door.width / 2) },
+      uDoorLight: radiance(door),
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
@@ -89,10 +110,14 @@ export function createFloorMaterial(shared: LaserUniforms, mirror: Texture, haze
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uMirror;
-      uniform sampler2D uHaze;
       uniform vec2 uResolution;
       uniform float uHorizon;
       uniform vec3 uBase;
+      uniform vec4 uLamps;
+      uniform float uReach;
+      uniform vec3 uLampLight;
+      uniform vec3 uDoor;
+      uniform vec3 uDoorLight;
       varying vec3 vWorld;
       ${laser}
 
@@ -112,82 +137,84 @@ export function createFloorMaterial(shared: LaserUniforms, mirror: Texture, haze
         return mix( mix( hash( i ), hash( i + vec2( 1, 0 ) ), f.x ),
                     mix( hash( i + vec2( 0, 1 ) ), hash( i + vec2( 1, 1 ) ), f.x ), f.y );
       }
+      float schlick( float facing ) { return 0.06 + 0.94 * pow( 1.0 - facing, 5.0 ); }
+
+      /** Tilt of the facet that shows a point to the eye. Zero for a perfect mirror. */
+      vec2 tilt( vec3 to, vec3 eye ) {
+        vec3 h = normalize( to ) + eye;
+        return h.xz / h.y;
+      }
+      /**
+       * GGX lobe summed along one axis, and across a slice of it. Facets that lean towards the eye fill
+       * more of its view: steep is how flat it looks across the floor, as a tangent.
+       */
+      float along( float s, float a, float steep ) { return 0.5 * ( s - steep * a * a ) / sqrt( s * s + a * a ); }
+      float across( float s, float a ) { float u = s / a; return ( u / ( 1.0 + u * u ) + atan( u ) ) * 0.31831; }
+
+      /** A light as the facets show it. Near and far are its ends, left and right its sides where a mirror shows it best. */
+      float shown( vec2 near, vec2 far, vec2 left, vec2 right, vec3 eye, float a ) {
+        float steep = eye.z / eye.y;
+        float slice = sqrt( a * a + left.y * left.y );
+        float share = abs( along( far.y, a, steep ) - along( near.y, a, steep ) ) * abs( across( right.x, slice ) - across( left.x, slice ) );
+        vec3 facet = normalize( vec3( 0.5 * ( left.x + right.x ), 1.0, left.y ) );
+        return share * schlick( max( dot( eye, facet ), 0.0 ) );
+      }
 
       void main() {
-        vec2 uv = gl_FragCoord.xy / uResolution;
-        vec3 toEye = normalize( cameraPosition - vWorld );
-        float fresnel = 0.06 + 0.94 * pow( 1.0 - toEye.y, 5.0 );
+        vec3 view = cameraPosition - vWorld;
+        vec3 eye = normalize( view );
 
-        // Resin is never perfectly even: gloss drifts over a metre or so.
+        // Resin is never perfectly even: gloss drifts over a metre or so. Too far away to see, it would only flicker.
         float gloss = noise( vWorld.xz * 1.3 ) * 0.65 + noise( vWorld.xz * 4.1 ) * 0.35;
-        float rough = mix( 0.75, 1.25, gloss );
+        float rough = 0.155 * ( 1.0 + ( gloss - 0.5 ) * 0.22 * smoothstep( 16.0, 5.0, length( view ) ) );
+        float a = rough * rough;
 
-        float below = clamp( uHorizon - uv.y, 0.0, 1.0 );
-        float spread = ( 0.03 + below * 0.62 ) * rough;
-        float lod = clamp( log2( 1.0 + below * 16.0 * rough ), 0.0, 3.0 );
+        // Where a perfect mirror would show the ceiling and the end wall, measured from here.
+        float ceiling = - view.z * uLamps.z / view.y;
+        float wall = - uDoor.x - vWorld.z;
+        float level = - wall * view.y / view.z;
+        vec2 side = vec2( - 1.0, 1.0 );
 
+        float light = 0.0;
+        for ( int i = 0; i < LAMPS; i ++ ) {
+          float z = - uLamps.x - float( i ) * uLamps.y - vWorld.z;
+          float best = clamp( ceiling, z - uReach, z + uReach );
+          vec2 x = side * uLamps.w - vWorld.x;
+          light += shown(
+            tilt( vec3( - vWorld.x, uLamps.z, z + uReach ), eye ),
+            tilt( vec3( - vWorld.x, uLamps.z, z - uReach ), eye ),
+            tilt( vec3( x.x, uLamps.z, best ), eye ),
+            tilt( vec3( x.y, uLamps.z, best ), eye ), eye, a );
+        }
+        float best = clamp( level, 0.0, uDoor.y );
+        vec2 x = side * uDoor.z - vWorld.x;
+        float portal = shown(
+          tilt( vec3( - vWorld.x, 0.0, wall ), eye ),
+          tilt( vec3( - vWorld.x, uDoor.y, wall ), eye ),
+          tilt( vec3( x.x, best, wall ), eye ),
+          tilt( vec3( x.y, best, wall ), eye ), eye, a );
+        // Seen very flat, facets hide behind each other.
+        float open = 2.0 / ( 1.0 + sqrt( 1.0 + a * a * ( 1.0 / ( eye.y * eye.y ) - 1.0 ) ) );
+
+        // The racks, from the mirror image.
+        vec2 uv = gl_FragCoord.xy / uResolution;
+        float spread = 0.05 + a * 1.2;
+        float lod = log2( max( spread * float( textureSize( uMirror, 0 ).y ) / float( TAPS ), 1.0 ) );
         vec3 sum = vec3( 0.0 );
         float total = 0.0;
         // A per-pixel offset hides the steps between samples.
         float jitter = dither( gl_FragCoord.xy ) - 0.5;
         for ( int i = 0; i < TAPS; i ++ ) {
           float t = ( ( float( i ) + 0.5 + jitter ) / float( TAPS ) ) * 2.0 - 1.0;
-          float weight = exp( -t * t * 2.8 );
-          vec2 at = vec2( uv.x, uv.y + t * spread );
-          sum += min( textureLod( uMirror, at, lod ).rgb, vec3( 24.0 ) ) * weight;
+          float weight = ( 1.0 - t * t ) * ( 1.0 - t * t );
+          sum += textureLod( uMirror, vec2( uv.x, min( uv.y + t * spread, uHorizon ) ), lod ).rgb * weight;
           total += weight;
         }
 
-        // The wide, soft part of the highlight comes from the blurred copy.
-        vec3 mirrored = mix( sum / total, texture2D( uHaze, uv ).rgb * vec3( 0.72, 0.92, 1.12 ), 0.6 );
-
-        vec3 color = uBase + mirrored * fresnel + laserLight( vWorld );
+        vec3 color = uBase + sum / total * schlick( eye.y ) + ( uLampLight * light + uDoorLight * portal ) * open + laserLight( vWorld );
         gl_FragColor = vec4( color, 1.0 );
         ${grade}
         #include <colorspace_fragment>
-      }`,
-  });
-}
-
-/**
- * One direction of a soft blur over the mirror image. It widens towards the viewer,
- * as a reflection does on a floor with a slight texture. Run once per axis.
- */
-export function createHazeMaterial() {
-  return new ShaderMaterial({
-    depthTest: false,
-    depthWrite: false,
-    toneMapped: false,
-    uniforms: {
-      uSource: { value: null as Texture | null },
-      uAxis: { value: new Vector2() },
-      uHorizon: { value: 0.5 },
-      uLod: { value: 0 },
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = vec4( position.xy, 0.0, 1.0 );
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uSource;
-      uniform vec2 uAxis;
-      uniform float uHorizon;
-      uniform float uLod;
-      varying vec2 vUv;
-      void main() {
-        float below = clamp( uHorizon - vUv.y, 0.0, 1.0 );
-        vec2 reach = uAxis * ( 0.012 + below );
-        vec3 sum = vec3( 0.0 );
-        float total = 0.0;
-        for ( int i = - 12; i <= 12; i ++ ) {
-          float t = float( i ) / 12.0;
-          float weight = exp( -t * t * 5.0 );
-          sum += min( textureLod( uSource, vUv + reach * t, uLod ).rgb, vec3( 24.0 ) ) * weight;
-          total += weight;
-        }
-        gl_FragColor = vec4( sum / total, 1.0 );
       }`,
   });
 }

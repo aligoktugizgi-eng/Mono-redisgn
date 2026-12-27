@@ -43,11 +43,11 @@ export const surfaceFiles = (size: string) => ({
 const cuts: Record<PartId, number> = { topcoat: 1.5, coating: 1, primer: 0.8, base: 0.5, underlay: 0.22 };
 /** Heights the parts were built at. Systems stretch them. */
 const talls: Record<PartId, number> = { topcoat: 0.045, coating: 0.15, primer: 0.03, base: 0.44, underlay: 0.014 };
-/** The three pours of the coating: corner cut, foot, height. */
+/** The three pours of the coating: corner cut, foot, height. Then the top: -1 is open quartz, 1 takes the highlight. */
 const pours = [
-  [1, 0, 0.036],
-  [1.14, 0.034, 0.042],
-  [1.28, 0.074, 0.076],
+  [1, 0, 0.036, 0],
+  [1.14, 0.034, 0.042, -1],
+  [1.28, 0.074, 0.076, 1],
 ] as const;
 
 /** Pixel layout of the side picture, as written by assets/floor/textures.py. */
@@ -145,9 +145,9 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
   };
   const on = (id: PartId, above: Vector4[]) => ({ above, shared, focus: parts[id].focus });
   const plain = systems.coating.looks;
-  const sheet = (id: PartId, name: string, above: Vector4[], order: number, holder?: Group, line = 1) => {
+  const sheet = (id: PartId, name: string, above: Vector4[], order: number, holder?: Group) => {
     const start = plain[id] ?? systems.concrete.looks[id]!;
-    const material = sheetMaterial(on(id, above), surfaces, start, new Vector4(cuts[id], 0, talls[id], line));
+    const material = sheetMaterial(on(id, above), surfaces, start, new Vector4(cuts[id], 0, talls[id], 1));
     parts[id].sheets.push(material);
     place(id, name, material, order, holder);
     return material;
@@ -167,8 +167,8 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
   }) as [Group, Group, Group];
   const [, second, third] = pourBlocks;
   const poured = [
-    sheet("coating", "coat-0", [topcoat, third, second], 2, holders[0], 0),
-    sheet("coating", "coat-1", [topcoat, third], 3, holders[1], 0),
+    sheet("coating", "coat-0", [topcoat, third, second], 2, holders[0]),
+    sheet("coating", "coat-1", [topcoat, third], 3, holders[1]),
     sheet("coating", "coat-2", [topcoat], 4, holders[2]),
   ];
   const quartz = place("coating", "grain", quartzMaterial(on("coating", [topcoat, third]), 0.076), 3);
@@ -238,7 +238,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
       blocks[id].set(part.cut, y, y + setup.tall, visible ? setup.stops : 0);
 
       if (id === "coating") {
-        pours.forEach(([cut, foot, tall], i) => {
+        pours.forEach(([cut, foot, tall, top], i) => {
           const last = i === 2;
           const from = last ? foot * (1 - setup.joined) : foot;
           const height = last ? tall + (setup.tall - tall) * setup.joined : tall * (1 - setup.joined);
@@ -246,7 +246,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
           holder.position.y = from;
           holder.scale.y = Math.max(height, 1e-4) / tall;
           holder.visible = height > 0.001;
-          poured[i]!.uniforms.uShape.value.set(cut, from, Math.max(height, 1e-4), last ? 1 : 0);
+          poured[i]!.uniforms.uShape.value.set(cut, from, Math.max(height, 1e-4), top);
           pourBlocks[i as 0 | 1 | 2].set(cut, y + from, y + from + height, holder.visible ? 1 : 0);
         });
         quartz.visible = setup.joined < 0.02;
