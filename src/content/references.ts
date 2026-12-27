@@ -5,7 +5,14 @@ export interface ReferencesText {
   lead: string;
   figures: { listed: string; completed: string; ongoing: string };
   featured: { title: string; hint: string };
-  plan: { title: string; text: string; hint: string };
+  plan: {
+    title: string;
+    text: string;
+    /** Shown once the plan can be touched. */
+    hint: string;
+    surface: string;
+    back: string;
+  };
   list: {
     title: string;
     search: string;
@@ -76,8 +83,10 @@ export const referencesText: Record<Locale, ReferencesText> = {
     featured: { title: "Öne çıkan projeler", hint: "Yana kaydırın" },
     plan: {
       title: "Bütün zeminler, tek planda",
-      text: "Her plak listedeki bir proje. Büyüklüğü, listede yazan alanıyla orantılı. Bir plağa dokunun, projeyi açın.",
-      hint: "Bir tür seçin, plaklar öne çıksın.",
+      text: "Her plak listedeki bir proje. Büyüklüğü, listede yazan alanıyla orantılı.",
+      hint: "Zeminde bir alan türü seçin, sonra bir plağa dokunup projesini açın.",
+      surface: "Bütün zeminlerin 3B planı. Sürükleyerek veya ok tuşlarıyla çevirin.",
+      back: "Bütün plan",
     },
     list: {
       title: "Tüm referanslarımız",
@@ -130,8 +139,10 @@ export const referencesText: Record<Locale, ReferencesText> = {
     featured: { title: "Selected projects", hint: "Swipe sideways" },
     plan: {
       title: "Every floor, on one plan",
-      text: "Each slab is one project in the list, as large as the area given there. Tap a slab to open its project.",
-      hint: "Pick a kind of site and its slabs come forward.",
+      text: "Each slab is one project in the list, as large as the area given there.",
+      hint: "Pick a kind of site on the floor, then tap a slab to open its project.",
+      surface: "3D plan of all floors. Drag it or use the arrow keys to turn it.",
+      back: "Whole plan",
     },
     list: {
       title: "All our references",
@@ -184,8 +195,10 @@ export const referencesText: Record<Locale, ReferencesText> = {
     featured: { title: "مشاريع مختارة", hint: "اسحب جانباً" },
     plan: {
       title: "كل الأرضيات على مخطط واحد",
-      text: "كل بلاطة مشروع في القائمة، وحجمها بحسب المساحة المذكورة فيها. المس بلاطة لفتح مشروعها.",
-      hint: "اختر نوع الموقع لتبرز بلاطاته.",
+      text: "كل بلاطة مشروع في القائمة، وحجمها بحسب المساحة المذكورة فيها.",
+      hint: "اختر نوع الموقع على الأرضية، ثم المس بلاطة لفتح مشروعها.",
+      surface: "مخطط ثلاثي الأبعاد لجميع الأرضيات. اسحبه أو استخدم مفاتيح الأسهم لتدويره.",
+      back: "المخطط كاملاً",
     },
     list: {
       title: "جميع مراجعنا",

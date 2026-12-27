@@ -7,6 +7,7 @@ import { search } from "@/lib/project-search";
 import type { Locale } from "@/lib/routes";
 import { Featured, type FeaturedProject } from "./featured";
 import { Filters } from "./filters";
+import { FloorPlan } from "./floor-plan";
 import { ProjectList } from "./project-list";
 import { ProjectSheet } from "./project-sheet";
 import { useExplorer } from "./use-explorer";
@@ -21,7 +22,7 @@ export interface ExplorerProps {
   contact: string;
 }
 
-/** All references: the pictured ones, the list with its search, and every project in detail. */
+/** All references: the pictured ones, all floors on one plan, the list with its search, and every project in detail. */
 export function Explorer({ locale, text, kinds, featured, systems, contact }: ExplorerProps) {
   const { picks, pick, open, show, close } = useExplorer();
   const found = useMemo(() => search(picks), [picks]);
@@ -32,6 +33,17 @@ export function Explorer({ locale, text, kinds, featured, systems, contact }: Ex
   return (
     <>
       <Featured locale={locale} text={{ ...text.featured, previous: text.sheet.previous, next: text.sheet.next }} items={featured} onOpen={show} />
+      <FloorPlan
+        locale={locale}
+        text={text.plan}
+        count={text.list.found}
+        kinds={kinds}
+        picks={picks}
+        pick={pick}
+        found={found}
+        open={open}
+        onOpen={show}
+      />
       <Filters locale={locale} text={text.list} kinds={kinds} systems={systems} picks={picks} pick={pick} found={found.length} />
       <ProjectList locale={locale} text={text.list} kinds={kinds} projects={found} picks={picks} pick={pick} onOpen={show} />
       <ProjectSheet

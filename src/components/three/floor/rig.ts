@@ -55,7 +55,11 @@ export class Rig {
   /** -1 to 1 while the section scrolls past. Tips the camera a little. */
   lean = 0;
 
-  constructor(start: View) {
+  /** `range` is how close and how far away a hand may bring the camera. */
+  constructor(
+    start: View,
+    private readonly range: readonly [near: number, far: number] = DISTANCE,
+  ) {
     this.at = { ...start };
     this.goal = { ...start };
     this.rail = { ...start };
@@ -143,7 +147,7 @@ export class Rig {
     if (!this.zoomed) this.goal.dist = this.at.dist;
     this.zoomed = true;
     this.frame_.pace = this.frame_.goal = paces.hand;
-    this.goal.dist = MathUtils.clamp(this.goal.dist * factor, ...DISTANCE);
+    this.goal.dist = MathUtils.clamp(this.goal.dist * factor, ...this.range);
   }
 
   /** Lets go. The last movement carries on for a moment. */

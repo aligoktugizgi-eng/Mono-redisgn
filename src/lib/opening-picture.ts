@@ -13,6 +13,7 @@ type Sizes = Record<"wide" | "tall", readonly [number, number]>;
 const hall: Sizes = { wide: [1920, 1080], tall: [960, 1440] };
 const system: Sizes = { wide: [2400, 1400], tall: [1200, 2000] };
 const scene: Sizes = { wide: [1600, 933], tall: [800, 1333] };
+const plan: Sizes = { wide: [1920, 1200], tall: [900, 1700] };
 
 export type Framing = Record<"wide" | "tall", ReturnType<typeof getImageProps>["props"]>;
 
@@ -37,3 +38,6 @@ export function openingPhoto(name: string): Framing {
 /** The pictures that follow it in a film, counted from 1. In the film of all systems, these are the ones their pages open with. */
 export const scenePicture = (film: SystemId | "range", at: number) =>
   film === "range" ? framed(systemIds[at - 1] ?? systemIds[0], system, false) : framed(`${film}-${at}`, scene, false);
+
+/** All floors in the list on one plan, on the references page. */
+export const planPicture = () => framed("plan", plan, false);

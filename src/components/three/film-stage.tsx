@@ -12,13 +12,15 @@ interface FilmStageProps {
   still?: ReactNode;
   /** The last picture of a film that plays by itself. Takes over where it cannot run live. */
   end?: ReactNode;
+  /** Whether wide screens show it mirrored in Arabic, like the picture below it. */
+  mirror?: boolean;
 }
 
 /**
  * Live 3D layer over the opening picture of a page. Nothing is downloaded until the page has
  * finished loading, and it is absolutely placed, so it cannot shift the layout.
  */
-export function FilmStage({ children, still, end }: FilmStageProps) {
+export function FilmStage({ children, still, end, mirror = true }: FilmStageProps) {
   /** Undefined until it has been decided. */
   const [quality, setQuality] = useState<Quality | null>();
   const [flip, setFlip] = useState(false);
@@ -33,7 +35,7 @@ export function FilmStage({ children, still, end }: FilmStageProps) {
     let turning = 0;
     const start = () => {
       const run = () => {
-        setFlip(document.documentElement.dir === "rtl" && window.matchMedia("(orientation: landscape)").matches);
+        setFlip(mirror && document.documentElement.dir === "rtl" && window.matchMedia("(orientation: landscape)").matches);
         // These scenes are all movement, so visitors who prefer less of it keep the picture.
         setQuality(prefersReducedMotion() ? null : detectQuality());
       };
@@ -50,7 +52,7 @@ export function FilmStage({ children, still, end }: FilmStageProps) {
       if ("cancelIdleCallback" in window) window.cancelIdleCallback(idle);
       else clearTimeout(idle);
     };
-  }, []);
+  }, [mirror]);
 
   useEffect(() => {
     if (ready || midway) return;
@@ -77,7 +79,8 @@ export function FilmStage({ children, still, end }: FilmStageProps) {
           data-hero-3d={ready ? "ready" : "loading"}
           onTransitionEnd={() => setCovered(ready)}
           className={clsx(
-            "absolute inset-0 transition-opacity duration-1000 rtl:landscape:-scale-x-100",
+            "absolute inset-0 transition-opacity duration-1000",
+            mirror && "rtl:landscape:-scale-x-100",
             ready ? "opacity-100" : "opacity-0",
           )}
         >

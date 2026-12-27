@@ -1,0 +1,124 @@
+"use client";
+
+import { useTexture } from "@react-three/drei";
+import { useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
+import type { FloorPlan, Plot } from "@/lib/floor-plan";
+import { gsap, ScrollTrigger, scrollMotionOk, useGSAP } from "@/lib/gsap";
+import type { Category, Project } from "@/lib/projects";
+import { FilmCanvas, useFilm, type FilmProps, type ReelProps } from "../film";
+import { Plan } from "./plan";
+
+export interface PlanSceneProps extends FilmProps {
+  plan: FloorPlan;
+  kinds: Record<Category, string>;
+  areaOf: (project: Project) => string;
+  /** The projects that stand out, by their number, and the part of the plan they lie in. Null for all. */
+  picked: ReadonlySet<number> | null;
+  frame: Plot | null;
+  /** Slabs that are lifted a little, by their place in the plan. */
+  lifted: readonly number[];
+  /** Undefined until the section is in view. "late" if it was before the scene was ready: then nothing is laid anew. */
+  entered?: "now" | "late";
+  /** Whatever the texts over the picture take from it. */
+  words: RefObject<HTMLElement | null>;
+  /** Stands above the lifted slabs. */
+  note: RefObject<HTMLElement | null>;
+  onHover: (slab: number | null) => void;
+  onTap: (slab: number) => void;
+}
+
+const files = { low: "/textures/floor-polished-sm.webp", high: "/textures/floor-polished.webp" };
+
+function Floor({ reel, ...props }: Omit<PlanSceneProps, keyof FilmProps> & { reel: ReelProps }) {
+  const { plan, kinds, areaOf, picked, frame, lifted, entered, words, note } = props;
+  const { gl, size, invalidate } = useThree();
+  const [stone, ripple] = useTexture([files[reel.quality], "/textures/floor-resin.webp"]);
+  const film = useMemo(() => {
+    const rtl = document.documentElement.dir === "rtl";
+    return new Plan(gl, { stone: stone!, ripple: ripple! }, plan, reel.quality, rtl ? -1 : 1);
+  }, [gl, stone, ripple, plan, reel.quality]);
+  useFilm(film, reel);
+
+  const latest = useRef(props);
+  useEffect(() => {
+    latest.current = props;
+  });
+  useEffect(() => {
+    film.onHover = (slab) => latest.current.onHover(slab);
+    film.onTap = (slab) => latest.current.onTap(slab);
+  }, [film]);
+
+  // Letters are painted once their font has arrived.
+  useEffect(() => {
+    let current = true;
+    const family = getComputedStyle(document.body).fontFamily;
+    const sample = Object.values(kinds).join("");
+    Promise.allSettled([600, 500].map((weight) => document.fonts.load(`${weight} 20px ${family}`, `${sample}0ışğüöçİ`))).then(() => {
+      if (!current) return;
+      film.letter(kinds, { family, rtl: document.documentElement.dir === "rtl", area: areaOf });
+      invalidate();
+    });
+    return () => {
+      current = false;
+    };
+  }, [film, kinds, areaOf, invalidate]);
+
+  useEffect(() => {
+    if (entered) film.enter(entered === "late");
+    invalidate();
+  }, [film, entered, invalidate]);
+  useEffect(() => {
+    film.pick(picked, frame);
+    invalidate();
+  }, [film, picked, frame, invalidate]);
+  useEffect(() => {
+    film.hover(lifted);
+    invalidate();
+  }, [film, lifted, invalidate]);
+
+  // On upright screens the texts stand above the floor. On wide ones they fill the corner that its slant leaves free.
+  useEffect(() => {
+    const upright = size.width < size.height * 0.95;
+    const text = words.current ? (words.current.offsetTop + words.current.offsetHeight) / size.height : 0.2;
+    film.leave(upright ? { top: text + 0.03, bottom: 0.05, side: 0.05, words: 0 } : { top: 0.13, bottom: 0.11, side: 0.045, words: 0.14 });
+    invalidate();
+  }, [film, size, words, invalidate]);
+
+  // The note follows its slab, in front of whatever the camera does.
+  useEffect(() => {
+    film.onFrame = () => {
+      const element = note.current;
+      const { lifted } = latest.current;
+      if (!element || !lifted.length) return;
+      const [x, y] = film.above(lifted);
+      const half = element.offsetWidth / 2 + 12;
+      const left = Math.min(Math.max(x * size.width, half), size.width - half);
+      const top = Math.max(y * size.height, element.offsetHeight + 12);
+      element.style.translate = `calc(${left.toFixed(1)}px - 50%) calc(${top.toFixed(1)}px - 100%)`;
+    };
+  }, [film, note, size]);
+
+  // The camera tips slightly as the section travels up the screen.
+  useGSAP(
+    () => {
+      gsap.matchMedia().add(scrollMotionOk, () => {
+        ScrollTrigger.create({
+          trigger: gl.domElement,
+          start: "top bottom",
+          end: "bottom top",
+          onUpdate: ({ progress }) => {
+            film.rig.lean = progress * 2 - 1;
+            invalidate();
+          },
+        });
+      });
+    },
+    { dependencies: [film] },
+  );
+  return null;
+}
+
+export default function PlanScene({ quality, flip, onReady, onLost, ...props }: PlanSceneProps) {
+  return <FilmCanvas {...{ quality, flip, onReady, onLost }}>{(reel) => <Floor {...props} reel={reel} />}</FilmCanvas>;
+}
