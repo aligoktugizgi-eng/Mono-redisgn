@@ -90,6 +90,8 @@ function hall(at: [number, number, number], to: [number, number, number], fov: n
   // The slab it would mirror is out of reach.
   floor.ground.uLayer.value.y = 60;
   floor.shared.uPower.value = 0.75;
+  // Under the model the lamps are only a trace on the ground. Here they are all there is to see.
+  floor.shared.uTubes.value.setScalar(1.91);
   floor.shared.uRig.value.set(1, 0);
   camera.fov = fov;
   camera.zoom = 1;
