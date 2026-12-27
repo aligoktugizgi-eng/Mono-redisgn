@@ -92,6 +92,8 @@ const defocus = /* glsl */ `
   }
 `;
 
+/** Many exposures show more of a texture than one does, so scenes read theirs one level finer meanwhile. */
+export const FINER = -1;
 /** Exposures that make up a picture at rest, a power of two. */
 const EXPOSURES = 64;
 /** The finer picture starts to show after so many of them, and has taken over after so many. */
@@ -197,8 +199,8 @@ const together = /* glsl */ `
         vec4 s = texelFetch( uSoft, clamp( middle + step_, ivec2( 0 ), textureSize( uSoft, 0 ) - 1 ), 0 );
         // Nearly the same for all nine, which evens out the pattern of the spiral.
         vec2 share = mix( vec2( 0.6 ), 0.7 + off * vec2( step_ ), vec2( step_ * step_ ) );
-        // Strictly so along sharp outlines. Blurred ones have run into each other already.
-        float strict = mix( 12.0, 0.5, smoothstep( 0.8, 3.0, min( s.a, own ) ) );
+        // Strictly so along sharp outlines. Both sides of a blurred one run into each other.
+        float strict = mix( 12.0, 0.05, smoothstep( 0.4, 1.2, min( s.a, own ) ) );
         float w = share.x * share.y * ( exp2( -strict * abs( s.a - own ) ) + 1e-5 );
         soft += s * w;
         weight += w;
@@ -207,7 +209,7 @@ const together = /* glsl */ `
       // Right next to the outline of something sharp, or nearly so, the sharp picture already holds a fine mix of both sides.
       if ( open > 0.0 && disc > 0.35 ) {
         float next = min( min( discAt( 1.0, 0.0 ), discAt( -1.0, 0.0 ) ), min( discAt( 0.0, 1.0 ), discAt( 0.0, -1.0 ) ) );
-        if ( next < disc - 0.25 ) open *= smoothstep( 1.0, 3.0, max( abs( next ), 2.0 * smear ) );
+        if ( next < disc - 0.25 ) open *= smoothstep( 0.3, 1.2, max( abs( next ), 2.0 * smear ) );
       }
       colour = mix( colour, soft.rgb / weight, open );
     }
@@ -653,9 +655,10 @@ export class Lens {
    * Goes on with a picture that stands still, as a long exposure does: each time the scene is seen through another spot
    * of the lens and a fraction of a pixel to the side, and all that light adds up. Blur then falls behind outlines as it
    * does in a camera, and fine detail no longer flickers. Meant to be called once per frame in place of `render`, for as
-   * long as it returns true. `ahead` draws what the scene itself needs first, such as what shows in a mirror.
+   * long as it returns true. `ahead` draws what the scene itself needs first, such as what shows in a mirror, and is
+   * told which exposure it is for.
    */
-  refine(scene: Scene, camera: PerspectiveCamera, focus: Optics, seconds: number, ahead?: () => void) {
+  refine(scene: Scene, camera: PerspectiveCamera, focus: Optics, seconds: number, ahead?: (exposure: number) => void) {
     const { gl, shot, sum, add, print } = this;
     const more = this.taken < EXPOSURES;
     const clears = gl.autoClear;
@@ -673,7 +676,7 @@ export class Lens {
       elements[9]! -= (up * y) / focus.distance + (aside(0.569840291) * 2) / shot.height;
       elements[12]! -= across * x;
       elements[13]! -= up * y;
-      ahead?.();
+      ahead?.(this.taken);
       gl.setRenderTarget(shot);
       gl.render(scene, camera);
       camera.projectionMatrix.copy(whole);

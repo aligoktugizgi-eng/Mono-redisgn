@@ -18,6 +18,8 @@ export interface Film {
   /** Moves on by a frame. True while the camera is still travelling. */
   step: (seconds: number) => boolean;
   draw: () => void;
+  /** Goes on with a picture that stands still, see `Lens.refine`. True for as long as it gets any finer. */
+  refine?: () => boolean;
   /** 0 to 1 while nobody moves. Whatever drifts settles towards the end, so the last picture does not freeze. */
   calm: number;
   /** How far the camera has come from its opening shot, in scenes. The text of the page keeps step with it. */
@@ -153,10 +155,12 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
     const travelling = film.step(seconds);
     state.still = travelling ? 0 : state.still + seconds;
     film.calm = state.still / rest;
-    film.draw();
+    let more = state.still < rest;
+    if (!more && film.refine && state.frames > 2) more = film.refine();
+    else film.draw();
     onAway(film.away);
     if (state.frames === 2) latest.current[shows(gl) ? "onReady" : "onLost"]();
-    if (state.still < rest) invalidate();
+    if (more) invalidate();
   }, 1);
 }
 

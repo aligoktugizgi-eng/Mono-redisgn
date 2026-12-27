@@ -403,6 +403,8 @@ export interface GroundUniforms {
   uFrame: IUniform<Vector4>;
   /** Share of the height of the picture that a metre fills, a metre away. */
   uZoom: IUniform<number>;
+  /** Turns the pattern in which the mirror image is blurred, so that it evens out over many exposures. */
+  uTurn: IUniform<number>;
   uSpan: IUniform<number>;
   uMap: IUniform<Texture | null>;
 }
@@ -433,6 +435,7 @@ export const groundMaterial = (shared: Shared, scene: Things, { skin, open, resi
     uniform highp sampler2D uDeep;
     uniform vec4 uFrame;
     uniform float uZoom;
+    uniform float uTurn;
     varying vec3 vWorld;
     ${trowel}
 
@@ -471,7 +474,7 @@ export const groundMaterial = (shared: Shared, scene: Things, { skin, open, resi
       body *= 0.72 + 0.56 * broad.b;
       if ( kind.y > 0.0 ) {
         vec2 plan = mat2( 0.82, 0.57, -0.57, 0.82 ) * at / ( 2.0 * HALF ) + 0.5;
-        vec3 stone = mix( texture2D( uSkin, plan ).rgb, texture2D( uOpen, plan ).rgb, kind.z );
+        vec3 stone = mix( read( uSkin, plan ).rgb, read( uOpen, plan ).rgb, kind.z );
         stone *= 0.62 + 0.55 * stone.g;
         stone = mix( stone, stone * stone * 1.7 + stone * 0.22, 1.0 - smoothstep( 0.12, 0.5, kind.x ) );
         body = mix( body, stone, kind.y );
@@ -500,7 +503,7 @@ export const groundMaterial = (shared: Shared, scene: Things, { skin, open, resi
       float deep = 0.0;
       float found = 0.0;
       for ( int i = 0; i < 6; i ++ ) {
-        float turn = ( float( i ) + dither ) * 2.39996323;
+        float turn = ( float( i ) + dither ) * 2.39996323 + uTurn;
         vec2 to = vec2( cos( turn ) * 0.35, sin( turn ) ) * sqrt( ( float( i ) + 0.5 ) / 6.0 ) * spread * 1.2 * lens_ / own;
         float z = texture2D( uDeep, here + to ).r;
         if ( z >= 1.0 ) continue;
@@ -514,7 +517,7 @@ export const groundMaterial = (shared: Shared, scene: Things, { skin, open, resi
         vec2 wide = vec2( max( facing, 0.3 ), 1.0 ) * spread * deep * lens_ / ( own + deep );
         float lod = max( log2( wide.y * float( textureSize( uMirror, 0 ).y ) / sqrt( float( TAPS ) ) * 1.8 ), 0.0 );
         for ( int i = 0; i < TAPS; i ++ ) {
-          float turn = ( float( i ) + dither ) * 2.39996323;
+          float turn = ( float( i ) + dither ) * 2.39996323 + uTurn;
           image += textureLod( uMirror, here + vec2( cos( turn ), sin( turn ) ) * sqrt( ( float( i ) + 0.5 ) / float( TAPS ) ) * wide, lod );
         }
         image /= float( TAPS );

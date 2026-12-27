@@ -33,7 +33,7 @@ import type { Film } from "../film";
 import type { Shared } from "../floor/materials";
 import { connectHands, Rig, type View } from "../floor/rig";
 import { systems } from "../floor/systems";
-import { compilePass, Lens, paint, type Optics } from "../lens";
+import { compilePass, FINER, Lens, type Optics, paint } from "../lens";
 import { groundMaterial, lightMaterial, rubberMaterial, type GroundUniforms, type Look, type Pictures, type Things } from "./materials";
 import { POINTS, SLICES } from "./rubber";
 import { World, type Thing } from "./world";
@@ -60,8 +60,13 @@ const range = [3.4, 10.5] as const;
 const spreading = { lasts: 2.1, far: 7.5 };
 /** How far from the middle the ring may go, on a wide stage and on a narrow one. */
 const reach = { wide: 1.6, narrow: 0.94 };
-/** How high an unseen hand lifts things, how long it takes, and when it lets go, in seconds. */
-const showing = { height: { ring: 1.22 }, lasts: 1.15, holds: 0.22 };
+/**
+ * How high an unseen hand lifts the ring, how far in front of the middle it lets go, in metres, how long the way takes
+ * and how long it waits up there, in seconds. Let go there, the ring tips over backwards and comes to lie in the middle.
+ */
+const showing = { height: 1.22, before: 0.2, lasts: 1.15, holds: 0.22 };
+/** Meanwhile the camera looks up after it, by so many metres, and steps back a little. */
+const following = { up: 0.2, back: 1.12 };
 /** The visitor sees what can be done if nobody has touched anything for this long, in seconds. */
 const HINT = 2.6;
 /** Each thing has an unseen hand of its own. Those of visitors are numbered from 0. */
@@ -130,7 +135,7 @@ export class Bench implements Film {
   /** What happens later in the entrance, by the seconds until then. */
   private later: { after: number; act: () => void }[] = [];
   /** What unseen hands are lifting, from where, and for how long already. */
-  private readonly shows = new Map<Thing, { from: Vector3; time: number }>();
+  private readonly shows = new Map<Thing, { from: Vector3; to: Vector3; time: number }>();
   private idle = 0;
   private touched = false;
   private spread = -1;
@@ -174,6 +179,7 @@ export class Bench implements Film {
       uDeep: { value: this.mirror.depthTexture },
       uFrame: { value: new Vector4(4, 4, this.camera.near, this.camera.far) },
       uZoom: { value: 1 },
+      uTurn: { value: 0 },
       uSpan: things.uSpan,
       uMap: things.uMap,
     };
@@ -185,7 +191,7 @@ export class Bench implements Film {
     scene.add(this.ring, this.ground);
     this.things.uGround.value = sentUp(look);
 
-    this.lens = new Lens(gl, { page: new Color(PAGE), taps: set.taps, reach: set.reach });
+    this.lens = new Lens(gl, { page: new Color(PAGE), taps: set.taps, reach: set.reach, rests: true });
     this.rig = new Rig({ ...views.wide, ...views.start }, range);
     this.lay();
     this.world.onLand = (_, x, z, speed) => {
@@ -229,15 +235,16 @@ export class Bench implements Film {
 
   /** An unseen hand picks the ring up, takes it high and lets go. */
   lift(thing: Thing) {
-    const { world, camera, shows } = this;
+    const { world, camera, shows, rig, home } = this;
     if (!this.entered || this.later.length || shows.has(thing) || [...this.held.keys()].some((hand) => world.holding(hand) === thing)) return;
-    const from = new Vector3();
-    // Its far side from the middle of the stage, seen from here, so it is pulled long before it leaves the floor.
-    way.setFromMatrixColumn(camera.matrixWorld, 0);
+    // By its far side, so it rises facing the camera, like the ring of the logo.
+    way.setFromMatrixColumn(camera.matrixWorld, 2).setY(0).normalize();
     const slice = world.ring.slices.reduce((best, next) => (next.at.dot(way) < best.at.dot(way) ? next : best));
-    from.copy(slice.at).addScaledVector(up, slice.radius * 0.7);
+    const from = slice.at.clone().addScaledVector(up, slice.radius * 0.7);
+    const to = new Vector3(0, from.y + showing.height, 0).addScaledVector(way, showing.before);
     world.take(unseen[thing], from);
-    shows.set(thing, { from, time: 0 });
+    shows.set(thing, { from, to, time: 0 });
+    if (!rig.zooms) rig.reframe({ ...home, y: home.y + following.up, dist: home.dist * following.back });
   }
 
   /** The floor takes on another finish. The ring hops, and the new floor spreads from where it lands. */
@@ -309,7 +316,10 @@ export class Bench implements Film {
 
   /** An unseen hand lets go. */
   private stop(thing: Thing) {
-    if (this.shows.delete(thing)) this.world.drop(unseen[thing]);
+    if (this.shows.delete(thing)) {
+      this.world.drop(unseen[thing]);
+      if (!this.rig.zooms) this.rig.reframe(this.home);
+    }
     this.idle = 0;
   }
 
@@ -469,15 +479,10 @@ export class Bench implements Film {
 
   /** Moves the unseen hands along their ways. */
   private lead(seconds: number) {
-    const { lasts, holds, height } = showing;
+    const { lasts, holds } = showing;
     for (const [thing, show] of this.shows) {
       show.time += seconds;
-      const share = MathUtils.smootherstep(show.time / lasts, 0, 1);
-      // A little towards the middle of the stage, so nothing lands outside.
-      const inwards = 1 - (thing === "ring" ? 0.12 : 0.35) * share;
-      spot.copy(show.from).multiply(way.set(inwards, 1, inwards));
-      spot.y += height[thing] * share;
-      this.world.move(unseen[thing], spot);
+      this.world.move(unseen[thing], spot.lerpVectors(show.from, show.to, MathUtils.smootherstep(show.time / lasts, 0, 1)));
       if (show.time > lasts + holds) this.stop(thing);
     }
   }
@@ -521,9 +526,25 @@ export class Bench implements Film {
   }
 
   draw() {
-    const { gl, scene, camera, ground, things, mirror, map, light, lens, optics } = this;
-    paint(gl, light, map);
-    // Once upside down, for the floor to mirror.
+    paint(this.gl, this.light, this.map);
+    this.mirrored();
+    this.lens.render(this.scene, this.camera, this.optics, this.time);
+  }
+
+  refine() {
+    const { shared, own } = this;
+    shared.uFine.value = FINER;
+    const more = this.lens.refine(this.scene, this.camera, this.optics, this.time, (exposure) => {
+      own.uTurn.value = exposure * 2.1;
+      this.mirrored();
+    });
+    shared.uFine.value = own.uTurn.value = 0;
+    return more;
+  }
+
+  /** Draws the stage once upside down, for the floor to mirror. */
+  private mirrored() {
+    const { gl, scene, camera, ground, things, mirror } = this;
     things.uFlip.value = -1;
     ground.visible = false;
     gl.setRenderTarget(mirror);
@@ -532,7 +553,6 @@ export class Bench implements Film {
     gl.render(scene, camera);
     things.uFlip.value = 1;
     ground.visible = true;
-    lens.render(scene, camera, optics, this.time);
   }
 
   dispose() {

@@ -30,6 +30,8 @@ const fit = (n: number) => (2 + Math.cos((2 * Math.PI) / n)) / 3;
 /** What each of three neighbours adds to the spline next to the middle one. */
 const weights = [1 / 6, 2 / 3, 1 / 6] as const;
 
+const [along, across, upright, one, other] = Array.from({ length: 5 }, () => new Vector3()) as [Vector3, Vector3, Vector3, Vector3, Vector3];
+
 /**
  * An elastic ring, built from small tetrahedra that behave like rubber: they resist stretching a little and
  * losing volume a lot, so whatever is pulled long gets thin. "Stable Neo-Hookean Materials", Macklin and Müller, 2021.
@@ -61,6 +63,8 @@ export class Rubber {
   /** How many places touch the floor. */
   touching = 0;
   private odd = false;
+  /** Its centre of mass at rest. It lies towards the strong side. */
+  private readonly heart = new Vector3();
 
   constructor() {
     const { rest, light, around, share, ease } = this;
@@ -107,7 +111,10 @@ export class Rubber {
       for (const id of ids) lumps[id]! += volume / 4;
       this.mass += volume;
     }
-    for (let n = 0; n < COUNT; n++) light[n] = 1 / lumps[n]!;
+    for (let n = 0; n < COUNT; n++) {
+      light[n] = 1 / lumps[n]!;
+      this.heart.addScaledVector(corner(n), lumps[n]! / this.mass);
+    }
 
     for (let k = 0; k < 9; k++) share[k] = weights[Math.floor(k / 3)]! * weights[k % 3]!;
     for (let i = 0; i < SLICES; i++) {
@@ -274,6 +281,43 @@ export class Rubber {
         at[c]! += cx * push * lc; at[c + 1]! += cy * push * lc; at[c + 2]! += cz * push * lc;
         at[d]! += dx * push * ld; at[d + 1]! += dy * push * ld; at[d + 2]! += dz * push * ld;
       }
+    }
+  }
+
+  /**
+   * Rubber remembers its shape and creeps back into it, by `share` of the way. This moves places without giving them
+   * any speed, so wobbles die away and nothing starts to swing.
+   */
+  recall(share: number) {
+    const { at, was, rest, light, mass, heart } = this;
+    // How the ring is turned as a whole, from where its slices lie.
+    along.set(0, 0, 0);
+    across.set(0, 0, 0);
+    for (let i = 0; i < SLICES; i++) {
+      const a = (i / SLICES) * 2 * Math.PI;
+      this.core(i, one);
+      along.addScaledVector(one, Math.cos(a));
+      across.addScaledVector(one, Math.sin(a));
+    }
+    one.addVectors(along.normalize(), across.normalize()).normalize();
+    other.subVectors(along, across).normalize();
+    along.addVectors(one, other).multiplyScalar(Math.SQRT1_2);
+    across.subVectors(one, other).multiplyScalar(Math.SQRT1_2);
+    upright.crossVectors(across, along);
+
+    const middle = one.set(0, 0, 0);
+    for (let n = 0; n < COUNT; n++) middle.addScaledVector(other.fromArray(at, n * 3), 1 / (light[n]! * mass));
+    for (let n = 0; n < COUNT; n++) {
+      const k = n * 3;
+      other.copy(middle);
+      other.addScaledVector(along, rest[k]! - heart.x).addScaledVector(upright, rest[k + 1]! - heart.y).addScaledVector(across, rest[k + 2]! - heart.z);
+      const [x, y, z] = [(other.x - at[k]!) * share, (other.y - at[k + 1]!) * share, (other.z - at[k + 2]!) * share];
+      at[k]! += x;
+      at[k + 1]! += y;
+      at[k + 2]! += z;
+      was[k]! += x;
+      was[k + 1]! += y;
+      was[k + 2]! += z;
     }
   }
 

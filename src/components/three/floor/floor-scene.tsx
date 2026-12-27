@@ -6,7 +6,7 @@ import { Color, CustomToneMapping, MathUtils, Raycaster, Vector2, Vector3, type 
 import type { SystemId } from "@/lib/floor-systems";
 import { gsap, ScrollTrigger, scrollMotionOk, useGSAP } from "@/lib/gsap";
 import type { Quality } from "@/lib/three-support";
-import { Lens } from "../lens";
+import { FINER, Lens } from "../lens";
 import { Pace } from "../pace";
 import { shows, watch } from "../safety";
 import { Director } from "./director";
@@ -22,9 +22,6 @@ const settings = {
   low: { dpr: [1.5, 2.25], taps: 30, reach: 4, dust: 70 },
   high: { dpr: [2, 2], taps: 40, reach: 5, dust: 150 },
 } as const satisfies Record<Quality, object>;
-
-/** Many exposures show more of a texture than one does, so they read it one level finer. */
-const FINER = -1;
 
 /** How close to the side of the panel the line to the list may start, in pixels. */
 const EDGE = 56;

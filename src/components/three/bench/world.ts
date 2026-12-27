@@ -9,6 +9,8 @@ const GRAVITY = 9.81;
 const GRIP = 0.85;
 /** Seconds it takes to fall asleep once hardly anything moves. The last wobble fades meanwhile. */
 const REST = 0.9;
+/** How fast the ring creeps back into its shape on the floor, per second, and how many seconds that takes to set in. */
+const memory = { pace: 2.4, after: 1.2 };
 /** How eagerly the ring follows a hand, and how much of the swinging that takes away. */
 const pull = { pace: 17, drag: 0.55 };
 /** How far around a finger the ring is gripped, in metres. */
@@ -49,6 +51,8 @@ export class World {
   private quiet = 0;
   private asleep = false;
   private aloft = 0;
+  /** Seconds since the ring came down and was let go. */
+  private down = 0;
 
   /** Something hits the floor: where, how fast, and what. */
   onLand?: (thing: Thing, x: number, z: number, speed: number) => void;
@@ -159,6 +163,8 @@ export class World {
     this.apart();
     const before = ring.pace.y;
     ring.land(h, GRIP);
+    this.down = ring.touching && !this.busy ? this.down + h : 0;
+    if (this.down) ring.recall(memory.pace * Math.min(1, this.down / memory.after) * h);
     ring.settle(h, Math.exp(((-12 * this.quiet) / REST) * h));
 
     if (ring.touching === 0) this.aloft += h;

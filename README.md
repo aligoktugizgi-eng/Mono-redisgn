@@ -125,7 +125,8 @@ With reduced motion it stays interactive, but the camera does not travel. How th
 
 On the home page an elastic ring lies on a floor. Fingers or the mouse pick it up, stretch and throw it, and a button does
 the same for the keyboard. One of the four systems is the floor. The physics is our own (`world.ts`, `rubber.ts`). The ring is built from small tetrahedra that resist stretching a
-little and losing volume a lot, so whatever is pulled long gets thin. Beside the ring, a finger scrolls the page. The still picture comes from
+little and losing volume a lot, so whatever is pulled long gets thin. Lying on the floor it creeps back into its round
+shape (`recall`), so it never stays kinked. Beside the ring, a finger scrolls the page. The still picture comes from
 `node assets/bench/render-stills.mjs`.
 
 ## The cut-open building
@@ -164,6 +165,9 @@ On the pages for levelling, testing and maintenance, a laser goes down the same 
 renewed (`upkeep.ts`). The reflection of the lamps shows the difference.
 Visitors keep the still picture if they prefer reduced motion, save data, have little memory, lack WebGL 2 or get slow frames.
 All 3D pictures go through one lens, `lens.ts`: focus, glow, grain, and a shutter that smears what a fast camera passes.
+Where nothing moves any more, the floor viewer and the ring go on with the picture (`refine`): 64 exposures add up, each
+seen through another spot of the lens and a fraction of a pixel to the side. Blur then falls behind outlines as in a real
+camera, and edges come out clean. After that nothing is drawn until something moves again.
 `pace.ts` finds the sharpest picture each device can draw in time: more pixels while frames come on time, fewer when not.
 Drawing stops a while after the last movement and when the hero is off screen.
 
