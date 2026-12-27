@@ -9,7 +9,9 @@ gsap.defaults({ ease: "power3.out", duration: 1.1 });
 
 /** For gsap.matchMedia(): motion runs only for visitors who have not asked for less of it. */
 export const motionOk = "(prefers-reduced-motion: no-preference)";
-/** Movement tied to the scroll position is for mouse and trackpad. Touch scrolling stays native. */
-export const scrollMotionOk = `${motionOk} and (hover: hover) and (pointer: fine)`;
+/** Weighted scrolling is for mouse and trackpad. Touch screens keep their own, which is smoother there than any script. */
+export const wheelOk = `${motionOk} and (hover: hover) and (pointer: fine)`;
+/** Movement tied to the scroll position: also on tablets, but not on phones, which have little room for depth. */
+export const scrollMotionOk = `${wheelOk}, ${motionOk} and (min-width: 48rem) and (min-height: 40rem)`;
 
 export { gsap, ScrollTrigger, SplitText, useGSAP };

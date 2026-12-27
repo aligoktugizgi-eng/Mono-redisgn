@@ -29,6 +29,8 @@ export interface Film {
   hands?: (surface: HTMLElement, flip: boolean, wake: () => void) => () => void;
   /** Comes to rest on a scene, quickly and for good: the next page opens with that picture. */
   rest?: (scene: number) => void;
+  /** Seconds it goes on drawing after the last movement. Left out, it is as long as air keeps drifting. */
+  readonly lull?: number;
   /** What a pixel costs, compared with the hall on the home page. */
   readonly weight: number;
   dispose: () => void;
@@ -65,7 +67,8 @@ const settings = {
 /** Runs a film: size, mouse, scrolling and frames. */
 export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled, onRatio, onAway }: ReelProps) {
   const { gl, size, viewport, frameloop, invalidate } = useThree();
-  const { pixels, ratio, rest } = settings[quality];
+  const { pixels, ratio } = settings[quality];
+  const rest = film.lull ?? settings[quality].rest;
   useEffect(() => () => film.dispose(), [film]);
 
   const now = useRef({ frames: 0, still: 0 });
@@ -103,7 +106,7 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
       invalidate();
     };
     const onPointer = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
+      if (event.pointerType === "touch") return;
       film.steer({
         x: (event.clientX / window.innerWidth - 0.5) * (flip ? -1 : 1),
         y: event.clientY / window.innerHeight - 0.5,

@@ -279,7 +279,7 @@ export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands, flip 
   const onPointerMove = (event: PointerEvent) => {
     const from = pointers.get(event.pointerId);
     if (!from) {
-      if (event.pointerType === "mouse") hands.onHover(...place(event));
+      if (event.pointerType !== "touch") hands.onHover(...place(event));
       return;
     }
     const dx = event.clientX - from.x;

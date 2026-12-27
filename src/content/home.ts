@@ -1,7 +1,19 @@
+import type { Thing } from "@/components/three/bench/world";
 import type { Category } from "@/lib/projects";
 import type { Locale } from "@/lib/routes";
 
-interface HomeText {
+export interface HomeText {
+  /** The stage with things to pick up, see BenchStage. */
+  bench: {
+    title: string;
+    text: string;
+    surface: string;
+    hint: string;
+    lift: string;
+    things: Record<Thing, string>;
+    floors: string;
+    note: string;
+  };
   engineering: { title: string; text: string };
   areas: { title: string; items: { field: string; title: string; text: string; photo: string; category: Category }[]; projects: string };
   references: { title: string; text: string; action: string };
@@ -23,6 +35,16 @@ const areas = (items: [field: string, title: string, text: string][]) =>
 /** Texts of the home page of monoblok.com.tr, below its hero. */
 export const homeText: Record<Locale, HomeText> = {
   tr: {
+    bench: {
+      title: "Kaldırın. Esnetin. Bırakın.",
+      text: "Elastik bir halka, çelik bir bilye ve bir beton küp. Hepsi aynı zemine düşüyor.",
+      surface: "Zemin üzerinde elastik halka, çelik bilye ve beton küp bulunan 3D sahne. Bakış açısını ok tuşlarıyla, yakınlığı artı ve eksi tuşlarıyla değiştirin.",
+      hint: "Birini tutup kaldırın. Çevresine bakmak için boşluktan sürükleyin.",
+      lift: "Kaldırıp bırakın",
+      things: { ring: "Halka", ball: "Çelik bilye", cube: "Beton küp" },
+      floors: "Zemin sistemi",
+      note: "Sahne bir canlandırmadır, test sonucu değildir.",
+    },
     engineering: {
       title: "Monoblok, endüstriyel zeminleri yalnızca bir uygulama işi olarak değil, işletme performansını taşıyan altyapı olarak ele alır.",
       text: "Keşif, MonoDizayn, doğru malzeme seçimi, uygulama ve performans testleri aynı teknik zincirin parçalarıdır.",
@@ -45,6 +67,16 @@ export const homeText: Record<Locale, HomeText> = {
     partners: { title: "Distribütör olduğumuz firmalar", action: "Portföyün tamamı" },
   },
   en: {
+    bench: {
+      title: "Lift it. Stretch it. Let it go.",
+      text: "An elastic ring, a steel ball and a concrete cube. They all land on the same floor.",
+      surface: "3D scene with an elastic ring, a steel ball and a concrete cube on a floor. Look around with the arrow keys, move closer with plus and minus.",
+      hint: "Pick one up. Drag beside it to look around.",
+      lift: "Lift and drop",
+      things: { ring: "Ring", ball: "Steel ball", cube: "Concrete cube" },
+      floors: "Floor system",
+      note: "The scene is an illustration, not a test result.",
+    },
     engineering: {
       title: "Monoblok treats industrial floors as infrastructure that carries operational performance, not as a simple surface application.",
       text: "Survey, MonoDizayn, material selection, application and performance testing are managed as one technical chain.",
@@ -67,6 +99,16 @@ export const homeText: Record<Locale, HomeText> = {
     partners: { title: "Companies we distribute", action: "The whole portfolio" },
   },
   ar: {
+    bench: {
+      title: "ارفعه. مدّه. أفلته.",
+      text: "حلقة مرنة وكرة فولاذية ومكعب خرساني، تسقط كلها على الأرضية نفسها.",
+      surface: "مشهد ثلاثي الأبعاد فيه حلقة مرنة وكرة فولاذية ومكعب خرساني على أرضية. غيّر زاوية النظر بمفاتيح الأسهم والقرب بمفتاحي زائد وناقص.",
+      hint: "التقط أحدها. واسحب بجانبه لتغيير زاوية النظر.",
+      lift: "ارفع وأفلت",
+      things: { ring: "الحلقة", ball: "الكرة الفولاذية", cube: "المكعب الخرساني" },
+      floors: "نظام الأرضية",
+      note: "المشهد توضيحي وليس نتيجة اختبار.",
+    },
     engineering: {
       title: "تتعامل Monoblok مع الأرضيات الصناعية بوصفها بنية تحتية تحمل أداء التشغيل، لا مجرد تطبيق سطحي.",
       text: "تُدار المعاينة وMonoDizayn واختيار المواد والتنفيذ واختبارات الأداء كسلسلة تقنية واحدة.",

@@ -14,6 +14,7 @@ import { stars, systemIds, type FloorText, type SystemId } from "@/lib/floor-sys
 import { detectQuality, prefersReducedMotion, type Quality } from "@/lib/three-support";
 import { useConnector } from "./connector";
 import { fetchOpening } from "./fetch-opening";
+import { Sample } from "./sample";
 
 const FloorScene = dynamic(() => import("./floor-scene"), { ssr: false });
 
@@ -233,7 +234,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                     type="button"
                     aria-pressed={active}
                     onClick={() => pick(index)}
-                    onPointerEnter={(event) => event.pointerType === "mouse" && setOnList(index)}
+                    onPointerEnter={(event) => event.pointerType !== "touch" && setOnList(index)}
                     onPointerLeave={() => setOnList(-1)}
                     className={clsx(
                       "relative flex flex-col items-center gap-2.5 px-1 py-4 text-center transition-colors duration-300 focus-visible:outline-offset-[-4px]",
@@ -248,7 +249,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                         active ? "scale-x-100" : "scale-x-0",
                       )}
                     />
-                    <Sample system={system} row={index} />
+                    <Sample system={system} row={index} className="size-9 lg:size-11 laptop:size-10" />
                     <span className={clsx("text-small font-medium lg:hidden", active ? "text-soft" : "text-muted")}>{layer.short}</span>
                     {/* A new system brings new rows. The key restarts their entrance. */}
                     <span key={system} className="hidden animate-rise lg:block" style={{ animationDelay: `${index * 60}ms` }}>
@@ -351,18 +352,4 @@ function Stills({ system, alt, hidden }: { system: SystemId; alt: string; hidden
       )}
     />
   ));
-}
-
-/** A cut of the real material, from one sheet of sixteen. */
-function Sample({ system, row }: { system: SystemId; row: number }) {
-  const { length } = systemIds;
-  return (
-    <span
-      aria-hidden="true"
-      className="size-9 shrink-0 rounded-cut border border-line-strong bg-[url(/images/floor-samples.webp)] bg-[length:400%_400%] lg:size-11 laptop:size-10"
-      style={{
-        backgroundPosition: `${(row / 3) * 100}% ${(systemIds.indexOf(system) / (length - 1)) * 100}%`,
-      }}
-    />
-  );
 }

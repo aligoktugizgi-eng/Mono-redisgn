@@ -46,7 +46,7 @@ const things = /* glsl */ `
   uniform mat3 uTurn;
   uniform mat3 uSpun;
   /** What the resin of the ring swallows per metre. */
-  const vec3 SWALLOW = vec3( 13.0, 9.6, 6.4 );
+  const vec3 SWALLOW = vec3( 14.8, 13.6, 11.9 );
   /** Sizes of both lamps, seen from the stage. */
   const vec2 WIDE = vec2( 0.11, 0.17 );
   const vec3 UP = vec3( 0.0, 1.0, 0.0 );
@@ -207,7 +207,7 @@ const things = /* glsl */ `
             }
           }
           if ( most > 0.004 ) {
-            vec3 body = vec3( 0.0042, 0.0072, 0.0125 ) * lit( at, n ) * 1.6 + fresnel( 0.045, max( - dot( r, n ), 0.0 ) ) * hall( at, reflect( r, n ), 0.12, 1.0 );
+            vec3 body = vec3( 0.0046, 0.0064, 0.0095 ) * lit( at, n ) * 1.6 + fresnel( 0.045, max( - dot( r, n ), 0.0 ) ) * hall( at, reflect( r, n ), 0.12, 1.0 );
             light = mix( light, body, most );
           }
         }
@@ -216,6 +216,14 @@ const things = /* glsl */ `
       return light;
     }
   #endif
+`;
+
+/** A surface that curves away within a pixel reflects as if it were rougher. Without this, highlights along outlines break up into dots. */
+const steady = /* glsl */ `
+  float steady( float rough, vec3 n ) {
+    vec3 x = dFdx( n ), y = dFdy( n );
+    return sqrt( rough * rough + min( 0.45 * ( dot( x, x ) + dot( y, y ) ), 0.16 ) );
+  }
 `;
 
 const OWN = { floor: 0, ring: 1, ball: 2, cube: 3 };
@@ -228,7 +236,7 @@ const eye = /* glsl */ `
 
 function material(own: keyof typeof OWN, vertexShader: string, fragmentShader: string, uniforms: Record<string, IUniform>) {
   // Seen in the floor, things are inside out, so both sides are drawn.
-  return new ShaderMaterial({ defines: { OWN: OWN[own] }, uniforms, vertexShader, fragmentShader: things + eye + fragmentShader, side: DoubleSide });
+  return new ShaderMaterial({ defines: { OWN: OWN[own] }, uniforms, vertexShader, fragmentShader: things + eye + steady + fragmentShader, side: DoubleSide });
 }
 
 const solidVertex = /* glsl */ `
@@ -277,8 +285,8 @@ export const steelMaterial = (shared: Shared, scene: Things, { resin }: Pictures
       float cut = 1.0 - smoothstep( 0.75, 1.1, abs( across ) );
       vec3 n = normalize( g + south * ( ( fine.r - 0.5 ) * 0.014 * calm - clamp( across, -1.0, 1.0 ) * 0.85 * cut ) );
       float facing = max( dot( n, v ), 0.0 );
-      float rough = 0.085 + 0.07 * haze.b + 0.10 * cut;
-      vec3 metal = vec3( 0.50, 0.505, 0.51 );
+      float rough = steady( 0.15 + 0.09 * haze.b + 0.10 * cut, n );
+      vec3 metal = vec3( 0.47, 0.475, 0.485 );
       vec3 shine = metal + ( 1.0 - metal ) * pow( 1.0 - facing, 5.0 );
       vec3 r = reflect( -v, n );
       if ( dot( r, g ) < 0.0 ) r = reflect( r, g );
@@ -326,7 +334,7 @@ export function castMaterial(shared: Shared, scene: Things, { skin, skinDetail, 
       vec3 skin = wrapped( uSkin, q * 1.25, side );
       vec3 stone = wrapped( uOpen, q * 1.25, side );
       vec3 base = mix( skin * ( 0.86 + 0.3 * broad.b ), stone * 1.1, broken );
-      base *= 0.62 + 0.55 * base.g;
+      base *= 0.52 + 0.55 * base.g;
       vec2 slope = wrapped( uGrit, q * 1.25, side ).rg * 2.0 - 1.0;
       // Air caught against the mould leaves small round holes.
       vec2 flat_ = own.x * own.x > 0.5 ? vOwn.zy : own.y * own.y > 0.5 ? vOwn.xz : vOwn.xy;
@@ -450,7 +458,7 @@ export const rubberMaterial = (shared: Shared, scene: Things, { resin }: Picture
       vec3 broad = texture2D( uResin, vPlace * vec2( 2.0, 1.0 ) + 0.3 ).rgb;
       vec3 n = normalize( g + over * lean * 0.7 + ( over * ( broad.r - 0.5 ) + axis * ( broad.g - 0.5 ) ) * 0.012 + ( over * ( fine.r - 0.5 ) + axis * ( fine.g - 0.5 ) ) * 0.004 );
       float facing = max( dot( n, v ), 0.0 );
-      float rough = 0.10 + 0.05 * broad.b + 0.25 * groove;
+      float rough = steady( 0.10 + 0.05 * broad.b + 0.25 * groove, n );
 
       // Through the resin: bent on the way in, swallowed on its way, bent again on the way out.
       vec3 d = refract( -v, n, 0.667 );
@@ -465,13 +473,15 @@ export const rubberMaterial = (shared: Shared, scene: Things, { resin }: Picture
       // Light that enters on the lit side and scatters inside, further where the resin is thin.
       vec3 arrives = gathered( vWorld, normalize( n + g * 0.6 ), slice );
       vec3 behind = gathered( q, far, slice ) * exp( - SWALLOW * chord * 0.55 );
-      vec3 colour = vec3( 0.0030, 0.0052, 0.0098 ) * arrives + vec3( 0.010, 0.0165, 0.028 ) * behind + through * ( 1.0 - fresnel( 0.045, facing ) );
+      vec3 colour = vec3( 0.0034, 0.0047, 0.0070 ) * arrives + vec3( 0.0122, 0.0150, 0.0188 ) * behind + through * ( 1.0 - fresnel( 0.045, facing ) );
       colour *= 1.0 - 0.75 * groove;
 
       vec3 r = reflect( -v, n );
       if ( dot( r, g ) < 0.0 ) r = reflect( r, g );
       // Lamps that something else stands in front of do not shine on it.
-      colour += around( vWorld, r, rough, facing, slice ) * fresnel( 0.045, facing ) * ( 1.0 - 0.5 * rough );
+      // The mirror image is too coarse for the thin bright line along the outline.
+      float line = uFlip < 0.0 ? smoothstep( 0.05, 0.32, facing ) : 1.0;
+      colour += around( vWorld, r, rough, 1.0, slice ) * fresnel( 0.045, facing ) * ( 1.0 - 0.5 * rough ) * line;
       gl_FragColor = vec4( colour, 1.0 );
       ${expose}
     }`,
@@ -634,7 +644,7 @@ export const groundMaterial = (shared: Shared, scene: Things, { skin, open, resi
       vec2 peel = mix( a.peel, b.peel, fresh );
       vec4 kind = mix( vec4( a.rough, a.mineral, a.ground, a.trowel ), vec4( b.rough, b.mineral, b.ground, b.trowel ), fresh );
 
-      vec2 slope = ( fine.rg - 0.5 ) * peel.y + ( broad.rg - 0.5 ) * peel.x;
+      vec2 slope = ( fine.rg - 0.5 ) * peel.y * 0.6 + ( broad.rg - 0.5 ) * peel.x * 0.3;
       vec3 marks = vec3( 0.0 );
       if ( kind.w > 0.0 ) {
         marks = mix( trowelled( at, vec2( 0.8, 0.6 ), 0.13 ), trowelled( at, vec2( -0.5, 0.866 ), 0.41 ), smoothstep( 0.42, 0.58, broad.b ) ) * kind.w;
@@ -667,7 +677,9 @@ export const groundMaterial = (shared: Shared, scene: Things, { skin, open, resi
       vec4 free = mix( vec4( 1.0 ), texture2D( uMap, uv ), rim.x * rim.y );
       vec3 colour = body * lit( p, UP ) * free.rgb;
 
-      vec3 mirror = hall( p, r, rough, facing );
+      // The long lights are a soft sheen here, so what stands on the floor stays the brightest.
+      vec3 mirror = hall( p, r, max( rough, 0.105 ), max( facing, 0.4 ) );
+      mirror /= 1.0 + 0.5 * mirror.g;
       // What stands on the floor hangs below it in the mirror. Its light has come from as far above, and spreads on the way.
       vec2 here = gl_FragCoord.xy / uFrame.xy + n.xz * vec2( 0.35, 0.35 );
       float own = eye * dot( v, vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2 ][ 2 ] ) );
@@ -701,7 +713,8 @@ export const groundMaterial = (shared: Shared, scene: Things, { skin, open, resi
       }
       colour += mirror * fresnel( 0.043, facing ) * ( 1.0 - rough * 0.5 );
       // The hall falls away into the dark.
-      colour *= exp( - max( length( at ) - 2.0, 0.0 ) * 0.72 );
+      float out_ = length( at );
+      colour *= exp( - max( out_ - 1.9, 0.0 ) * 0.62 ) * smoothstep( 7.5, 3.0, out_ );
       gl_FragColor = vec4( colour, 1.0 );
       ${expose}
     }`,

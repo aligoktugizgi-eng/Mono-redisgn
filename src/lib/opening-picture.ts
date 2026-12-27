@@ -45,3 +45,6 @@ export const apartPicture = () => framed("floor-apart", apart, false);
 
 /** All floors in the list on one plan, on the references page. */
 export const planPicture = () => framed("plan", plan, false);
+
+/** The stage with things to pick up, on the home page. */
+export const benchPicture = () => framed("bench", plan, false);

@@ -51,23 +51,33 @@ const settings = {
 
 /** Same as --color-jet. The corners of the picture fall off into it. */
 const PAGE = "#050505";
-/** Blur far behind the focus, as with the floor model. */
-const APERTURE = 0.0105;
+/** Blur far behind the focus. Less than with the floor model, as things here lie further apart. */
+const APERTURE = 0.0068;
 /** From where the stage is seen, and where the camera comes from. Upright screens stand further back and look down more. */
 const views = {
-  wide: { az: 0.36, pol: 1.27, dist: 6.9, x: 0, y: 0.58, z: 0 },
-  tall: { az: 0.3, pol: 1.16, dist: 9.4, x: 0, y: 0.62, z: 0 },
+  wide: { az: 0.36, pol: 1.25, dist: 6.4, x: 0, y: 0.52, z: 0 },
+  tall: { az: 0.3, pol: 1.16, x: 0, y: 0.62, z: 0 },
   start: { az: 0.98, pol: 1.45, y: 0.36 },
 } satisfies Record<string, Partial<View>>;
 /** How close and how far away a hand may bring the camera. */
 const range = [3.4, 10.5] as const;
 /** The finish spreads from where something lands: seconds, and metres to the far end of what can be seen. */
 const spreading = { lasts: 2.1, far: 7.5 };
+/** Where things lie, across and deep in metres, on a wide stage and on a narrow one. */
+const places = {
+  wide: { ring: [-0.62, 0.06], ball: [0.98, 0.6], cube: [0.78, -0.46] },
+  narrow: { ring: [-0.36, -0.04], ball: [0.5, 0.6], cube: [0.42, -0.6] },
+} satisfies Record<string, Record<Thing, [x: number, z: number]>>;
+/** How far from the middle things may go, on both. */
+const reach = { wide: 1.85, narrow: 0.94 };
 /** How high an unseen hand lifts things, how long it takes, and when it lets go, in seconds. */
 const showing = { height: { ring: 1.22, ball: 1.15, cube: 0.95 }, lasts: 1.15, holds: 0.22 };
 /** The visitor sees what can be done if nobody has touched anything for this long, in seconds. */
 const HINT = 2.6;
-const HINTER = -1;
+/** Each thing has an unseen hand of its own. Those of visitors are numbered from 0. */
+const unseen = { ring: -1, ball: -2, cube: -3 } satisfies Record<Thing, number>;
+/** The ball jumps off this fast when the floor is changed, in metres per second. */
+const HOP = 2.1;
 
 interface Holding {
   /** Moves with the hand, upright and facing the camera. */
@@ -86,6 +96,8 @@ export class Bench implements Film {
   readonly rig: Rig;
   readonly weight = 1.35;
   readonly away = 0;
+  /** Nothing drifts here, so there is nothing to draw once everything lies still. */
+  readonly lull = 0.5;
   calm = 0;
   /** Something was picked up or let go by a visitor. */
   onTouch?: () => void;
@@ -124,6 +136,7 @@ export class Bench implements Film {
   private readonly light: ShaderMaterial;
   private readonly map: WebGLRenderTarget;
   private readonly mirror: WebGLRenderTarget;
+  private readonly pictures: Texture[];
   private readonly caster = new Raycaster();
   private readonly held = new Map<number, Holding>();
 
@@ -131,13 +144,19 @@ export class Bench implements Film {
   private entered = false;
   /** What happens later in the entrance, by the seconds until then. */
   private later: { after: number; act: () => void }[] = [];
-  /** An unseen hand that lifts something, and how far it has come. */
-  private show: { thing: Thing; from: Vector3; time: number } | null = null;
+  /** What unseen hands are lifting, from where, and for how long already. */
+  private readonly shows = new Map<Thing, { from: Vector3; time: number }>();
   private idle = 0;
   private touched = false;
   private spread = -1;
+  /** The floor that spreads once the ball has landed, and the seconds it waits for that at most. */
+  private next: { look: Look; within: number } | null = null;
   private jolt = 0;
   private home: View = views.wide;
+  /** 1 on a wide stage, 0 on a narrow one. */
+  private room = 1;
+  /** The first pictures show everything in its place, as the still does. Then the stage is cleared for the entrance. */
+  private rehearsal = 2;
 
   constructor(
     private readonly gl: WebGLRenderer,
@@ -147,11 +166,13 @@ export class Bench implements Film {
   ) {
     this.set = settings[quality];
     const { set, shared, things, scene, cageTexture } = this;
+    // Other scenes on the page use the same pictures, each in its own way.
+    pictures = { skin: pictures.skin.clone(), skinDetail: pictures.skinDetail.clone(), open: pictures.open.clone(), resin: pictures.resin.clone() };
+    this.pictures = Object.values(pictures);
     for (const [name, texture] of Object.entries(pictures) as [keyof Pictures, Texture][]) {
       texture.wrapS = texture.wrapT = RepeatWrapping;
       texture.anisotropy = name === "resin" ? 2 : set.anisotropy;
       if (name === "skin" || name === "open") texture.colorSpace = "srgb";
-      texture.needsUpdate = true;
     }
     cageTexture.minFilter = cageTexture.magFilter = NearestFilter;
 
@@ -180,23 +201,39 @@ export class Bench implements Film {
     this.ring.frustumCulled = false;
     this.ground.renderOrder = 1;
     scene.add(this.ring, this.ball, this.cube, this.ground);
-    this.dress();
+    this.things.uGround.value = sentUp(look);
 
     this.lens = new Lens(gl, { page: new Color(PAGE), taps: set.taps, reach: set.reach });
     this.rig = new Rig({ ...views.wide, ...views.start }, range);
     this.lay();
     this.world.onLand = (thing, x, z, speed) => {
+      if (thing === "ball" && this.next) this.spill(x, z);
       if (speed > 1.2) this.jolt = Math.max(this.jolt, speed * { ring: 0.0007, ball: 0.0012, cube: 0.0016 }[thing]);
     };
+  }
+
+  private place(thing: Thing) {
+    return [0, 1].map((i) => MathUtils.lerp(places.narrow[thing][i]!, places.wide[thing][i]!, this.room)) as [x: number, z: number];
   }
 
   /** Everything lies where it would come to rest. */
   private lay() {
     const { ring, ball, cube } = this.world;
-    cube.place(0.62, cube.half, -0.42, new Quaternion().setFromAxisAngle(up, 0.5));
-    ball.place(0.86, ball.half, 0.55, new Quaternion().setFromAxisAngle(way.set(1, 0.2, 0.4).normalize(), 0.9));
-    ring.place(matrix.makeRotationY(0.5).setPosition(-0.5, 0.18, 0.06));
+    const [at, on, by] = [this.place("cube"), this.place("ball"), this.place("ring")];
+    cube.place(at[0], cube.half, at[1], new Quaternion().setFromAxisAngle(up, 0.98));
+    // Its groove runs across the side that is seen.
+    ball.place(on[0], ball.half, on[1], new Quaternion().setFromUnitVectors(up, way.set(-0.45, 0.85, 0.27).normalize()));
+    ring.place(matrix.makeRotationY(0.5).setPosition(by[0], 0.18, by[1]));
     this.world.wake();
+    this.sync();
+  }
+
+  /** Everything waits high above the stage, out of sight. */
+  private clear() {
+    const { ring, ball, cube } = this.world;
+    ball.place(0, 40, 0);
+    cube.place(0, 60, 0);
+    ring.place(matrix.makeTranslation(0, 20, 0));
     this.sync();
   }
 
@@ -204,29 +241,27 @@ export class Bench implements Film {
   enter(late: boolean) {
     if (this.entered) return;
     this.entered = true;
-    this.rig.shoot(this.home, late ? "shot" : "intro");
-    if (late) return;
+    if (late) return this.rig.cut(this.home);
+    this.rig.shoot(this.home, "intro");
     const { ring, ball, cube } = this.world;
+    const [at, on, by] = [this.place("cube"), this.place("ball"), this.place("ring")];
     const drop = (act: () => void) => () => {
       act();
       this.world.wake();
     };
-    // Out of sight, high above the stage, until it is their turn.
-    ball.place(0, 40, 0);
-    cube.place(0, 60, 0);
-    ring.place(matrix.makeTranslation(0, 20, 0));
+    this.clear();
     this.later = [
       {
         after: 0.1,
         act: drop(() => {
-          ring.place(matrix.makeRotationX(1.02).setPosition(-0.5, 2.75, 0.05));
+          ring.place(matrix.makeRotationX(1.02).setPosition(by[0] + 0.1, 2.75, by[1]));
           ring.fling(way.set(0, -1.4, 0), spot.set(-1.1, 0.6, 0.3));
         }),
       },
       {
         after: 0.75,
         act: drop(() => {
-          cube.place(0.6, 2.9, -0.4, new Quaternion().setFromAxisAngle(way.set(0.7, 0.3, 0.5).normalize(), 0.7));
+          cube.place(at[0] - 0.12, 2.9, at[1] + 0.05, new Quaternion().setFromAxisAngle(way.set(0.7, 0.3, 0.5).normalize(), 0.7));
           cube.speed.set(0.05, -1.4, 0);
           cube.spin.set(0.9, 0.5, -0.6);
         }),
@@ -234,7 +269,7 @@ export class Bench implements Film {
       {
         after: 1.35,
         act: drop(() => {
-          ball.place(1.02, 2.9, 0.55);
+          ball.place(on[0] + 0.05, 2.9, on[1] - 0.05);
           ball.speed.set(-0.25, -1.4, 0.05);
           ball.spin.set(1, 0, 2);
         }),
@@ -244,8 +279,8 @@ export class Bench implements Film {
 
   /** An unseen hand picks a thing up, takes it high and lets go. */
   lift(thing: Thing) {
-    if (this.world.busy) return;
-    const { world, camera } = this;
+    const { world, camera, shows } = this;
+    if (!this.entered || this.later.length || shows.has(thing) || [...this.held.keys()].some((hand) => world.holding(hand) === thing)) return;
     const from = new Vector3();
     if (thing === "ring") {
       // Its far side from the middle of the stage, seen from here, so it is pulled long before it leaves the floor.
@@ -253,23 +288,27 @@ export class Bench implements Film {
       const slice = world.ring.slices.reduce((best, next) => (next.at.dot(way) < best.at.dot(way) ? next : best));
       from.copy(slice.at).addScaledVector(up, slice.radius * 0.7);
     } else from.copy(world[thing].at).addScaledVector(up, world[thing].half * 0.96);
-    world.take(HINTER, thing, from);
-    this.show = { thing, from, time: 0 };
+    world.take(unseen[thing], thing, from);
+    shows.set(thing, { from, time: 0 });
   }
 
-  /** The floor takes on another finish, spreading from the middle of the stage or from wherever something lies. */
-  finish(system: SystemId, at: Vector3 = this.world.ring.middle) {
+  /** The floor takes on another finish. The ball hops, and the new floor spreads from where it lands. */
+  finish(system: SystemId) {
+    const { ball } = this.world;
+    this.next = { look: lookOf(system), within: (2 * HOP) / 9.81 + 0.2 };
+    this.touched = true;
+    if (ball.at.y > ball.half * 1.5 || this.later.length) return this.spill(ball.at.x, ball.at.z);
+    ball.speed.y = HOP;
+    this.world.wake();
+  }
+
+  private spill(x: number, z: number) {
     const { uLooks, uWave } = this.own;
-    uLooks.value = [uLooks.value[1]!, lookOf(system)];
-    uWave.value.set(at.x, at.z, 0, 1);
+    if (!this.next) return;
+    uLooks.value = [uLooks.value[1]!, this.next.look];
+    uWave.value.set(x, z, 0, 1);
+    this.next = null;
     this.spread = 0;
-    this.jolt = Math.max(this.jolt, 0.001);
-  }
-
-  private dress() {
-    // What the floor gives back to things that stand on it, on average.
-    const { body, mineral } = this.own.uLooks.value[1]!;
-    this.things.uGround.value = new Color(0.085, 0.083, 0.08).multiplyScalar(mineral).add(body.clone().multiplyScalar(1 - mineral));
   }
 
   /** Whether the visitor holds something. */
@@ -291,7 +330,7 @@ export class Bench implements Film {
     const ray = this.ray(x, y);
     const hit = this.world.meet(ray, room);
     if (!hit) return false;
-    this.stop();
+    this.stop(hit.thing);
     const at = ray.at(hit.distance, new Vector3());
     const facing = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 2).setY(0).normalize();
     this.world.take(hand, hit.thing, at);
@@ -320,14 +359,14 @@ export class Bench implements Film {
     if (this.held.delete(hand)) this.world.drop(hand);
   }
 
-  /** The unseen hand lets go. */
-  private stop() {
-    if (this.show) this.world.drop(HINTER);
-    this.show = null;
+  /** An unseen hand lets go. */
+  private stop(thing: Thing) {
+    if (this.shows.delete(thing)) this.world.drop(unseen[thing]);
     this.idle = 0;
   }
 
   hands(surface: HTMLElement, _flip: boolean, wake: () => void) {
+    surface.hidden = false;
     const off = new AbortController();
     const { signal } = off;
     const place = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
@@ -382,7 +421,9 @@ export class Bench implements Film {
       { signal, passive: false },
     );
     const letGo = connectHands(surface, this.rig, {
-      onGrab: () => this.stop(),
+      onGrab: () => {
+        this.touched = true;
+      },
       onMove: wake,
       onTap: () => {},
       onHover: (x, y) => {
@@ -397,6 +438,7 @@ export class Bench implements Film {
     return () => {
       off.abort();
       letGo();
+      surface.hidden = true;
     };
   }
 
@@ -410,14 +452,18 @@ export class Bench implements Film {
     const [mw, mh] = [Math.max(8, Math.round(w * set.mirror)), Math.max(8, Math.round(h * set.mirror))];
     if (mirror.width !== mw || mirror.height !== mh) mirror.setSize(mw, mh);
     own.uFrame.value.set(w, h, camera.near, camera.far);
-    const narrow = MathUtils.clamp((camera.aspect - 0.5) / 0.9, 0, 1);
-    this.home = { ...views.wide, ...(upright && views.tall) };
-    this.home.dist = Math.max(this.home.dist, upright ? 5.3 / camera.aspect ** 0.75 : 0);
     // Things stay within what the picture shows of the floor.
-    world.reach = MathUtils.lerp(1.02, 1.85, narrow);
+    this.room = MathUtils.clamp((camera.aspect - 0.5) / 0.9, 0, 1);
+    world.reach = MathUtils.lerp(reach.narrow, reach.wide, this.room);
     this.things.uSpan.value = world.reach + 0.95;
+    this.home = { ...views.wide, ...(upright && views.tall) };
+    this.home.dist = Math.max(this.home.dist, (2 * world.reach + 0.4) / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.aspect));
     if (this.entered) rig.reframe(this.home);
-    else rig.cut({ ...this.home, ...views.start, dist: this.home.dist * 0.82 });
+    else {
+      rig.cut(this.home);
+      if (this.rehearsal > 0) this.lay();
+      else rig.cut({ ...this.home, ...views.start, dist: this.home.dist * 0.82 });
+    }
   }
 
   async compile() {
@@ -433,13 +479,18 @@ export class Bench implements Film {
   step(seconds: number) {
     const { rig, world, own } = this;
     this.time += seconds;
-    if (this.entered && this.later.length) {
+    if (!this.entered && this.rehearsal > 0 && --this.rehearsal === 0) {
+      this.clear();
+      rig.cut({ ...this.home, ...views.start, dist: this.home.dist * 0.82 });
+    }
+    if (this.later.length) {
       for (const event of this.later) event.after -= seconds;
       for (const { act } of this.later.filter(({ after }) => after <= 0)) act();
       this.later = this.later.filter(({ after }) => after > 0);
     }
     this.lead(seconds);
-    const falling = world.advance(seconds);
+    const falling = this.entered && world.advance(seconds);
+    if (this.next && (this.next.within -= seconds) < 0) this.spill(world.ball.at.x, world.ball.at.z);
     if (this.entered && !this.touched && !this.later.length) {
       this.idle = falling ? 0 : this.idle + seconds;
       if (this.idle > HINT) {
@@ -451,7 +502,8 @@ export class Bench implements Film {
       this.spread += seconds / spreading.lasts;
       own.uWave.value.z = spreading.far * Math.min(this.spread, 1) ** 1.35;
       own.uWave.value.w = 1 - MathUtils.smoothstep(this.spread, 0.5, 1);
-      this.dress();
+      const [old, fresh] = own.uLooks.value as [Look, Look];
+      this.things.uGround.value.lerpColors(sentUp(old), sentUp(fresh), MathUtils.smoothstep(this.spread, 0, 0.5));
       if (this.spread >= 1) {
         own.uLooks.value = [own.uLooks.value[1]!, own.uLooks.value[1]!];
         own.uWave.value.set(0, 0, -1, 0);
@@ -464,22 +516,22 @@ export class Bench implements Film {
     const travelling = rig.step(seconds);
     this.frame(seconds);
     const waits = this.entered && !this.touched;
-    return falling || travelling || this.later.length > 0 || this.spread >= 0 || this.jolt > 0 || waits;
+    return falling || travelling || this.later.length > 0 || this.next !== null || this.spread >= 0 || this.jolt > 0 || waits;
   }
 
-  /** Moves the unseen hand along its way. */
+  /** Moves the unseen hands along their ways. */
   private lead(seconds: number) {
-    const { show, world } = this;
-    if (!show) return;
-    show.time += seconds;
     const { lasts, holds, height } = showing;
-    const share = MathUtils.smootherstep(show.time / lasts, 0, 1);
-    // A little towards the middle of the stage, so nothing lands outside.
-    const inwards = show.thing === "ring" ? 0.12 : 0.35;
-    spot.copy(show.from).multiply(way.set(1 - inwards * share, 1, 1 - inwards * share));
-    spot.y += height[show.thing] * share;
-    world.move(HINTER, spot);
-    if (show.time > lasts + holds) this.stop();
+    for (const [thing, show] of this.shows) {
+      show.time += seconds;
+      const share = MathUtils.smootherstep(show.time / lasts, 0, 1);
+      // A little towards the middle of the stage, so nothing lands outside.
+      const inwards = 1 - (thing === "ring" ? 0.12 : 0.35) * share;
+      spot.copy(show.from).multiply(way.set(inwards, 1, inwards));
+      spot.y += height[thing] * share;
+      this.world.move(unseen[thing], spot);
+      if (show.time > lasts + holds) this.stop(thing);
+    }
   }
 
   /** Hands the physics over to the shaders. */
@@ -522,7 +574,7 @@ export class Bench implements Film {
     shared.uRig.value.set(Math.cos(light), Math.sin(light));
 
     // Sharp is what a hand holds, or the middle of the stage.
-    const thing = [...this.held.keys(), HINTER].map((hand) => world.holding(hand)).find(Boolean);
+    const thing = [...this.held.keys()].map((hand) => world.holding(hand)).find(Boolean) ?? [...this.shows.keys()].at(-1);
     const at = thing === "ring" ? world.ring.middle : thing ? world[thing].at : spot.set(0, 0.2, 0.25);
     const goal = way.copy(at).applyMatrix4(camera.matrixWorldInverse).z * -1;
     optics.distance = MathUtils.damp(optics.distance, goal, 3.4, seconds);
@@ -551,6 +603,7 @@ export class Bench implements Film {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
+    for (const texture of this.pictures) texture.dispose();
     this.light.dispose();
     this.map.dispose();
     this.mirror.depthTexture?.dispose();
@@ -559,6 +612,9 @@ export class Bench implements Film {
     this.lens.dispose();
   }
 }
+
+/** What a floor gives back to things that stand on it, on average. */
+const sentUp = ({ body, mineral }: Look) => new Color(0.085, 0.083, 0.08).multiplyScalar(mineral).add(body.clone().multiplyScalar(1 - mineral));
 
 /** What a floor looks like from above: its top layer. */
 function lookOf(system: SystemId): Look {

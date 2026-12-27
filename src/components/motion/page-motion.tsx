@@ -4,7 +4,7 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { gsap, motionOk, ScrollTrigger, scrollMotionOk, SplitText, useGSAP } from "@/lib/gsap";
+import { gsap, motionOk, ScrollTrigger, scrollMotionOk, SplitText, useGSAP, wheelOk } from "@/lib/gsap";
 import { usePageTurn } from "./page-turn";
 
 /**
@@ -16,9 +16,8 @@ export default function PageMotion() {
   const scroller = useRef<Lenis | null>(null);
   usePageTurn();
 
-  // Touch screens keep their own scrolling, which is smoother there than any script.
   useGSAP(() => {
-    gsap.matchMedia().add(scrollMotionOk, () => {
+    gsap.matchMedia().add(wheelOk, () => {
       const lenis = new Lenis({
         lerp: 0.095,
         anchors: true,
@@ -230,7 +229,7 @@ function pass(picture: HTMLElement) {
   gsap.fromTo(picture, { yPercent: -5.5 }, { yPercent: 5.5, ease: "none", scrollTrigger: { trigger: picture.parentElement, start: "top bottom", end: "bottom top", scrub: true } });
 }
 
-/** A light that follows the mouse over a photograph, with a little weight. Returns what puts it away. */
+/** A light that follows the mouse, or a pencil held over the screen, across a photograph, with a little weight. Returns what puts it away. */
 function lamp(box: HTMLElement) {
   const light = box.firstElementChild as HTMLElement;
   const ground = box.closest<HTMLElement>("[data-lamp-ground]") ?? box.parentElement!;
@@ -240,7 +239,7 @@ function lamp(box: HTMLElement) {
   const y = gsap.quickTo(light, "y", { duration: 0.7, ease: "power3.out" });
   let on = false;
   const move = ({ clientX, clientY, pointerType }: PointerEvent) => {
-    if (pointerType !== "mouse") return;
+    if (pointerType === "touch") return;
     const { left, top, width, height } = box.getBoundingClientRect();
     const [toX, toY] = [clientX - left, clientY - top];
     // It comes on where the mouse enters, instead of flying in from where it last was.

@@ -28,6 +28,8 @@ function detect(): Quality | null {
   gl.getExtension("WEBGL_lose_context")?.loseContext();
   if (!canRenderHdr) return null;
 
+  // An iPad Pro draws as fast as a good laptop, but Safari reports few cores and hides which chip it has.
+  if (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) >= 834 && window.devicePixelRatio >= 2) return "high";
   const phone = window.matchMedia("(pointer: coarse), (max-width: 63.99rem)").matches;
   return phone || navigator.hardwareConcurrency <= 4 ? "low" : "high";
 }
