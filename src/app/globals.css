@@ -291,6 +291,24 @@ html[data-turn="grow"] {
   translate: 0 calc(var(--off) * -4rem);
 }
 
+/* The floor behind the call to action. --lit runs from 0 to 1 while its lamps come on, from the far end. */
+.lamps {
+  mask-image: linear-gradient(to bottom, #000 calc(var(--lit, 1) * 150% - 50%), transparent calc(var(--lit, 1) * 150%));
+}
+
+/* A window onto a strip of digits, one line high. They come out of the dark and go back into it. */
+.reel {
+  display: inline-block;
+  height: 1lh;
+  overflow: clip;
+  vertical-align: bottom;
+  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+}
+.reel > span {
+  display: block;
+  white-space: pre;
+}
+
 /* The laser's mark on the staff beside a film. --scene stands in for --away where stills replace the film. */
 .staff-mark {
   --stop: 2.75rem;

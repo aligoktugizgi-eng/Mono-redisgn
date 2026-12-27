@@ -54,7 +54,7 @@ export function Figure({ value, label, ...props }: { value: string; label: strin
   return (
     <div className="flex flex-col-reverse justify-end gap-2" {...props}>
       <dt className="text-small text-muted">{label}</dt>
-      <dd className="text-h2 font-[560] tabular-nums [font-stretch:112%]">{value}</dd>
+      <dd data-reveal="figure" className="text-h2 font-[560] tabular-nums [font-stretch:112%]">{value}</dd>
     </div>
   );
 }

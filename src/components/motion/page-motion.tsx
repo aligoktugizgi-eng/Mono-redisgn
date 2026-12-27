@@ -43,7 +43,11 @@ export default function PageMotion() {
   useGSAP(
     () => {
       const media = gsap.matchMedia();
-      media.add(motionOk, () => gsap.utils.toArray<HTMLElement>("[data-reveal-block]").forEach(reveal));
+      media.add(motionOk, () => {
+        const undo = gsap.utils.toArray<HTMLElement>("[data-reveal-block]").flatMap(reveal);
+        gsap.utils.toArray<HTMLElement>("[data-lamps]").forEach(light);
+        return () => undo.forEach((restore) => restore());
+      });
       media.add(scrollMotionOk, () => gsap.utils.toArray<HTMLElement>("[data-drift]").forEach(drift));
     },
     { dependencies: [pathname], revertOnUpdate: true },
@@ -75,9 +79,9 @@ export default function PageMotion() {
   return null;
 }
 
-/** Blocks already on screen are left alone, so nothing a visitor is reading can blink. */
-function reveal(block: HTMLElement) {
-  if (block.getBoundingClientRect().top < window.innerHeight) return;
+/** Blocks already on screen are left alone, so nothing a visitor is reading can blink. Returns what puts the page back. */
+function reveal(block: HTMLElement): (() => void)[] {
+  if (block.getBoundingClientRect().top < window.innerHeight) return [];
   const marked = gsap.utils.toArray<HTMLElement>("[data-reveal]", block);
   const of = (...kinds: string[]) => marked.filter(({ dataset }) => kinds.includes(dataset.reveal ?? ""));
   const scrollTrigger = (start = "clamp(top 80%)") => ({ trigger: block, start, once: true });
@@ -118,6 +122,61 @@ function reveal(block: HTMLElement) {
       scrollTrigger: scrollTrigger("top 96%"),
     });
   }
+
+  return of("figure").map((figure, i) => roll(figure, 0.12 * i, scrollTrigger()));
+}
+
+/** Digits roll into place, like those of a measuring instrument. Returns what puts the plain text back. */
+function roll(figure: HTMLElement, delay: number, scrollTrigger: ScrollTrigger.Vars) {
+  const text = figure.textContent ?? "";
+  const make = (name: string, parent: Element) => {
+    const span = document.createElement("span");
+    span.className = name;
+    parent.append(span);
+    return span;
+  };
+  const restore = () => {
+    figure.textContent = text;
+  };
+  figure.textContent = "";
+  make("sr-only", figure).textContent = text;
+  const shown = make("", figure);
+  shown.ariaHidden = "true";
+  const strips: HTMLElement[] = [];
+  for (const piece of text.split(/(\d+)/)) {
+    if (!/^\d/.test(piece)) {
+      shown.append(piece);
+      continue;
+    }
+    const digits = make("", shown);
+    // Digits run from left to right in every language.
+    digits.dir = "ltr";
+    for (const digit of piece) {
+      const strip = make("", make("reel", digits));
+      strip.textContent = Array.from({ length: 11 + Number(digit) }, (_, n) => n % 10).join("\n");
+      strips.push(strip);
+    }
+  }
+  gsap.to(strips, {
+    yPercent: (_, strip: HTMLElement) => -100 * (1 - 1 / (strip.textContent ?? "").split("\n").length),
+    duration: 2.1,
+    delay,
+    stagger: 0.16,
+    ease: "power4.inOut",
+    onComplete: restore,
+    scrollTrigger,
+  });
+  return restore;
+}
+
+/** The lamps over the floor behind the call to action come on as it scrolls into view, from the far end. */
+function light(floor: HTMLElement) {
+  if (floor.getBoundingClientRect().top < window.innerHeight) return;
+  gsap.fromTo(
+    floor,
+    { "--lit": 0 },
+    { "--lit": 1, duration: 2.8, ease: "power2.inOut", scrollTrigger: { trigger: floor, start: "clamp(top 72%)", once: true } },
+  );
 }
 
 function drift(layer: HTMLElement) {

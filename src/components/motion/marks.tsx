@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
  *   data-reveal           rises and fades, one after another
  *   data-reveal="lines"   a heading, each line from behind its own baseline
  *   data-reveal="rule"    a line drawn from the reading side
+ *   data-reveal="figure"  a number, whose digits roll into place
  */
 export function Reveal({ children, className }: { children: ReactNode; className?: string }) {
   return (

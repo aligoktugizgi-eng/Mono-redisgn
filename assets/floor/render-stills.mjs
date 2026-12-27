@@ -5,9 +5,10 @@
  *   public/images/<system>-wide.webp    how each system's own page opens, 2400 x 1400
  *   public/images/<system>-tall.webp    the same for upright screens, 1200 x 2000
  *   public/images/<system>-1-wide.webp  the scenes that follow, from 1 to 5, and -tall, at two thirds of the size
+ *   public/images/hall-floor-wide.webp  the empty floor behind the call to action, 2400 x 760, and -tall, 900 x 1000
  *
  *   npm install --no-save esbuild playwright
- *   node assets/floor/render-stills.mjs [viewer|film]
+ *   node assets/floor/render-stills.mjs [viewer|film|hall]
  */
 import { join } from "node:path";
 import sharp from "sharp";
@@ -55,6 +56,17 @@ async function film(crop, width, height) {
   }
 }
 
-if (only !== "film") await viewer();
-if (only !== "viewer") await Promise.all([film("wide", 1200, 700), film("tall", 600, 1000)]);
+async function hall(crop, width, height, ...view) {
+  const page = await open(width, height);
+  await page.evaluate((view) => window.hall(...view), view);
+  await sharp(await page.screenshot()).webp({ quality: 76, effort: 6 }).toFile(join(root, `public/images/hall-floor-${crop}.webp`));
+}
+
+const wanted = (part) => !only || only === part;
+if (wanted("viewer")) await viewer();
+if (wanted("film")) await Promise.all([film("wide", 1200, 700), film("tall", 600, 1000)]);
+if (wanted("hall")) {
+  await hall("wide", 1200, 380, [-1.8, 1.5, 5.4], [-3.7, 0.1, 0.4], 25);
+  await hall("tall", 450, 500, [-0.3, 1.6, 5.4], [-0.6, 0.5, 0], 42);
+}
 await close();
