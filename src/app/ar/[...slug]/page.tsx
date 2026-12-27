@@ -1,27 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { StubPage } from "@/components/pages/stub";
-import { dictionaries } from "@/lib/dictionary";
-import { alternatesFor, keyForSlug } from "@/lib/metadata";
+import { InnerPage } from "@/components/pages/inner-page";
+import { pageForSlug, pageMetadata } from "@/lib/metadata";
 import { slugsFor } from "@/lib/routes";
 
 type Props = { params: Promise<{ slug: string[] }> };
 
 export const dynamicParams = false;
 export const generateStaticParams = () => slugsFor("ar").map(({ slug }) => ({ slug }));
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const key = keyForSlug("ar", (await params).slug);
-  if (!key) return {};
-  return {
-    title: dictionaries.ar.routes[key],
-    alternates: alternatesFor(key, "ar"),
-    robots: { index: false },
-  };
-}
+export const generateMetadata = async ({ params }: Props): Promise<Metadata> => pageMetadata("ar", (await params).slug);
 
 export default async function Page({ params }: Props) {
-  const key = keyForSlug("ar", (await params).slug);
-  if (!key) notFound();
-  return <StubPage locale="ar" routeKey={key} />;
+  const page = pageForSlug("ar", (await params).slug);
+  if (!page) notFound();
+  return <InnerPage locale="ar" page={page} />;
 }

@@ -1,0 +1,384 @@
+{
+ "concrete": {
+  "title": "Floor performance starts with the concrete",
+  "lead": "The service life of an industrial concrete floor depends on jointly managing the subbase, concrete quality, joint plan, surface treatment and application discipline. Laser-screed placement, steel/synthetic-fibre reinforcement and surface hardeners produce high-flatness, jointless (seamless) floors.",
+  "steps": {
+   "title": "The application plan is built around the site",
+   "items": [
+    [
+     "Site-grading survey",
+     "Site elevations are checked against the floor design and joint plan, engineered to the use case, load, traffic and racking system."
+    ],
+    [
+     "Sub-slab membrane",
+     "A sub-slab membrane is laid over the subbase, whose compaction and bearing capacity have been tested."
+    ],
+    [
+     "Laser-screed placement",
+     "Concrete is placed to high flatness with a Laser Screed machine."
+    ],
+    [
+     "Mechanical power-trowel finishing",
+     "The placed concrete is mechanically power-trowelled to level and smooth the surface."
+    ],
+    [
+     "Joint cutting",
+     "Once the concrete has set, joints are cut at intervals matching the joint plan."
+    ],
+    [
+     "Formwork installation",
+     "Formwork is installed to mark joint lines and site boundaries."
+    ],
+    [
+     "Reinforcement application",
+     "Reinforcement is applied using Dramix steel-fibre or ADFIL synthetic-fibre for jointless structural concrete."
+    ],
+    [
+     "Mechanical pan-trowel finishing",
+     "The surface receives a final pass with a pan trowel for a smooth, durable finish."
+    ],
+    [
+     "Water curing with geotextile felt",
+     "The concrete is covered with geotextile felt and water-cured."
+    ],
+    [
+     "Joint filling",
+     "Joint lines are filled and completed with Permaban joint profiles."
+    ]
+   ]
+  },
+  "data": [
+   [
+    "30M+",
+    "m² applied experience"
+   ],
+   [
+    "500+",
+    "projects delivered"
+   ],
+   [
+    "29+",
+    "years of field experience"
+   ]
+  ],
+  "questions": {
+   "title": "Industrial floor concrete: frequently asked questions",
+   "items": [
+    [
+     "What stages does floor-concrete construction include?",
+     "The process combines load and slab design, sub-base preparation, reinforcement selection, concrete production, Laser Screed placement, power-trowel finishing, joint execution and curing. Each stage is checked against the operating conditions of the factory, warehouse or logistics facility."
+    ],
+    [
+     "How is an industrial concrete floor designed?",
+     "Rack, vehicle and machinery loads, traffic frequency, sub-base bearing capacity, flatness tolerance and the joint plan are evaluated together. MonoDizayn converts these inputs into the slab thickness, concrete class, reinforcement and joint layout required by the project."
+    ],
+    [
+     "Are power-trowelled and laser-levelled concrete the same?",
+     "No. Laser Screed controls concrete placement, level and flatness; power-trowel finishing, often called helicopter finishing, compacts and finishes the fresh surface. They are complementary stages, not alternative names for the same operation."
+    ]
+   ]
+  },
+  "statement": "Precision engineering carried from the mix to the finished, load-ready floor."
+ },
+ "coating": {
+  "title": "Material selection starts with site conditions",
+  "lead": "Industrial floor coating is selected by evaluating chemical resistance, hygiene, mechanical strength, slip resistance, water/moisture durability and operational continuity together. The most common solution today is two-component resin systems: RINOL epoxy and polyurethane systems, and RINOL CRETE polyurethane cement for the food and chemical sectors.",
+  "points": [
+   "Solvent-free",
+   "Hygienic",
+   "Easy to clean",
+   "Antibacterial",
+   "Does not generate dust",
+   "Decorative",
+   "Resistant to chemicals and oils",
+   "High mechanical strength",
+   "Non-slip",
+   "Applied seamlessly, as a single monolithic surface",
+   "Water and moisture impermeable",
+   "Long-lasting",
+   "Economical"
+  ],
+  "steps": {
+   "title": "The coating decision is built step by step",
+   "items": [
+    [
+     "Surface preparation",
+     "Coating performance starts with the moisture, roughness, cleanliness and strength of the concrete surface."
+    ],
+    [
+     "System selection",
+     "Epoxy, polyurethane, polyurea or polyaspartic is selected by chemical load, traffic and hygiene need. Epoxy, solvent-free and antibacterial, is chosen most often."
+    ],
+    [
+     "Application control",
+     "Primer, coats, curing and handover are managed per the plan; the surface becomes a jointless, dust-free, easy-to-clean coating."
+    ]
+   ]
+  },
+  "data": [
+   [
+    "4",
+    "core resin families"
+   ],
+   [
+    "30M+",
+    "m² total applied experience"
+   ],
+   [
+    "500+",
+    "projects delivered"
+   ]
+  ],
+  "statement": "Precision engineering carried from the mix to the finished, load-ready floor."
+ },
+ "xcoat": {
+  "title": "High abrasion resistance, economical renewal",
+  "lead": "MONOFLOOR X-COAT is a specially formulated, next-generation high-performance epoxy resin coating system. With a 20 mg Taber abrasion value it delivers up to 3× the abrasion resistance of classic multilayer epoxies, a glossy, hygienic surface and more economical renewal.",
+  "steps": {
+   "title": "Technical value is verified on site",
+   "items": [
+    [
+     "Surface assessment",
+     "The existing floor, moisture, strength, damage and usage conditions are reviewed."
+    ],
+    [
+     "Preparation",
+     "Surface preparation, cleaning and the primer decision are made per the site."
+    ],
+    [
+     "Application",
+     "The X-COAT system is applied on a schedule aligned with the operation plan."
+    ],
+    [
+     "Control",
+     "Surface performance and usage suitability are checked at handover."
+    ]
+   ]
+  },
+  "data": [
+   [
+    "20 mg",
+    "Taber abrasion value"
+   ],
+   [
+    "Up to 3×",
+    "abrasion resistance vs classic multilayer epoxy"
+   ],
+   [
+    "Glossy",
+    "glossy, easy-to-clean surface"
+   ]
+  ],
+  "statement": "A 20 mg Taber abrasion value: up to three times the abrasion resistance of classic multilayer epoxy coatings."
+ },
+ "polishing": {
+  "title": "Bring the concrete surface back to life",
+  "lead": "With diamond-abrasive machines, rough, dull or soiled concrete surfaces are ground, polished and made long-lasting with chemical surface protection. The RINOL DRT Polish system runs 50#, 100# and 200# diamond-grit steps; the concrete is polished after curing for at least 10 to 14 days.",
+  "points": [
+   "Reduces maintenance costs",
+   "Enhances aesthetics",
+   "Resistant to abrasion",
+   "Provides energy savings",
+   "Environmentally friendly",
+   "Impact resistant",
+   "Increases stain resistance",
+   "Low volatile organic compound (Low-VOC) products",
+   "BREEAM - LEED certification"
+  ],
+  "steps": {
+   "title": "The RINOL DRT polishing process",
+   "items": [
+    [
+     "Floor cleaning and preparation",
+     "The floor must be clean and free of mortar residue and/or metal objects that would obstruct the application."
+    ],
+    [
+     "Filling holes and fixing cracks",
+     "Before the RINOL DRT process begins, all holes must be filled and cracks and damaged open joints must be fixed."
+    ],
+    [
+     "Concrete condition and curing",
+     "The process is only recommended on hard concrete or concrete with a dry-shake surface hardener; new concrete must be cured for a minimum of 10 to 14 days before use."
+    ],
+    [
+     "RINOL DRT grinding steps (50# / 100# / 200#)",
+     "The RINOL DRT system is a grinding process on new or existing concrete: Step 1 (50#), Step 2 (100#) or Step 3 (200#). Each grinding step requires several passes depending on the concrete condition and the pressure applied by the burnishing machine; the number of passes with the RINOL DRT polishing diamonds varies according to the desired concrete appearance."
+    ]
+   ]
+  },
+  "data": [
+   [
+    "50–200#",
+    "diamond polishing steps"
+   ],
+   [
+    "10–14",
+    "days concrete cure first"
+   ],
+   [
+    "Low-VOC",
+    "LEED/BREEAM-certified system"
+   ]
+  ],
+  "statement": "Using special diamond-abrasive grinding machines, the concrete is ground, polished and chemically surface-protected, giving the floor a glass-like shine.",
+  "uses": [
+   [
+    "Warehouse & logistics",
+    "A practical, low-maintenance surface for large areas with forklift and pallet-truck traffic."
+   ],
+   [
+    "Production & retail",
+    "Operations that want cleanliness, a tidy look and the concrete aesthetic preserved."
+   ],
+   [
+    "Car parks & galleries",
+    "Large open areas with heavy foot/vehicle traffic and high aesthetic expectations."
+   ]
+  ]
+ },
+ "levelling": {
+  "title": "In VNA and precision operations, the floor is a matter of tolerance and level",
+  "lead": "In high-bay warehouses, narrow-aisle stackers (VNA) and automated operations, small floor deviations turn into performance, safety and maintenance costs. Perfector laser floor-correction machines and vacuum grinding deliver a permanent, standards-compliant fix along the VNA path only, without relocating stored goods.",
+  "steps": {
+   "title": "First measurement, then controlled levelling",
+   "items": [
+    [
+     "Diagnosis",
+     "The operational complaint, aisle line, machine type and surface condition are identified."
+    ],
+    [
+     "Measurement",
+     "Following the \"you can't manage what you don't measure\" principle, flatness and level requirements are reported via on-site measurement against DIN / ASTM / TR34 tolerances."
+    ],
+    [
+     "Laser levelling",
+     "Perfector machines shave the surface aisle by aisle, with vacuum extraction, without stopping the operation or damaging surrounding concrete."
+    ],
+    [
+     "Verification",
+     "The floor is re-checked against the relevant tolerance and handed over as a permanent solution. Operational efficiency rises, maintenance costs drop and maximum workplace safety is ensured."
+    ]
+   ]
+  },
+  "data": [
+   [
+    "VNA",
+    "narrow-aisle stacking operations"
+   ],
+   [
+    "Perfector",
+    "laser floor-correction system"
+   ],
+   [
+    "Vacuum-based",
+    "aisle-based, clean and sterile grinding"
+   ]
+  ],
+  "statement": "Precision engineering carried from the mix to the finished, load-ready floor."
+ },
+ "testing": {
+  "title": "Validate the application decision on site",
+  "lead": "“You cannot manage what you cannot measure.” Tests performed before and after application on industrial floors establish the technical basis for the right material and process decision, carried out to DIN, ASTM and TR34 standards.",
+  "steps": {
+   "title": "Testing before the decision",
+   "items": [
+    [
+     "Suitability",
+     "Field data supports the right application decision before concrete or coating work."
+    ],
+    [
+     "Risk",
+     "Moisture, strength or bearing-capacity issues become visible before application."
+    ],
+    [
+     "Decision",
+     "Test results feed into material, surface-prep, scheduling and handover criteria."
+    ]
+   ]
+  },
+  "statement": "Floor performance equals operational performance.",
+  "tests": [
+   [
+    "Deflectometer",
+    "compaction test",
+    "Ground compaction testing is performed with high reliability and precision using the German-engineered deflectometer device. Floor performance equals operational performance."
+   ],
+   [
+    "Tramex",
+    "moisture reading",
+    "For epoxy-type coatings, floor temperature and moisture are critical; before coating, moisture and surface temperature are measured with Tramex, the world's most reliable moisture meter."
+   ],
+   [
+    "Schmidt",
+    "surface strength test",
+    "Strength testing is carried out with the Schmidt hammer, the world's most practical and reliable concrete strength measurement device for over fifty years, preventing major cost and time losses."
+   ],
+   [
+    "DIN / ASTM / TR34",
+    "level and flatness measurement",
+    "Flatness and level are measured on site and reported against DIN, ASTM and TR34 tolerances."
+   ],
+   [
+    "Slip resistance",
+    "R-value test",
+    "The R-value is the ramp angle and a person's ability to stand still at that angle; slip-resistant flooring is critical for occupational health and personnel safety."
+   ],
+   [
+    "Surface abrasion / dusting test",
+    "",
+    "The concrete abrasion value shows the wear resistance against dusting caused by site traffic; it is subject to defined standards using specialized measurement instruments."
+   ],
+   [
+    "Rebar Cover / Surface Proximity Test",
+    "",
+    "The distance of the reinforcement from the concrete surface (cover) is measured to verify corrosion protection and compliance with project tolerances."
+   ],
+   [
+    "Subgrade Compaction Tests",
+    "",
+    "Before the concrete floor is poured, the subgrade's compaction level and bearing capacity are verified through on-site measurement."
+   ]
+  ]
+ },
+ "maintenance": {
+  "title": "Planned maintenance extends floor service life",
+  "lead": "Every floor wears during use. A proper maintenance and renewal plan helps preserve floor performance and appearance without stopping the operation. Without stopping your business, perhaps over a single weekend, we can renew your floors section by section and restore worn floors to their first-day condition, with the motivation and productivity a brand-new working environment brings your team.",
+  "points": [
+   "Maintenance",
+   "Renewal",
+   "Repair"
+  ],
+  "steps": {
+   "title": "How do maintenance, renewal and repair differ?",
+   "items": [
+    [
+     "Maintenance",
+     "Periodic or planned work that preserves surface performance and service life."
+    ],
+    [
+     "Renewal",
+     "Restoring the surface for operation with coating, X-COAT or polishing."
+    ],
+    [
+     "Repair",
+     "Cracks, joints, breaks and spalling are permanently repaired with the Permaban Signature AR arris/joint system and fast-curing RINOL PU Ready Mix mortar. Signature AR is maintenance-free, reduces forklift vibration and noise, and needs no future repairs; PU Ready Mix cures fast to fix cracks and splits without stopping the workflow."
+    ]
+   ]
+  },
+  "data": [
+   [
+    "Planned",
+    "planned maintenance & renewal"
+   ],
+   [
+    "Section by section",
+    "application capability"
+   ],
+   [
+    "Damage",
+    "local crack & break detection"
+   ]
+  ],
+  "statement": "Precision engineering carried from the mix to the finished, load-ready floor."
+ }
+}

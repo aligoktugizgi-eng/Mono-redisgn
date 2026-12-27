@@ -3,13 +3,15 @@ import type { ReactNode } from "react";
 import { Drift } from "@/components/motion/marks";
 import { Framed } from "@/components/ui/framed";
 import { Container } from "@/components/ui/section";
-import { openingPicture, type OpeningPicture } from "@/lib/opening-picture";
+import { openingPhoto, openingPicture, type OpeningPicture } from "@/lib/opening-picture";
 
 interface PageHeroProps {
   title: ReactNode;
   lead?: ReactNode;
   actions?: ReactNode;
   picture?: OpeningPicture;
+  /** A photograph from /photos in its place. */
+  photo?: string;
   /** Live layer drawn over the still picture, under the text. */
   stage?: ReactNode;
   /** "full" for the home page, "page" for inner pages. */
@@ -25,7 +27,7 @@ interface PageHeroProps {
 const text = { opacity: "calc(1 - 1.8 * var(--away, 0))" };
 const shade = { opacity: "calc(1.45 - 1.45 * var(--away, 0))" };
 
-export function PageHero({ title, lead, actions, picture = "aisle", stage, size = "page", children }: PageHeroProps) {
+export function PageHero({ title, lead, actions, picture = "aisle", photo, stage, size = "page", children }: PageHeroProps) {
   const full = size === "full";
   const film = Boolean(children);
   /** On upright screens the scene of an inner page plays above its text. */
@@ -36,7 +38,7 @@ export function PageHero({ title, lead, actions, picture = "aisle", stage, size 
       <div className={clsx("absolute inset-x-0 top-0 -z-10", film ? "h-full" : full ? "h-[calc(100%+100lvh)] motion-reduce:h-full" : "h-[200%] motion-reduce:h-full")}>
         <div data-cover={size} className={clsx("sticky top-0", film ? "h-lvh" : full ? "h-lvh motion-reduce:h-full" : "h-1/2 motion-reduce:h-full")}>
           <div className={full ? "push-in absolute inset-0" : undefined}>
-            <Framed picture={openingPicture(picture)} />
+            <Framed picture={photo ? openingPhoto(photo) : openingPicture(picture)} className={photo && "animate-settle"} />
           </div>
           {stage}
           {/* Keeps the navigation and text readable over the picture. */}

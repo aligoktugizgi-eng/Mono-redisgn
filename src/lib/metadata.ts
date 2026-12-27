@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
+import { about } from "@/content/about";
+import { brandsText } from "@/content/brands";
+import { contactText } from "@/content/contact";
+import { distributorsText } from "@/content/distributors";
+import { expertiseOverview, expertiseText } from "@/content/expertise";
+import { monodizayn } from "@/content/monodizayn";
+import { referencesText } from "@/content/references";
 import { dictionaries } from "./dictionary";
-import { locales, routes, slugsFor, type Locale, type RouteKey } from "./routes";
+import { partnerText } from "./partners";
+import { locales, pathOf, slugsFor, type ExpertiseKey, type InnerPage, type Locale, type RouteKey } from "./routes";
 import { site } from "./site";
 
 export function rootMetadata(locale: Locale): Metadata {
@@ -14,16 +22,41 @@ export function rootMetadata(locale: Locale): Metadata {
 }
 
 /** Canonical URL plus the same page in every language. */
-export function alternatesFor(key: RouteKey, locale: Locale): Metadata["alternates"] {
+export function alternatesFor(page: InnerPage, locale: Locale): Metadata["alternates"] {
   return {
-    canonical: routes[key][locale],
+    canonical: pathOf(page, locale),
     languages: {
-      ...Object.fromEntries(locales.map((item) => [item, routes[key][item]])),
-      "x-default": routes[key].tr,
+      ...Object.fromEntries(locales.map((item) => [item, pathOf(page, item)])),
+      "x-default": pathOf(page, "tr"),
     },
   };
 }
 
-export function keyForSlug(locale: Locale, slug: string[]): RouteKey | undefined {
-  return slugsFor(locale).find((item) => item.slug.join("/") === slug.join("/"))?.key;
+export function pageForSlug(locale: Locale, slug: string[]): InnerPage | undefined {
+  return slugsFor(locale).find((item) => item.slug.join("/") === slug.join("/"))?.page;
 }
+
+/** Title and description of a page below the home page. */
+export function pageMetadata(locale: Locale, slug: string[]): Metadata {
+  const page = pageForSlug(locale, slug);
+  if (!page) return {};
+  return { ...titleOf(page, locale), alternates: alternatesFor(page, locale) };
+}
+
+function titleOf({ key, partner }: InnerPage, locale: Locale): Metadata {
+  if (partner) {
+    const { name, category, short } = partnerText[locale][partner];
+    return { title: `${name}, ${category}`, description: short };
+  }
+  return { title: dictionaries[locale].routes[key], description: leads[key]?.[locale].lead ?? expertiseText[locale][key as ExpertiseKey]?.lead };
+}
+
+const leads: Partial<Record<RouteKey, Record<Locale, { lead: string }>>> = {
+  about,
+  monodizayn,
+  expertise: expertiseOverview,
+  references: referencesText,
+  distributors: distributorsText,
+  brands: brandsText,
+  contact: contactText,
+};

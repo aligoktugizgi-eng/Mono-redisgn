@@ -9,7 +9,7 @@ import { expertiseNav, routes, type Locale, type RouteKey } from "@/lib/routes";
 import { site } from "@/lib/site";
 import { Logo } from "./logo";
 
-const corporate: RouteKey[] = ["about", "monodizayn", "references", "distributors", "contact"];
+const corporate: RouteKey[] = ["home", "about", "monodizayn", "references", "distributors", "brands", "contact"];
 const linkClass = "inline-flex min-h-11 items-center py-1.5 leading-snug text-muted transition-colors hover:text-soft lg:min-h-9";
 
 function Column({ title, children }: { title: string; children: ReactNode }) {

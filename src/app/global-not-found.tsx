@@ -16,7 +16,7 @@ export default function GlobalNotFound() {
       <PageHero
         title={text.notFound.title}
         lead={text.notFound.lead}
-        actions={<ButtonLink href="/">{text.stub.back}</ButtonLink>}
+        actions={<ButtonLink href="/">{text.notFound.back}</ButtonLink>}
       />
     </RootShell>
   );

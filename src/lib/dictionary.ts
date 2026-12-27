@@ -14,14 +14,15 @@ export interface Dictionary {
     language: string;
     submenu: string;
     all: string;
+    systems: string;
+    services: string;
   };
   hero: { title: string; lead: string; primary: string; secondary: string };
   figures: { value: string; label: string }[];
   cta: { title: string; lead: string; action: string };
   footer: { about: string; corporate: string; brands: string; address: string[]; map: string };
   range: { lead: string; more: string };
-  stub: { note: string; back: string };
-  notFound: { title: string; lead: string };
+  notFound: { title: string; lead: string; back: string };
 }
 
 const tr: Dictionary = {
@@ -38,6 +39,7 @@ const tr: Dictionary = {
     expertise: "Uzmanlıklarımız",
     references: "Referanslarımız",
     distributors: "Distribütörlüklerimiz",
+    brands: "Markalarımız",
     contact: "İletişim",
     concrete: "Zemin Beton İmalatı",
     coating: "Endüstriyel Kaplama",
@@ -65,6 +67,8 @@ const tr: Dictionary = {
     language: "Dil",
     submenu: "Uzmanlık listesini göster",
     all: "Tüm uzmanlıklar",
+    systems: "Ürünler ve zemin sistemleri",
+    services: "Hizmetler",
   },
   hero: {
     title: "Her başarının sağlam bir zemini vardır",
@@ -91,8 +95,7 @@ const tr: Dictionary = {
     map: "Haritada aç",
   },
   range: { lead: "Betondan yüzeye dört zemin sistemi. Birinden diğerine geçmek için kaydırın.", more: "Zeminin ömrü boyunca" },
-  stub: { note: "Bu sayfa yeni tasarımla hazırlanıyor.", back: "Ana sayfaya dön" },
-  notFound: { title: "Sayfa bulunamadı", lead: "Aradığınız sayfa taşınmış veya kaldırılmış olabilir." },
+  notFound: { title: "Sayfa bulunamadı", lead: "Aradığınız sayfa taşınmış veya kaldırılmış olabilir.", back: "Ana sayfaya dön" },
 };
 
 const en: Dictionary = {
@@ -109,6 +112,7 @@ const en: Dictionary = {
     expertise: "Expertise",
     references: "References",
     distributors: "Distributors",
+    brands: "Brands",
     contact: "Contact",
     concrete: "Floor Concrete",
     coating: "Industrial Coating",
@@ -136,6 +140,8 @@ const en: Dictionary = {
     language: "Language",
     submenu: "Show expertise list",
     all: "All expertise",
+    systems: "Products and floor systems",
+    services: "Services",
   },
   hero: {
     title: "Every success stands on solid ground",
@@ -162,8 +168,7 @@ const en: Dictionary = {
     map: "Open in Maps",
   },
   range: { lead: "Four floor systems, from the concrete up. Scroll to go from one to the next.", more: "For the whole life of the floor" },
-  stub: { note: "This page is being rebuilt in the new design.", back: "Back to home" },
-  notFound: { title: "Page not found", lead: "The page may have moved or been removed." },
+  notFound: { title: "Page not found", lead: "The page may have moved or been removed.", back: "Back to home" },
 };
 
 const ar: Dictionary = {
@@ -179,6 +184,7 @@ const ar: Dictionary = {
     expertise: "خبراتنا",
     references: "مشاريعنا",
     distributors: "وكالاتنا",
+    brands: "علاماتنا",
     contact: "اتصل بنا",
     concrete: "صب أرضيات الخرسانة",
     coating: "كسوة صناعية",
@@ -206,6 +212,8 @@ const ar: Dictionary = {
     language: "اللغة",
     submenu: "عرض قائمة الخبرات",
     all: "جميع الخبرات",
+    systems: "المنتجات وأنظمة الأرضيات",
+    services: "الخدمات",
   },
   hero: {
     title: "كل نجاح يقف على أساس متين",
@@ -231,8 +239,7 @@ const ar: Dictionary = {
     map: "افتح في الخرائط",
   },
   range: { lead: "أربعة أنظمة أرضيات من الخرسانة إلى السطح. مرّر للانتقال من نظام إلى آخر.", more: "طوال عمر الأرضية" },
-  stub: { note: "يجري إعداد هذه الصفحة بالتصميم الجديد.", back: "العودة إلى الرئيسية" },
-  notFound: { title: "الصفحة غير موجودة", lead: "ربما نُقلت الصفحة أو أُزيلت." },
+  notFound: { title: "الصفحة غير موجودة", lead: "ربما نُقلت الصفحة أو أُزيلت.", back: "العودة إلى الرئيسية" },
 };
 
 export const dictionaries: Record<Locale, Dictionary> = { tr, en, ar };

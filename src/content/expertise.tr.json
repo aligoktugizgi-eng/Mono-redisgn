@@ -1,0 +1,384 @@
+{
+ "concrete": {
+  "title": "Zeminin performansı betonla başlar",
+  "lead": "Endüstriyel beton zeminin hizmet ömrü; altyapı, beton kalitesi, derz planı, yüzey işlemi ve uygulama disiplininin birlikte yönetilmesine bağlıdır. Lazerli beton serimi (Laser Screed), çelik/sentetik lif donatı ve yüzey sertleştirici ile yüksek düzlemsellikte, eksiz (seamless) zeminler üretilir.",
+  "steps": {
+   "title": "Uygulama planı sahaya göre kurulur",
+   "items": [
+    [
+     "Yüzey hazırlığı kot kontrolü",
+     "Kullanım amacı, yük, trafik ve raf sistemine göre projelendirilen zemin dizaynı ve derz planına uygun olarak saha kotları kontrol edilir."
+    ],
+    [
+     "Beton altı örtü",
+     "Sıkışma ve taşıma kapasitesi test edilen altyapı üzerine beton altı örtü serilir."
+    ],
+    [
+     "Lazerli beton serimi",
+     "Laser Screed makinesiyle yüksek düzlemsellikte beton serilir."
+    ],
+    [
+     "Mekanik imalat perdahı",
+     "Serilen beton, yüzeyi düzgünleştirmek için mekanik imalat perdahından geçirilir."
+    ],
+    [
+     "Derz kesme",
+     "Beton priz aldıktan sonra derz planına uygun aralıklarla derz kesimi yapılır."
+    ],
+    [
+     "Kalıp montajı",
+     "Derz hatları ve saha sınırları için kalıp montajı yapılır."
+    ],
+    [
+     "Donatı uygulaması",
+     "Dramix çelik lif veya ADFIL sentetik lif donatı ile eksiz taşıyıcı beton için donatı uygulaması yapılır."
+    ],
+    [
+     "Mekanik tepsi perdahı",
+     "Yüzey, tepsi perdah ile son kez işlenerek pürüzsüz ve sağlam bir yüzey elde edilir."
+    ],
+    [
+     "Jeotekstil keçe ile su kürü",
+     "Beton, jeotekstil keçe ile örtülerek su kürüne tabi tutulur."
+    ],
+    [
+     "Derz dolgu",
+     "Derz hatları Permaban derz profilleri ile dolgulanarak tamamlanır."
+    ]
+   ]
+  },
+  "data": [
+   [
+    "30M+",
+    "m² uygulama deneyimi"
+   ],
+   [
+    "500+",
+    "proje birikimi"
+   ],
+   [
+    "29+",
+    "yıl saha deneyimi"
+   ]
+  ],
+  "questions": {
+   "title": "Zemin beton imalatı hakkında sık sorulanlar",
+   "items": [
+    [
+     "Zemin beton imalatı hangi aşamalardan oluşur?",
+     "Süreç; yük ve plak tasarımı, alt temel hazırlığı, donatı seçimi, beton üretimi, Laser Screed ile serim, helikopterli mekanik perdah, derz uygulaması ve kür adımlarını birlikte kapsar. Her aşama fabrika, depo veya lojistik tesisin çalışma koşullarına göre kontrol edilir."
+    ],
+    [
+     "Endüstriyel zemin betonu nasıl projelendirilir?",
+     "Raf, araç ve makine yükleri; trafik sıklığı, alt temel taşıma gücü, düzlük toleransı ve derz planı birlikte değerlendirilir. MonoDizayn bu verileri projeye uygun plak kalınlığı, beton sınıfı, donatı ve derz düzenine dönüştürür."
+    ],
+    [
+     "Helikopterli beton ile lazerli beton aynı şey mi?",
+     "Hayır. Laser Screed betonun serimini, kotunu ve düzlüğünü kontrol eder; helikopterli mekanik perdah ise taze yüzeyi sıkıştırır ve bitirir. Bunlar aynı işlemin iki adı değil, birbirini tamamlayan imalat aşamalarıdır."
+    ]
+   ]
+  },
+  "statement": "Karışımdan yük almaya hazır bitmiş zemine kadar taşınan hassas mühendislik."
+ },
+ "coating": {
+  "title": "Malzeme seçimi saha koşuluyla başlar",
+  "lead": "Endüstriyel zemin kaplaması; kimyasal direnç, hijyen, mekanik mukavemet, kaymazlık, su/nem dayanımı ve operasyon sürekliliği birlikte değerlendirilerek seçilir. Bugün en yaygın çözüm iki bileşenli reçine sistemleridir; RINOL epoksi/poliüretan sistemleri ve gıda-kimya sektörü için RINOL CRETE poliüretan çimento uygulanır.",
+  "points": [
+   "Solventsizdir",
+   "Hijyeniktir",
+   "Kolay temizlenir",
+   "Antibakteriyel özelliği vardır",
+   "Tozuma yapmaz",
+   "Dekoratiftir",
+   "Kimyasallara ve yağlara dayanıklıdır",
+   "Mekanik mukavemeti yüksektir",
+   "Kaymaz",
+   "Eksiz/yekpare uygulanır",
+   "Su ve nem geçirimsizdir",
+   "Uzun ömürlüdür",
+   "Ekonomiktir"
+  ],
+  "steps": {
+   "title": "Kaplama kararı adım adım kurulur",
+   "items": [
+    [
+     "Yüzey hazırlığı",
+     "Kaplamanın performansı beton yüzeyin nemi, pürüzlülüğü, temizliği ve mukavemetiyle başlar."
+    ],
+    [
+     "Sistem seçimi",
+     "Epoksi, poliüretan, poliürea veya poliaspartik; kimyasal yük, trafik ve hijyen ihtiyacına göre seçilir. Epoksi en çok tercih edilen, solventsiz ve antibakteriyel çözümdür."
+    ],
+    [
+     "Uygulama kontrolü",
+     "Astar, katman, kürlenme ve teslim koşulları uygulama planına göre yönetilir; yüzey eksiz, tozuma yapmayan ve kolay temizlenen bir kaplamaya dönüşür."
+    ]
+   ]
+  },
+  "data": [
+   [
+    "4",
+    "ana reçine ailesi"
+   ],
+   [
+    "30M+",
+    "m² toplam uygulama deneyimi"
+   ],
+   [
+    "500+",
+    "proje deneyimi"
+   ]
+  ],
+  "statement": "Karışımdan yük almaya hazır bitmiş zemine kadar taşınan hassas mühendislik."
+ },
+ "xcoat": {
+  "title": "Yüksek aşınma direnci, ekonomik yenileme",
+  "lead": "MONOFLOOR X-COAT, özel formüle edilmiş yeni nesil yüksek performanslı epoksi reçine kaplama sistemidir. 20 mg Taber aşınma değeriyle klasik multilayer epoksilere göre 3 kata varan aşınma direnci, parlak-hijyenik yüzey ve daha ekonomik yenileme sunar.",
+  "steps": {
+   "title": "Teknik değer sahada doğrulanır",
+   "items": [
+    [
+     "Yüzey değerlendirmesi",
+     "Mevcut zemin, nem, mukavemet, hasar ve kullanım koşulları incelenir."
+    ],
+    [
+     "Hazırlık",
+     "Yüzey hazırlığı, temizlik ve astar kararı sahaya göre yapılır."
+    ],
+    [
+     "Uygulama",
+     "X-COAT sistemi operasyon planına uygun zamanlama ile uygulanır."
+    ],
+    [
+     "Kontrol",
+     "Yüzey performansı ve kullanım uygunluğu teslim sürecinde kontrol edilir."
+    ]
+   ]
+  },
+  "data": [
+   [
+    "20 mg",
+    "Taber aşınma değeri"
+   ],
+   [
+    "3 kata varan",
+    "klasik multilayer epoksiye göre aşınma direnci"
+   ],
+   [
+    "Parlak",
+    "parlak ve kolay temizlenebilir yüzey"
+   ]
+  ],
+  "statement": "20 mg Taber aşınma değeri; klasik multilayer epoksi kaplamalara göre 3 kata varan aşınma direnci."
+ },
+ "polishing": {
+  "title": "Beton yüzeyi yeniden görünür kılın",
+  "lead": "Özel elmas aşındırıcılı makinelerle pürüzlü, matlaşmış veya kirlenmiş beton yüzeyler kazınır, parlatılır ve kimyasal yüzey koruma ile uzun ömürlü hale getirilir. RINOL DRT Polish sisteminde 50#, 100# ve 200# elmas aşındırıcı adımları uygulanır; beton en az 10 ila 14 gün kürlendikten sonra parlatılır.",
+  "points": [
+   "Bakım maliyetlerini azaltır",
+   "Estetiği artırır",
+   "Aşınmaya dayanıklı",
+   "Enerji tasarrufu sağlar",
+   "Çevre dostu",
+   "Darbeye dayanıklı",
+   "Leke direncini artırır",
+   "Düşük uçucu organik bileşikli (Low-VOC) ürünler",
+   "BREEAM - LEED sertifikası"
+  ],
+  "steps": {
+   "title": "RINOL DRT parlatma süreci",
+   "items": [
+    [
+     "Zemin temizliği ve hazırlığı",
+     "Zemin temiz olmalı; uygulamayı engelleyecek harç atıkları ve/veya metal nesnelerden arındırılmalıdır."
+    ],
+    [
+     "Delik doldurma ve çatlak sabitleme",
+     "RINOL DRT süreci başlamadan önce tüm delikler doldurulmalı, çatlaklar ve hasarlı açık bağlantılar sabitlenmelidir."
+    ],
+    [
+     "Beton koşulu ve kürleme",
+     "İşlem yalnızca sert beton veya kuru yüzey sertleştiricili betonda tavsiye edilir; yeni beton kullanılmadan önce en az 10 ila 14 gün kürlenmelidir."
+    ],
+    [
+     "RINOL DRT aşındırma adımları (50# / 100# / 200#)",
+     "RINOL DRT sistemi yeni veya eski beton üzerinde bir aşındırma işlemidir: Adım 1 (50#), Adım 2 (100#) veya Adım 3 (200#). Her aşındırma adımında, beton durumuna ve perdah makinesinin uyguladığı basınca bağlı olarak birkaç kez geçiş gereklidir; RINOL DRT parlatma elmaslarının tekrar sayısı istenen beton görüntüsüne göre değişkenlik gösterir."
+    ]
+   ]
+  },
+  "data": [
+   [
+    "50–200#",
+    "elmas parlatma adımları"
+   ],
+   [
+    "10–14",
+    "gün beton kürü sonrası"
+   ],
+   [
+    "Low-VOC",
+    "LEED/BREEAM sertifikalı sistem"
+   ]
+  ],
+  "statement": "Özel elmas aşındırıcılı silim makineleriyle kazıma, parlatma ve kimyasal yüzey koruma; zemine cam gibi bir parlaklık kazandırır.",
+  "uses": [
+   [
+    "Depo ve lojistik",
+    "Forklift ve transpalet trafiği olan geniş alanlarda pratik, düşük bakım maliyetli yüzey."
+   ],
+   [
+    "Üretim ve perakende",
+    "Temizlik, düzenli görünüm ve beton estetiğinin korunmak istendiği operasyonlar."
+   ],
+   [
+    "Otopark ve galeri",
+    "Büyük açıklıklı, yoğun yaya/araç trafiğine açık ve estetik beklentisi yüksek alanlar."
+   ]
+  ]
+ },
+ "levelling": {
+  "title": "VNA ve hassas operasyonlarda zemin, tolerans ve kot meselesidir",
+  "lead": "Yüksek raflı depolar, dar koridor istif makineleri (VNA) ve otomasyonlu operasyonlarda zemindeki küçük sapmalar performans, güvenlik ve bakım maliyetine dönüşür. Perfector lazer kot düzeltme makineleri ve vakumlu tıraşlama ile sadece VNA hattı boyunca, depo ürünleri taşınmadan uluslararası standartlara uygun kalıcı düzeltme yapılır.",
+  "steps": {
+   "title": "Önce ölçüm, sonra kontrollü düzeltme",
+   "items": [
+    [
+     "Teşhis",
+     "Operasyon şikayeti, koridor hattı, makine tipi ve yüzey durumu belirlenir."
+    ],
+    [
+     "Ölçüm",
+     "\"Ölçmediğinizi yönetemezsiniz.\" Düzlemsellik ve kod ihtiyacı DIN / ASTM / TR34 tolerans beklentisine göre saha ölçümüyle raporlanır."
+    ],
+    [
+     "Lazer kot düzeltme",
+     "Perfector makineleriyle, vakumlu ve koridor bazlı; operasyonu kesmeden ve çevre betona zarar vermeden tıraşlama yapılır."
+    ],
+    [
+     "Doğrulama",
+     "Zemin ilgili tolerans beklentisine göre tekrar kontrol edilerek kalıcı çözüm teslim edilir; çalışma verimliliği artar, bakım onarım giderleri azalır ve maksimum iş güvenliği sağlanır."
+    ]
+   ]
+  },
+  "data": [
+   [
+    "VNA",
+    "dar koridor istif operasyonları"
+   ],
+   [
+    "Perfector",
+    "lazer kot düzeltme sistemi"
+   ],
+   [
+    "Vakumlu",
+    "koridor bazlı, temiz ve steril tıraşlama"
+   ]
+  ],
+  "statement": "Karışımdan yük almaya hazır bitmiş zemine kadar taşınan hassas mühendislik."
+ },
+ "testing": {
+  "title": "Uygulama kararını sahada doğrulayın",
+  "lead": "“Ölçemediğinizi yönetemezsiniz.” Endüstriyel zeminlerde uygulama öncesi ve sonrası yapılan testler, doğru malzeme ve işlem kararının teknik temelini kurar. Ölçümler DIN, ASTM ve TR34 standartlarına göre yürütülür.",
+  "steps": {
+   "title": "Karar öncesi test",
+   "items": [
+    [
+     "Uygunluk",
+     "Saha verisi, beton imalatı veya kaplama öncesi doğru uygulama kararını destekler."
+    ],
+    [
+     "Risk",
+     "Nem, mukavemet ya da taşıma kapasitesi sorunları uygulamadan önce görünür hale gelir."
+    ],
+    [
+     "Karar",
+     "Test sonuçları; malzeme, yüzey hazırlığı, zamanlama ve teslim kriterlerine bağlanır."
+    ]
+   ]
+  },
+  "statement": "Zemin performansı eşittir işletme performansı.",
+  "tests": [
+   [
+    "Deflektometre",
+    "zemin sıkışma ölçümü",
+    "Alman mühendislik harikası deflektometre cihazı ile zemin sıkışma testi yüksek güvenilirlik ve hassasiyetle yapılır. Zemin performansı eşittir işletme performansı."
+   ],
+   [
+    "Tramex",
+    "zemin nem ölçümü",
+    "Epoksi türü kaplamalarda zemin ısısı ve nem oranı hayati önemdedir; kaplama öncesi dünyanın en güvenilir nem ölçme cihazı Tramex ile nem ve yüzey sıcaklığı ölçülür."
+   ],
+   [
+    "Schmidt",
+    "yüzey mukavemet ölçümü",
+    "Elli yılı aşkın süredir dünyada en pratik ve güvenilir beton mukavemet ölçüm cihazı olan Schmidt çekici ile mukavemet testleri yapılır; büyük maliyet ve zaman kayıplarının önüne geçilir."
+   ],
+   [
+    "DIN / ASTM / TR34",
+    "kot ve düzlemsellik ölçümü",
+    "Düzlemsellik ve kot sahada ölçülür, DIN, ASTM ve TR34 toleranslarına göre raporlanır."
+   ],
+   [
+    "Kaymazlık",
+    "R-değeri ölçümü",
+    "R değeri, rampa açısı ve bu açıda insanın hareketsiz durabilme yeteneğidir; iş sağlığı ve personel güvenliği için kaymaz zemin kritiktir."
+   ],
+   [
+    "Yüzey aşınma / tozuma testi",
+    "",
+    "Beton aşınma değeri, saha hareketi sonucu tozuma olarak adlandırılan aşınma direncini gösterir; özel ölçüm aletleriyle belirli standartlara tabidir."
+   ],
+   [
+    "Demir Paspayı / Yüzeye Yakınlık Ölçüm Testi",
+    "",
+    "Donatının beton yüzeyine olan mesafesi (paspayı) ölçülerek korozyon koruması ve proje toleranslarına uygunluk kontrol edilir."
+   ],
+   [
+    "Altyapı Sıkıştırma Testleri",
+    "",
+    "Zemin betonu dökülmeden önce alt yapının yeterli derecede sıkıştığı ve taşıma kapasitesine ulaştığı saha ölçümüyle kontrol edilir."
+   ]
+  ]
+ },
+ "maintenance": {
+  "title": "Planlı bakım zeminin kullanım ömrünü uzatır",
+  "lead": "Her zemin kullanım içinde yıpranır. Doğru bakım ve yenileme planı, işletmeyi durdurmadan zeminin performansını ve görünümünü korumaya yardımcı olur. İşinizi durdurmadan, belki de bir hafta sonu tatilinde, zeminlerinizi bölüm bölüm bakıma alıp yenileyebiliriz; çalışanlarınız için yepyeni bir çalışma ortamının getireceği motivasyon ve verimlilikle, yıpranmış zeminlerinizi ilk günkü haline geri getiriyoruz.",
+  "points": [
+   "Bakım",
+   "Yenileme",
+   "Onarım"
+  ],
+  "steps": {
+   "title": "Bakım, yenileme ve onarım nasıl ayrışır?",
+   "items": [
+    [
+     "Bakım",
+     "Yüzeyin performansını ve kullanım ömrünü koruyan periyodik ya da planlı işlemler."
+    ],
+    [
+     "Yenileme",
+     "Kaplama, X-COAT veya parlatma ile yüzeyin yeniden işletmeye uygun hale getirilmesi."
+    ],
+    [
+     "Onarım",
+     "Çatlak, derz, kırık ve spalling; Permaban Signature AR köşe/derz onarım sistemi ve RINOL PU Ready Mix hızlı kürlenen harçla kalıcı olarak giderilir. Signature AR bakım gerektirmez, forklift titreşim ve gürültüsünü azaltır, gelecekte onarım ihtiyacı bırakmaz; PU Ready Mix ise iş akışını durdurmadan hızlı kürlenerek çatlak ve yarıkları onarır."
+    ]
+   ]
+  },
+  "data": [
+   [
+    "Planlı",
+    "bakım ve yenileme"
+   ],
+   [
+    "Bölüm bölüm",
+    "uygulama imkanı"
+   ],
+   [
+    "Hasar",
+    "lokal çatlak ve kırık tespiti"
+   ]
+  ],
+  "statement": "Karışımdan yük almaya hazır bitmiş zemine kadar taşınan hassas mühendislik."
+ }
+}

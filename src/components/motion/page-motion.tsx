@@ -46,9 +46,16 @@ export default function PageMotion() {
       media.add(motionOk, () => {
         const undo = gsap.utils.toArray<HTMLElement>("[data-reveal-block]").flatMap(reveal);
         gsap.utils.toArray<HTMLElement>("[data-lamps]").forEach(light);
+        gsap.utils.toArray<HTMLElement>("[data-words]").forEach(words);
+        gsap.utils.toArray<HTMLElement>("[data-opens]").forEach(open);
+        gsap.utils.toArray<HTMLElement>("[data-stack]").forEach(stack);
+        gsap.utils.toArray<HTMLElement>("[data-track]").forEach(track);
         return () => undo.forEach((restore) => restore());
       });
-      media.add(scrollMotionOk, () => gsap.utils.toArray<HTMLElement>("[data-drift]").forEach(drift));
+      media.add(scrollMotionOk, () => {
+        gsap.utils.toArray<HTMLElement>("[data-drift]").forEach(drift);
+        gsap.utils.toArray<HTMLElement>("[data-pass]").forEach(pass);
+      });
     },
     { dependencies: [pathname], revertOnUpdate: true },
   );
@@ -123,6 +130,12 @@ function reveal(block: HTMLElement): (() => void)[] {
     });
   }
 
+  of("picture").forEach((picture, i) => {
+    const timing = { duration: 1.5, delay: 0.1 * i, ease: "power4.inOut", scrollTrigger: scrollTrigger() };
+    gsap.from(picture, { clipPath: "inset(100% 0% 0% 0%)", clearProps: "clipPath", ...timing });
+    gsap.from(picture.querySelectorAll("img"), { scale: 1.3, clearProps: "transform", ...timing, duration: 2.1, ease: "power3.out" });
+  });
+
   return of("figure").map((figure, i) => roll(figure, 0.12 * i, scrollTrigger()));
 }
 
@@ -177,6 +190,51 @@ function light(floor: HTMLElement) {
     { "--lit": 0 },
     { "--lit": 1, duration: 2.8, ease: "power2.inOut", scrollTrigger: { trigger: floor, start: "clamp(top 72%)", once: true } },
   );
+}
+
+/** A statement is read at the pace of the scrolling: its words come out of the dark one by one. */
+function words(statement: HTMLElement) {
+  if (statement.getBoundingClientRect().bottom < window.innerHeight) return;
+  SplitText.create(statement, {
+    type: "words",
+    aria: "none",
+    onSplit: (split) =>
+      gsap.fromTo(
+        split.words,
+        { opacity: 0.16 },
+        { opacity: 1, stagger: 0.5, duration: 1, ease: "none", scrollTrigger: { trigger: statement, start: "top 82%", end: "bottom 48%", scrub: 0.4 } },
+      ),
+  });
+}
+
+/** A picture as wide as the window opens from a slit, like a dock door, and is fully open once it fills the middle of the screen. */
+function open(band: HTMLElement) {
+  const scrollTrigger = { trigger: band, start: "top 88%", end: "center 52%", scrub: 0.3 };
+  gsap.fromTo(band, { clipPath: "inset(36% 16% 36% 16%)" }, { clipPath: "inset(0% 0% 0% 0%)", ease: "none", scrollTrigger });
+  gsap.fromTo(band.querySelectorAll("img"), { scale: 1.35 }, { scale: 1, ease: "none", scrollTrigger });
+}
+
+/** How far something has been scrolled past, as --p for its styles. */
+function track(scope: HTMLElement) {
+  gsap.fromTo(scope, { "--p": 0 }, { "--p": 1, ease: "none", scrollTrigger: { trigger: scope, start: "top 78%", end: "bottom 62%", scrub: 0.4 } });
+}
+
+/** Slabs that stick at the top of the window. Each goes back into the dark while the next is laid over it. */
+function stack(pile: HTMLElement) {
+  const slabs = gsap.utils.toArray<HTMLElement>(":scope > *", pile);
+  slabs.slice(0, -1).forEach((slab, i) =>
+    gsap.to(slab.querySelector("[data-slab]"), {
+      scale: 0.93,
+      opacity: 0.28,
+      ease: "none",
+      scrollTrigger: { trigger: slabs[i + 1], start: "top bottom", end: "top top", scrub: true },
+    }),
+  );
+}
+
+/** A picture behind its frame. Moving by a seventh of its height, it never shows its edge. */
+function pass(picture: HTMLElement) {
+  gsap.fromTo(picture, { yPercent: -5.5 }, { yPercent: 5.5, ease: "none", scrollTrigger: { trigger: picture.parentElement, start: "top bottom", end: "bottom top", scrub: true } });
 }
 
 function drift(layer: HTMLElement) {

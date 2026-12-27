@@ -1,7 +1,7 @@
 export const locales = ["tr", "en", "ar"] as const;
 export type Locale = (typeof locales)[number];
 
-/** Every path matches the current monoblok.com.tr, so indexed URLs keep working. */
+/** Every path matches the current monoblok.com.tr, so indexed URLs keep working. Only "brands" is new. */
 export const routes = {
   home: { tr: "/", en: "/en/", ar: "/ar/" },
   about: { tr: "/hakkimizda/", en: "/en/about/", ar: "/ar/about/" },
@@ -9,6 +9,7 @@ export const routes = {
   expertise: { tr: "/uzmanliklarimiz/", en: "/en/expertise/", ar: "/ar/expertise/" },
   references: { tr: "/referanslarimiz/", en: "/en/references/", ar: "/ar/references/" },
   distributors: { tr: "/distributorluklerimiz/", en: "/en/distributors/", ar: "/ar/distributors/" },
+  brands: { tr: "/markalarimiz/", en: "/en/brands/", ar: "/ar/brands/" },
   contact: { tr: "/iletisim/", en: "/en/contact/", ar: "/ar/contact/" },
   concrete: {
     tr: "/uzmanliklarimiz/zemin-beton-imalati/",
@@ -55,34 +56,56 @@ export const mainNav = [
   "monodizayn",
   "references",
   "distributors",
+  "brands",
 ] as const satisfies readonly RouteKey[];
 
+/** Floors as a product. */
+export const systems = ["concrete", "coating", "xcoat", "polishing"] as const satisfies readonly RouteKey[];
 /** Work on floors that are already there. */
 export const services = ["levelling", "testing", "maintenance"] as const satisfies readonly RouteKey[];
 export type Service = (typeof services)[number];
 
-export const expertiseNav = [
-  "concrete",
-  "coating",
-  "xcoat",
-  "polishing",
-  ...services,
-] as const satisfies readonly RouteKey[];
+export const expertiseNav = [...systems, ...services] as const satisfies readonly RouteKey[];
 
 export type ExpertiseKey = (typeof expertiseNav)[number];
 
+/** Product lines, each with a page below "distributors". The path is the same in every language, as on monoblok.com.tr. */
+export const partnerIds = [
+  "dramix",
+  "adfil",
+  "permaban",
+  "rocland",
+  "perk",
+  "rinol-drt-polish",
+  "rinol",
+  "rinol-crete",
+  "monoblok-flooring-test-laboratuvar",
+  "monoblok-service",
+  "perfector",
+  "joint-fighter",
+  "barikell",
+] as const;
+export type PartnerId = (typeof partnerIds)[number];
+
+export const partnerPath = (id: PartnerId, locale: Locale) => `${routes.distributors[locale]}${id}/`;
+
 const withSlash = (path: string) => (path.endsWith("/") ? path : `${path}/`);
 
-export function findRoute(pathname: string): RouteKey | undefined {
-  const path = withSlash(pathname);
-  return (Object.keys(routes) as RouteKey[]).find((key) =>
-    locales.some((locale) => routes[key][locale] === path),
-  );
-}
+/** Everything below the home page. */
+export type InnerPage = { key: RouteKey; partner?: undefined } | { key: "distributors"; partner: PartnerId };
+
+export const pathOf = ({ key, partner }: InnerPage, locale: Locale) => (partner ? partnerPath(partner, locale) : routes[key][locale]);
+
+const innerPages: InnerPage[] = [
+  ...(Object.keys(routes) as RouteKey[]).filter((key) => key !== "home").map((key) => ({ key })),
+  ...partnerIds.map((partner) => ({ key: "distributors" as const, partner })),
+];
 
 /** The same page in another language, or that language's home page. */
 export function translatePath(pathname: string, to: Locale): string {
-  return routes[findRoute(pathname) ?? "home"][to];
+  const path = withSlash(pathname);
+  const page = innerPages.find((item) => locales.some((locale) => pathOf(item, locale) === path));
+  return page ? pathOf(page, to) : routes.home[to];
 }
 
 export function isWithin(pathname: string, key: RouteKey, locale: Locale): boolean {
@@ -90,11 +113,9 @@ export function isWithin(pathname: string, key: RouteKey, locale: Locale): boole
 }
 
 /** Path segments for a locale's catch-all page, without the locale prefix. */
-export function slugsFor(locale: Locale): { slug: string[]; key: RouteKey }[] {
-  return (Object.keys(routes) as RouteKey[])
-    .filter((key) => key !== "home")
-    .map((key) => {
-      const parts = routes[key][locale].split("/").filter(Boolean);
-      return { key, slug: locale === "tr" ? parts : parts.slice(1) };
-    });
+export function slugsFor(locale: Locale): { slug: string[]; page: InnerPage }[] {
+  return innerPages.map((page) => {
+    const parts = pathOf(page, locale).split("/").filter(Boolean);
+    return { page, slug: locale === "tr" ? parts : parts.slice(1) };
+  });
 }

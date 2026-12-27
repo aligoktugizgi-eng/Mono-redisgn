@@ -28,6 +28,12 @@ function framed(name: string, sizes: Sizes, priority: boolean): Framing {
 export const openingPicture = (name: OpeningPicture) =>
   framed(name, name === "range" || systemIds.some((id) => id === name) ? system : hall, true);
 
+/** A photograph from /photos at the top of a page. An upright screen shows a slice of it, so it loads more than its own width. */
+export function openingPhoto(name: string): Framing {
+  const crop = (sizes: string) => getImageProps({ alt: "", sizes, priority: true, src: `/photos/${name}.webp`, width: 1672, height: 941 }).props;
+  return { wide: crop("100vw"), tall: crop("220vw") };
+}
+
 /** The pictures that follow it in a film, counted from 1. In the film of all systems, these are the ones their pages open with. */
 export const scenePicture = (film: SystemId | "range", at: number) =>
   film === "range" ? framed(systemIds[at - 1] ?? systemIds[0], system, false) : framed(`${film}-${at}`, scene, false);

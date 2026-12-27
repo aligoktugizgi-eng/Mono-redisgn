@@ -1,0 +1,446 @@
+{
+ "dramix": {
+  "name": "Bekaert / Dramix",
+  "category": "Steel fibre",
+  "short": "Product selection, MonoDizayn engineering and industrial-floor application solutions for Bekaert Dramix 3D, 4D and 5D steel-fibre concrete reinforcement.",
+  "body": [
+   [
+    "What is Dramix steel-fibre concrete reinforcement?",
+    "Bekaert Dramix is a steel-fibre reinforcement system mixed into concrete and distributed three-dimensionally throughout the section. It is designed project by project to support load-bearing behaviour and crack control in industrial floors."
+   ],
+   [
+    "How are Dramix 3D, 4D and 5D selected?",
+    "The correct Dramix series and dosage are not determined by a single standard recipe. Floor loads, sub-base, concrete class, panel and joint layout and target performance are evaluated together, with selection based on MonoDizayn engineering calculations."
+   ],
+   [
+    "How much Dramix is used per m³ of concrete?",
+    "There is no fixed Dramix dosage that applies to every project. The required kg/m³ is established by engineering calculations based on rack, vehicle and machinery loads, slab thickness, sub-base bearing capacity, concrete class, panel and joint layout and target performance."
+   ],
+   [
+    "What determines Dramix pricing?",
+    "Dramix pricing depends on the selected 3D, 4D or 5D series, the project-specific kg/m³ dosage, total quantity, delivery location and the engineering or installation scope. Project loads and the floor build-up are therefore reviewed before a comparable price and technical proposal are prepared."
+   ],
+   [
+    "Dramix applications in industrial floors",
+    "Dramix can be used in production facilities, logistics centres, high-bay warehouses and heavy-traffic slabs. Monoblok combines product selection with floor-concrete construction and field quality control to provide an integrated design-to-installation solution."
+   ]
+  ],
+  "products": {
+   "title": "Dramix steel-fibre systems",
+   "items": [
+    [
+     "Three-dimensional Dramix reinforcement",
+     "Distributes throughout the concrete section to improve load-bearing capacity and crack control."
+    ],
+    [
+     "Construction and cost advantages",
+     "According to the catalogue, installation is 15 to 30% faster with less labour and equipment, and 10 to 15% more economical than traditional reinforcement."
+    ],
+    [
+     "Jointless floors up to 50 metres",
+     "A wide-bay solution for high-rack warehouses and heavy-traffic areas that reduces joint-related maintenance."
+    ],
+    [
+     "Seamless floors with Dramix 4D",
+     "A seamless floor system combining mesh and Dramix 4D for optimised crack control and high impact resistance."
+    ],
+    [
+     "SigmaSlab",
+     "Developed with CCL, the catalogue positions SigmaSlab for up to 20% cost savings, up to 35% lower carbon impact and jointless spans of up to 150 metres."
+    ]
+   ]
+  }
+ },
+ "adfil": {
+  "name": "ADFIL",
+  "category": "Synthetic fibre",
+  "short": "ADFIL Durus macro and Crackstop micro synthetic fibres for concrete reinforcement, crack control and fire performance.",
+  "body": [
+   [
+    "ADFIL synthetic concrete fibres",
+    "ADFIL supplies macro and micro synthetic-fibre solutions selected for the concrete performance required. Durus macro fibres distribute three-dimensionally through the concrete to support load capacity and crack control and can be designed as an alternative to steel mesh or steel fibre where the project permits."
+   ],
+   [
+    "Macro versus micro synthetic fibres",
+    "Durus macro synthetic fibres target structural performance in industrial floors, slabs, rail, tunnel, sprayed-concrete and precast applications. Crackstop M, Crackstop F and Ignis micro synthetic fibres are selected for needs such as plastic-shrinkage crack control, freeze-thaw durability and passive fire performance."
+   ],
+   [
+    "",
+    "The product and dosage are defined through MonoDizayn engineering according to loads, concrete mix, placement method and target performance."
+   ]
+  ],
+  "products": {
+   "title": "ADFIL macro and micro synthetic-fibre products",
+   "items": [
+    [
+     "Durus EasyFinish",
+     "A macro synthetic fibre that can be designed as an alternative to steel mesh or steel fibre in industrial floors and slabs."
+    ],
+    [
+     "Durus EasyShot",
+     "A macro synthetic fibre solution for tunnel linings, mines and other sprayed-concrete applications."
+    ],
+    [
+     "Durus S500",
+     "A macro synthetic fibre for precast concrete and concrete applications requiring high structural performance."
+    ],
+    [
+     "Crackstop M",
+     "Monofilament micro synthetic fibre designed to limit plastic shrinkage cracking."
+    ],
+    [
+     "Crackstop F",
+     "Fibrillated micro synthetic fibre supporting crack control in fresh concrete."
+    ],
+    [
+     "ADFIL Ignis (Crackstop Ignis)",
+     "A micro synthetic fibre supporting passive fire performance by helping relieve vapour pressure in concrete under fire exposure."
+    ]
+   ]
+  }
+ },
+ "permaban": {
+  "name": "Permaban",
+  "category": "Joint systems",
+  "short": "Joint systems, joint behaviour and industrial floor continuity.",
+  "body": [
+   [
+    "",
+    "Manufactured in the United Kingdom, Permaban systems are engineered steel-joint solutions designed for different requirements on large-scale concrete floors."
+   ],
+   [
+    "",
+    "They reduce deformation at concrete construction joints, preserve floor performance over time and lower the risk of early repairs."
+   ]
+  ],
+  "products": {
+   "title": "Permaban joint systems",
+   "items": [
+    [
+     "AlphaJoint Classic 4010",
+     "An armoured joint for heavy-duty applications that protects joint edges and permits controlled horizontal slab movement."
+    ],
+    [
+     "Permaban Wave",
+     "A waved plate-joint system supporting load transfer and smooth wheeled traffic across the joint."
+    ],
+    [
+     "AlphaJoint CSS",
+     "A stainless-steel system for retail and food-production areas requiring chemical resistance and intensive cleaning."
+    ],
+    [
+     "StripJoint",
+     "An armoured profile system protecting joint edges from heavy traffic and impact."
+    ],
+    [
+     "Eclipse",
+     "A joint solution providing controlled movement and load transfer between concrete slabs."
+    ],
+    [
+     "BetaJoint",
+     "An economical joint system for edge protection on medium-duty industrial floors."
+    ],
+    [
+     "Permaban Signature AR",
+     "A permanent professional repair-and-upgrade system for damaged concrete construction joints."
+    ]
+   ]
+  }
+ },
+ "rocland": {
+  "name": "Rocland",
+  "category": "Industrial flooring",
+  "short": "Industrial flooring products.",
+  "body": [
+   [
+    "",
+    "Rocland industrial flooring products are used in buildings operated by leading international brands worldwide, including retail development warehouses, distribution centres, advanced manufacturing facilities and commercial kitchens."
+   ]
+  ],
+  "products": {
+   "title": "Industrial flooring systems",
+   "items": [
+    [
+     "Fresh-concrete surface hardeners",
+     "Dry-shake or wet-applied systems for fresh concrete that create a monolithic, abrasion-resistant topping."
+    ],
+    [
+     "Fibre suppression and coloured floors",
+     "Solutions that reduce exposed fibres in steel-fibre concrete and provide economical coloured floors."
+    ],
+    [
+     "Indurit",
+     "A slip-resistant, heavy-duty surface system developed especially for the food industry."
+    ],
+    [
+     "Industrial and decorative screeds",
+     "Screed and topping products for walls, floors and decorative concrete applications."
+    ],
+    [
+     "Self-levelling and fast-drying screeds",
+     "Self-levelling, fast-drying and liquid-applied screed options."
+    ]
+   ]
+  }
+ },
+ "perk": {
+  "name": "PERK",
+  "category": "Surface hardeners",
+  "short": "Surface hardener systems.",
+  "body": [
+   [
+    "",
+    "Drawing on years of practical work on industrial floors, PERK manufactures abrasion-resistant, high-hardness surface hardeners using domestic and imported mineral blends with an optimum granulometric composition."
+   ]
+  ],
+  "products": {
+   "title": "Surface hardener solution scope",
+   "items": [
+    [
+     "PERK Kristal",
+     "An optimally graded surface hardener based on natural quartz (SiO₂), with density 2.6 and Mohs hardness 7."
+    ],
+    [
+     "PERK Korund",
+     "A high-abrasion-resistance corundum and quartz blend with density 3.95 and Mohs hardness 9."
+    ],
+    [
+     "PERK Bazalt",
+     "A surface hardener combining high-quality minerals and basalt to improve tensile strength."
+    ],
+    [
+     "PERK Isildar",
+     "A silicon carbide, corundum and quartz blend producing a sparkling, very hard surface."
+    ],
+    [
+     "PERK Diamond",
+     "A special-aggregate, cementitious surface hardener for areas requiring very high hardness."
+    ]
+   ]
+  }
+ },
+ "rinol-drt-polish": {
+  "name": "Rinol DRT Polish",
+  "category": "Concrete polishing",
+  "short": "Grinding and polishing system for new or existing concrete.",
+  "body": [
+   [
+    "",
+    "RINOL DRT is a staged grinding and polishing system for new or existing hard concrete surfaces. Before application, the floor must be cleaned and holes, cracks and damaged open joints repaired. New concrete should cure for at least 10 to 14 days. The 50#, 100# and 200# diamond steps are applied in repeated passes according to the condition of the concrete and the desired finish."
+   ]
+  ],
+  "products": {
+   "title": "DRT polishing steps",
+   "items": [
+    [
+     "Step 1 (50#)",
+     "The first diamond stage of the DRT grinding and polishing process on hard concrete."
+    ],
+    [
+     "Step 2 (100#)",
+     "The second grinding and polishing stage, refining the surface toward the desired smoothness."
+    ],
+    [
+     "Step 3 (200#)",
+     "The final catalogue stage, repeated according to the concrete condition and desired appearance."
+    ]
+   ]
+  }
+ },
+ "rinol": {
+  "name": "Rinol",
+  "category": "Industrial flooring",
+  "short": "Industrial flooring systems.",
+  "body": [
+   [
+    "",
+    "Industrial flooring systems must combine high mechanical strength and durability with chemical resistance, minimal maintenance and long-term performance. RINOL coloured and transparent coating systems based on reactive resins provide solutions for different requirements."
+   ]
+  ],
+  "products": {
+   "title": "Reactive-resin coatings",
+   "items": [
+    [
+     "Coloured coating systems",
+     "Coloured industrial coatings tailored to technical and visual requirements."
+    ],
+    [
+     "Transparent coating systems",
+     "Transparent reactive-resin solutions that protect the existing surface."
+    ],
+    [
+     "Long-term performance",
+     "Systems focused on mechanical and chemical resistance with low maintenance."
+    ]
+   ]
+  }
+ },
+ "rinol-crete": {
+  "name": "Rinol Crete",
+  "category": "Polyurethane cement",
+  "short": "Polyurethane cement flooring systems.",
+  "body": [
+   [
+    "",
+    "For more than 30 years, polyurethane cement flooring has been widely accepted for the specific needs of the food, chemical and pharmaceutical industries. It combines exceptional resistance, durability, ease of cleaning and chemical resistance."
+   ]
+  ],
+  "products": {
+   "title": "Polyurethane cement applications",
+   "items": [
+    [
+     "Food production areas",
+     "Production floors requiring ease of cleaning and durability."
+    ],
+    [
+     "Chemical and pharmaceutical plants",
+     "Industrial areas where chemical resistance is critical."
+    ],
+    [
+     "High-resistance floors",
+     "Polyurethane cement systems focused on durability and long-term performance."
+    ]
+   ]
+  }
+ },
+ "monoblok-flooring-test-laboratuvar": {
+  "name": "Monoblok Flooring Test Laboratuvar",
+  "category": "Testing laboratory",
+  "short": "A testing centre for floor engineering and structural analysis.",
+  "body": [
+   [
+    "",
+    "Monoblok Flooring Test Laboratory is a testing centre developed for floor engineering and structural analysis. In construction projects, critical parameters including ground investigation, load-bearing capacity, compaction characteristics and floor stability are examined with modern equipment and precise measurement methods. The resulting reliable scientific data contributes to improved structural safety."
+   ]
+  ],
+  "products": {
+   "title": "Testing and analysis scope",
+   "items": [
+    [
+     "Ground investigation and structural analysis",
+     "Engineering investigations supporting project decisions."
+    ],
+    [
+     "Load-bearing capacity",
+     "Measurement and assessment of floor load-bearing behaviour."
+    ],
+    [
+     "Compaction and stability",
+     "Precise testing of compaction characteristics and floor stability."
+    ]
+   ]
+  }
+ },
+ "monoblok-service": {
+  "name": "Monoblok Service",
+  "category": "Maintenance and technical support",
+  "short": "Professional maintenance, repair and technical support services.",
+  "body": [
+   [
+    "",
+    "Monoblok Service provides professional maintenance, repair and technical support to maximise customer satisfaction and system efficiency. Through rapid response and high-quality solutions, its specialist team helps equipment operate reliably over a long service life. The service offering assures reliability and performance while supporting uninterrupted operations."
+   ]
+  ],
+  "products": {
+   "title": "Service scope",
+   "items": [
+    [
+     "Professional maintenance",
+     "Planned maintenance supporting system efficiency and service life."
+    ],
+    [
+     "Repair and rapid response",
+     "Rapid response and application-appropriate repair solutions."
+    ],
+    [
+     "Technical support",
+     "Specialist technical guidance supporting operational continuity."
+    ]
+   ]
+  }
+ },
+ "perfector": {
+  "name": "Perfector",
+  "category": "Floor correction equipment",
+  "short": "Industrial floor correction machines and solutions.",
+  "body": [
+   [
+    "",
+    "Perfector is a continuously developing Türkiye-based company founded in 1989. It aims to improve operational efficiency across industrial sectors by delivering innovative solutions with smoothness and performance, and has established itself in industrial floor correction through advanced machinery."
+   ]
+  ],
+  "products": {
+   "title": "Floor correction solutions",
+   "items": [
+    [
+     "Floor correction machines",
+     "Advanced machinery for correcting industrial floor geometry."
+    ],
+    [
+     "Smoothness and performance",
+     "Solutions addressing floor smoothness and operational performance together."
+    ],
+    [
+     "Operational efficiency",
+     "Applications supporting more efficient operating conditions in industrial facilities."
+    ]
+   ]
+  }
+ },
+ "joint-fighter": {
+  "name": "Joint Fighter",
+  "category": "Joint-filling equipment",
+  "short": "Joint-filling machinery for concrete crack-control joints.",
+  "body": [
+   [
+    "",
+    "Joint Fighter is an advanced joint-filling machine that turns a lengthy seven-stage manual process into a standardised, fast, reliable and visually consistent application on concrete crack-control joints before a facility enters service."
+   ]
+  ],
+  "products": {
+   "title": "Joint-filling solution",
+   "items": [
+    [
+     "Mechanisation of the seven-stage process",
+     "Standardises lengthy manual joint-filling stages in one system."
+    ],
+    [
+     "Fast and reliable application",
+     "Controlled and repeatable application before a facility enters service."
+    ],
+    [
+     "Crack-control joints",
+     "Consistent and visually clean results on concrete crack-control joints."
+    ]
+   ]
+  }
+ },
+ "barikell": {
+  "name": "Barikell",
+  "category": "Concrete flooring machinery",
+  "short": "Concrete and industrial flooring machinery.",
+  "body": [
+   [
+    "",
+    "Founded in 1972 by an experienced team pursuing the ambition of building their own company, Barikell began by designing its first power trowels for concrete and industrial flooring. The company is committed to forward-looking solutions, the highest product quality, continuous professional training and strengthening its market position."
+   ]
+  ],
+  "products": {
+   "title": "Machinery and support scope",
+   "items": [
+    [
+     "Power trowels",
+     "Power trowels developed for concrete and industrial flooring applications."
+    ],
+    [
+     "Innovative solutions",
+     "Machinery solutions focused on site efficiency and application quality."
+    ],
+    [
+     "Quality and professional training",
+     "An approach supporting high product quality through continuous professional development."
+    ]
+   ]
+  }
+ }
+}

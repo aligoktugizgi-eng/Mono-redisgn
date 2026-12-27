@@ -1,47 +1,74 @@
+import { CopyButton } from "@/components/contact/copy-button";
+import { Enquiry } from "@/components/contact/enquiry";
 import { PageHero } from "@/components/layout/page-hero";
+import { Reveal } from "@/components/motion/marks";
 import { DockStage } from "@/components/three/hero/dock-stage";
-import { ArrowIcon } from "@/components/ui/icons";
+import { ButtonLink } from "@/components/ui/button";
+import { Section } from "@/components/ui/section";
+import { contactText } from "@/content/contact";
 import { dictionaries } from "@/lib/dictionary";
-import type { Locale } from "@/lib/routes";
+import { partnerText } from "@/lib/partners";
+import { expertiseNav, partnerIds, type Locale } from "@/lib/routes";
 import { site } from "@/lib/site";
 
 const line = "flex min-h-13 w-fit items-center text-h3 sm:min-h-16 sm:text-h2";
 
 /** Where the call to action at the foot of every other page leads. */
 export function ContactPage({ locale }: { locale: Locale }) {
-  const text = dictionaries[locale];
+  const { routes, footer } = dictionaries[locale];
+  const text = contactText[locale];
+  const address = footer.address.join(", ");
   return (
-    <PageHero
-      picture="dock"
-      stage={<DockStage />}
-      title={text.routes.contact}
-      lead={text.cta.lead}
-      actions={
-        <address className="w-full not-italic">
-          <a href={site.phone.href} dir="ltr" className={line}>
-            <span className="link-line decoration-control">{site.phone.label}</span>
-          </a>
-          <a href={site.email.href} className={line}>
-            <span className="link-line decoration-control">{site.email.label}</span>
-          </a>
-          <p className="mt-8 text-muted">
-            {text.footer.address.map((part) => (
-              <span key={part} className="block">
-                {part}
-              </span>
-            ))}
-          </p>
-          <a
-            href={site.map}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group/link mt-2 inline-flex min-h-11 items-center gap-3 font-medium text-soft"
-          >
-            <span className="link-line">{text.footer.map}</span>
-            <ArrowIcon className="shrink-0 text-muted transition-[translate,color] duration-300 group-hover/link:translate-x-1 group-hover/link:text-soft rtl:group-hover/link:-translate-x-1" />
-          </a>
-        </address>
-      }
-    />
+    <>
+      <PageHero
+        picture="dock"
+        stage={<DockStage />}
+        title={text.title}
+        lead={text.lead}
+        actions={
+          <address className="w-full not-italic">
+            <a href={site.phone.href} dir="ltr" className={line}>
+              <span className="link-line decoration-control">{site.phone.label}</span>
+            </a>
+            <a href={site.email.href} className={line}>
+              <span className="link-line decoration-control">{site.email.label}</span>
+            </a>
+          </address>
+        }
+      />
+
+      <Section id="form" aria-label={text.form.title}>
+        <Enquiry
+          text={text}
+          subjects={Object.fromEntries([
+            ...expertiseNav.map((key) => [key, routes[key]]),
+            ...partnerIds.map((id) => [id, partnerText[locale][id].name]),
+          ])}
+        />
+      </Section>
+
+      <Section aria-labelledby="place" tone="soft">
+        <Reveal className="grid items-end gap-x-16 gap-y-10 lg:grid-cols-[1.4fr_1fr]">
+          <div>
+            <h2 id="place" data-reveal className="text-lead text-muted">
+              {text.place.title}
+            </h2>
+            <address data-reveal="lines" className="mt-4 text-h1 not-italic">
+              {footer.address.map((part) => (
+                <span key={part} className="block">
+                  {part}
+                </span>
+              ))}
+            </address>
+          </div>
+          <div data-reveal className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:justify-end">
+            <ButtonLink href={site.map} target="_blank" rel="noopener noreferrer" size="lg" arrow>
+              {text.place.map}
+            </ButtonLink>
+            <CopyButton value={address} label={text.place.copy} done={text.form.copied} failed={text.form.copyFailed} />
+          </div>
+        </Reveal>
+      </Section>
+    </>
   );
 }
