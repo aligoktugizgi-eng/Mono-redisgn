@@ -1,7 +1,8 @@
-import { MathUtils, type PerspectiveCamera, type Ray } from "three";
+import { MathUtils, Raycaster, Vector2, Vector3, type PerspectiveCamera, type Ray } from "three";
 import { systemIds, type SystemId } from "@/lib/floor-systems";
 import { gsap } from "@/lib/gsap";
 import { aim, Hand } from "./hand";
+import { Lift } from "./lift";
 import { fronts, HALF, type Animate, type Floor } from "./model";
 import { CLOSER, LENS, Rig, stand, type View } from "./rig";
 import { casting, closeups, opening, partIds, stairs, systems, whole, wide, type PartId } from "./systems";
@@ -14,6 +15,10 @@ const DUSK = 0.1;
 const LAG = 0.34;
 /** How far the lights swing with the mouse, in radians: their reflections glide over the resin along with it. */
 const SWING = 0.3;
+/** How close and how far away a hand may bring the camera, and how much one press of a button does. */
+const zooming = { range: [2.9, 9.4], step: 0.76 } as const;
+/** Zoomed in by hand, the lens focuses on what it finds here: up and down from the middle of the picture. */
+const middle = [-0.14, 0, 0.14];
 /** Depth of field: blur far behind the focus from the widest view, and how fast the focus travels to another layer. */
 const iris = { open: 0.0085, pull: 3.2 };
 /** The long lights come on one after the other. */
@@ -35,8 +40,14 @@ const idle = { after: 2.4, reach: 0.4 };
  * together on GSAP timelines. The page only says what should be on show.
  */
 export class Director {
-  readonly rig = new Rig(wide);
+  readonly rig = new Rig(wide, zooming.range);
   readonly hand: Hand;
+  private readonly lift: Lift;
+  /** Where the hand is that has lifted a layer, from -1 to 1. */
+  private readonly grip = new Vector2();
+  private readonly centre = new Vector2();
+  private readonly caster = new Raycaster();
+  private readonly spot = new Vector3();
   /** What the lens is set to. Sharpness follows the picked layer. */
   readonly optics = { distance: wide.dist * CLOSER, aperture: iris.open };
   /** 0 with the floor assembled, 1 with the layers apart. */
@@ -50,7 +61,7 @@ export class Director {
   private apart = true;
   private hovered: PartId | null = null;
   /** What is in focus: a height, and how far towards the camera the layer reaches there. */
-  private readonly sharp = { height: 0, front: 0 };
+  private readonly sharp = { height: 0, front: 0, own: 0, there: wide.dist * CLOSER };
   /** False until the entrance has begun, so nothing is picked out in the dark. */
   private lit = true;
   /** Nothing is picked out while layers are being poured either. */
@@ -68,6 +79,7 @@ export class Director {
     private readonly calm: boolean,
   ) {
     this.hand = new Hand(floor);
+    this.lift = new Lift(floor);
   }
 
   /** Whether a layer is picked out: not in the dark, and not while the floor is being poured. */
@@ -103,13 +115,58 @@ export class Director {
     else drops.dry(!this.calm);
   }
 
-  /** Called when a visitor starts turning the model by hand. From a close-up the camera makes room for all of it. */
-  grab() {
+  /** Called when a visitor starts turning the model by hand. From a close-up the camera makes room for all of it, unless the hand zooms. */
+  grab(zooms = false) {
     this.held = true;
     this.waiting?.kill();
-    if (!this.close) return;
+    if (!this.close || zooms) return;
     this.close = false;
     this.rig.reframe(this.apart ? wide : whole);
+  }
+
+  /** A hand takes hold of the layer at a place on screen, to lift it. Returns that layer, if there is one to be had. */
+  take(x: number, y: number, camera: PerspectiveCamera): PartId | undefined {
+    if (!this.shows) return;
+    this.caster.setFromCamera(this.grip.set(x, y), camera);
+    const id = this.lift.take(this.caster.ray, camera);
+    if (id) this.grab(true);
+    return id;
+  }
+
+  carry(x: number, y: number) {
+    this.grip.set(x, y);
+  }
+
+  drop() {
+    this.lift.drop();
+    if (this.calm) this.lift.settle();
+    this.letGo();
+  }
+
+  /** Brings the camera closer or takes it away. It heads for what lies at a place on screen, or for the front edge of the picked layer. */
+  zoom(factor: number, at?: { x: number; y: number; camera: PerspectiveCamera }) {
+    const { rig, floor, spot, caster } = this;
+    if (at) {
+      caster.setFromCamera(this.grip.set(at.x, at.y), at.camera);
+      const { part, distance } = aim(floor, caster.ray);
+      if (part) return rig.zoom(factor, caster.ray.at(distance, spot));
+    }
+    const { group, setup, cut } = floor.parts[this.picked];
+    const { az } = rig.view();
+    const front = ahead({ az, x: 0, z: 0 }, cut) - 0.12;
+    rig.zoom(factor, spot.set(Math.sin(az) * front, group.position.y + setup.tall * 0.6, Math.cos(az) * front));
+  }
+
+  /** One press of a button: 1 for closer, -1 for further away. */
+  press(way: number) {
+    if (!this.lit) return;
+    this.rig.grab();
+    this.grab(true);
+    this.zoom(way > 0 ? zooming.step : 1 / zooming.step);
+    this.rig.release();
+    this.letGo();
+    if (this.calm) this.rig.settle();
+    this.redraw();
   }
 
   /** The hand has let go. After a moment the camera drifts again, around where the visitor left it. */
@@ -203,6 +260,7 @@ export class Director {
       this.light(0);
     } else if (before !== system) this.change();
     else if (picked) this.focus(!same || !this.close);
+    else if (!same) this.light(0.35);
     this.redraw();
   }
 
@@ -230,6 +288,7 @@ export class Director {
     const { system, floor } = this;
     if (!system) return;
     this.held = this.close = false;
+    this.lift.drop();
     this.wet();
     this.scene?.kill();
     const dress = () => {
@@ -285,6 +344,7 @@ export class Director {
     this.apart = apart;
     if (!this.lit) return;
     this.held = this.close = false;
+    this.lift.drop();
     this.wet();
     this.finish();
     const open = apart ? 1 : 0;
@@ -368,6 +428,11 @@ export class Director {
       swing.reach = MathUtils.damp(swing.reach, rig.floats ? 1 : 0, hang.pace, seconds);
       partIds.forEach((id, i) => (floor.parts[id].hover = Math.sin(swing.time - i * 1.7) * hang[id] * swing.reach));
     }
+    if (this.lift.holds) {
+      this.caster.setFromCamera(this.grip, camera);
+      this.lift.carry(this.caster.ray, camera);
+    }
+    const lifted = this.lift.step(seconds, this.open);
     floor.arrange(this.open);
     floor.shared.uPower.value = this.power;
 
@@ -393,11 +458,29 @@ export class Director {
     sharp.height = MathUtils.damp(sharp.height, height, iris.pull, seconds);
     sharp.front = MathUtils.damp(sharp.front, front, iris.pull, seconds);
     const near = MathUtils.smoothstep(wide.dist - view.dist, 0.8, 3);
-    optics.distance =
-      view.dist * CLOSER - (sharp.height - view.y) * Math.cos(view.pol) - MathUtils.lerp(0.3, sharp.front * Math.sin(view.pol) - 0.05, near);
-    // As with a real lens, the closer the camera, the shallower the focus.
-    optics.aperture = iris.open * (wide.dist / view.dist) ** 1.3;
-    return reaching || wet || Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004 || swing.reach > 0.01;
+    const shot = view.dist * CLOSER - (sharp.height - view.y) * Math.cos(view.pol) - MathUtils.lerp(0.3, sharp.front * Math.sin(view.pol) - 0.05, near);
+    // Where a hand has zoomed in, the lens finds its own focus: on the nearest thing around the middle of the picture.
+    const own = rig.zooms ? near : 0;
+    const there = own > 0 ? this.nearest(camera) : sharp.there;
+    sharp.there = sharp.own < 0.01 ? there : MathUtils.damp(sharp.there, there, iris.pull * 1.5, seconds);
+    sharp.own = MathUtils.damp(sharp.own, own, iris.pull * 1.5, seconds);
+    optics.distance = MathUtils.lerp(shot, sharp.there, sharp.own);
+    // As with a real lens, the closer the camera, the shallower the focus. A hand that zooms in wants to inspect, so more stays sharp.
+    optics.aperture = iris.open * (wide.dist / view.dist) ** 1.3 * (1 - 0.45 * sharp.own);
+    return lifted || reaching || wet || Math.abs(sharp.own - own) > 0.01 || Math.abs(sharp.there - there) * own > 0.004 || Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004 || swing.reach > 0.01;
+  }
+
+  /** Distance to the nearest layer around the middle of the picture. With nothing there, the focus stays where it is. */
+  private nearest(camera: PerspectiveCamera) {
+    const { caster, spot } = this;
+    let nearest = Infinity;
+    for (const y of middle) {
+      caster.setFromCamera(this.centre.set(0, y), camera);
+      const { distance } = aim(this.floor, caster.ray);
+      // Measured straight ahead, as a lens does.
+      if (distance < Infinity) nearest = Math.min(nearest, distance * camera.getWorldDirection(spot).dot(caster.ray.direction));
+    }
+    return nearest < Infinity ? nearest : this.sharp.there;
   }
 
   /** The layer under a ray. */
@@ -419,7 +502,7 @@ export class Director {
 }
 
 /** How far a layer reaches from the middle of the picture towards the camera, in metres. */
-function ahead({ az, x, z }: View, cut: number) {
+function ahead({ az, x, z }: Pick<View, "az" | "x" | "z">, cut: number) {
   const dx = Math.sin(az);
   const dz = Math.cos(az);
   const sides = [

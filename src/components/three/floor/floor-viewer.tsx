@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Quiet } from "@/components/three/quiet";
 import { buttonStyles } from "@/components/ui/button";
 import { Slab } from "@/components/ui/card";
-import { ArrowIcon, ResetIcon } from "@/components/ui/icons";
+import { ArrowIcon, MinusIcon, PlusIcon, ResetIcon } from "@/components/ui/icons";
 import { Name } from "@/components/ui/name";
 import { stars, systemIds, type FloorText, type SystemId } from "@/lib/floor-systems";
 import { detectQuality, prefersReducedMotion, type Quality } from "@/lib/three-support";
@@ -36,6 +36,9 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
   /** Where the camera has gone from its first view: up close to the picked layer, or to where a hand has turned it. */
   const [away, setAway] = useState<"close" | "turned" | null>(null);
   const [resets, setResets] = useState(0);
+  /** How often a button has asked to come closer, minus how often to see more, and whether one of the two is used up. */
+  const [zooms, setZooms] = useState(0);
+  const [limit, setLimit] = useState(0);
   /** Rows under the mouse, on the model and in the list. Two values, because leaving one overlaps with entering the other. */
   const [onModel, setOnModel] = useState(-1);
   const [onList, setOnList] = useState(-1);
@@ -91,6 +94,17 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
     setTouched(true);
     setAway("turned");
   }, []);
+  // A layer in the hand is the one the text is about. The camera stays where it is.
+  const onLift = useCallback((next: number) => {
+    setTouched(true);
+    setAway("turned");
+    setShown((now) => ({ ...now, row: next }));
+  }, []);
+  const zoom = (way: 1 | -1) => {
+    if (limit === -way) return;
+    setZooms((count) => count + way);
+    onGrab();
+  };
   // The same layer picked again leads back out, see Director.show().
   const pick = useCallback(
     (next: number) => {
@@ -159,7 +173,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
             className={clsx(
               // The still is measured against this box. The panel itself has no fixed height, which Chrome reports as 0.
               "@container-[size] absolute inset-0 select-none focus-visible:outline-offset-[-4px]",
-              live && "cursor-grab touch-pan-y active:cursor-grabbing",
+              live && "cursor-grab touch-pan-y [-webkit-touch-callout:none] active:cursor-grabbing",
             )}
           >
             <Stills system={system} alt={text.systems[system].image} hidden={live} />
@@ -174,12 +188,15 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                     picks={picks}
                     hovered={hovered}
                     resets={resets}
+                    zooms={zooms}
                     exploded={exploded}
                     entered={live && entered}
                     calm={calm}
                     onSelect={pick}
                     onHover={setOnModel}
                     onGrab={onGrab}
+                    onLift={onLift}
+                    onLimit={setLimit}
                     onOutline={onOutline}
                     onReady={onReady}
                     onLost={onLost}
@@ -197,19 +214,46 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
               live ? "opacity-100" : "invisible opacity-0",
             )}
           >
-            <div className="grid items-center justify-items-end text-small *:[grid-area:1/1] *:transition-[opacity,visibility] *:duration-500">
-              <p className={clsx("text-muted", (touched || away) && "opacity-0")}>{text.hint}</p>
-              <button
-                type="button"
-                onClick={reset}
-                className={clsx(
-                  "group/reset pointer-events-auto inline-flex min-h-11 items-center gap-2.5 text-soft",
-                  !away && "pointer-events-none invisible opacity-0",
-                )}
-              >
-                <ResetIcon className="shrink-0 text-muted transition-[rotate,color] duration-500 ease-level group-hover/reset:-rotate-90 group-hover/reset:text-soft" />
-                {text.reset}
-              </button>
+            <div className="flex items-center gap-1 sm:gap-6">
+              <div className="grid items-center justify-items-end text-small *:transition-[opacity,visibility] *:duration-500 sm:*:[grid-area:1/1]">
+                {/* On a phone there is only room for it above the model. */}
+                <p
+                  className={clsx(
+                    "text-muted max-sm:absolute max-sm:inset-x-gutter max-sm:bottom-[calc(min(56svh,28rem)-2.75rem)] max-sm:text-center",
+                    (touched || away) && "opacity-0",
+                  )}
+                >
+                  {text.hint}
+                </p>
+                <button
+                  type="button"
+                  onClick={reset}
+                  className={clsx(
+                    "group/reset pointer-events-auto inline-flex min-h-11 items-center gap-2.5 text-soft max-sm:w-11 max-sm:justify-center",
+                    !away && "pointer-events-none invisible opacity-0",
+                  )}
+                >
+                  <ResetIcon className="shrink-0 text-muted transition-[rotate,color] duration-500 ease-level group-hover/reset:-rotate-90 group-hover/reset:text-soft" />
+                  <span className="max-sm:sr-only">{text.reset}</span>
+                </button>
+              </div>
+              <div className="flex gap-[3px]">
+                {([-1, 1] as const).map((way) => (
+                  <button
+                    key={way}
+                    type="button"
+                    aria-label={way > 0 ? text.zoomIn : text.zoomOut}
+                    aria-disabled={limit === -way}
+                    onClick={() => zoom(way)}
+                    className={clsx(
+                      "pointer-events-auto grid size-11 place-items-center rounded-cut border border-control bg-jet-soft/70 text-soft transition-[color,background-color,border-color,opacity] duration-200",
+                      limit === -way ? "opacity-45" : "hover:border-soft hover:bg-navy-2 active:bg-navy-3",
+                    )}
+                  >
+                    {way > 0 ? <PlusIcon /> : <MinusIcon />}
+                  </button>
+                ))}
+              </div>
             </div>
             <button
               type="button"
@@ -217,7 +261,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                 setExploded((value) => !value);
                 setAway(null);
               }}
-              className={clsx(buttonStyles({ variant: "secondary" }), "pointer-events-auto shrink-0 bg-jet-soft/70")}
+              className={clsx(buttonStyles({ variant: "secondary" }), "pointer-events-auto bg-jet-soft/70 max-sm:px-3.5 sm:shrink-0")}
             >
               {exploded ? text.assemble : text.explode}
             </button>

@@ -87,6 +87,10 @@ export interface Part {
   grow: number;
   /** How far it hovers above or below its place, in metres. */
   hover: number;
+  /** Height of that place, how far a hand has lifted it from there, and how fast it moves, see Lift. */
+  home: number;
+  heave: number;
+  speed: number;
   cut: number;
   sheets: SheetMaterial[];
 }
@@ -163,7 +167,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
       const group = new Group();
       root.add(group);
       const setup = { rest: 0, lift: 0, tall: talls[id], stops: 0, joined: 0, shown: 0 };
-      return [id, { id, group, focus: focusOf(cuts[id]), setup, rise: 0, grow: 0, hover: 0, cut: cuts[id], sheets: [] }];
+      return [id, { id, group, focus: focusOf(cuts[id]), setup, rise: 0, grow: 0, hover: 0, home: 0, heave: 0, speed: 0, cut: cuts[id], sheets: [] }];
     }),
   ) as Record<PartId, Part>;
 
@@ -293,7 +297,8 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
       group.visible = visible;
       // Upper layers leave first and land last, like lifting a stack from the top.
       const away = smooth(visible ? order++ * 0.07 : 0, 1, open);
-      const y = setup.rest + (setup.lift + part.rise + part.hover) * away;
+      part.home = setup.rest + (setup.lift + part.rise + part.hover) * away;
+      const y = part.home + part.heave;
       const width = 1 + part.grow;
       group.position.y = y;
       group.scale.set(width, id === "coating" ? 1 : setup.tall / talls[id], width);

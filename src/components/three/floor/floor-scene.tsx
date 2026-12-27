@@ -45,6 +45,8 @@ export interface FloorSceneProps {
   hovered: number;
   /** Counts the wishes to return to the first view. */
   resets: number;
+  /** Counts up for every wish to come closer, and down for every wish to see more. */
+  zooms: number;
   exploded: boolean;
   /** True once the section is well in view: the entrance may play. */
   entered: boolean;
@@ -53,6 +55,10 @@ export interface FloorSceneProps {
   onSelect: (row: number) => void;
   onHover: (row: number) => void;
   onGrab: () => void;
+  /** A hand has lifted a layer. */
+  onLift: (row: number) => void;
+  /** -1 when the camera cannot come closer, 1 when it cannot go further away, 0 in between. */
+  onLimit: (limit: number) => void;
   /** Left and right ends of the picked layer on screen, for the line to the list, and whether it is picked out yet. */
   onOutline: (left: Point, right: Point, seconds: number, shown: boolean) => void;
   onReady: () => void;
@@ -68,7 +74,7 @@ interface StageProps extends FloorSceneProps {
 }
 
 function Stage(props: StageProps) {
-  const { quality, surface, system, row, picks, hovered, resets, exploded, entered, calm, pace, extra } = props;
+  const { quality, surface, system, row, picks, hovered, resets, zooms, exploded, entered, calm, pace, extra } = props;
   const { gl, scene, size, viewport, frameloop, invalidate } = useThree();
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const floor = useFloor(quality);
@@ -88,12 +94,17 @@ function Stage(props: StageProps) {
   useEffect(() => director.part(exploded), [director, exploded]);
   useEffect(() => director.hover(systems[system].rows[hovered] ?? null), [director, system, hovered]);
   useEffect(() => director.reset(), [director, resets]);
+  const pressed = useRef(zooms);
+  useEffect(() => {
+    if (zooms !== pressed.current) director.press(zooms - pressed.current);
+    pressed.current = zooms;
+  }, [director, zooms]);
   useEffect(() => {
     if (entered) director.enter();
   }, [director, entered]);
   useEffect(() => invalidate(), [frameloop, invalidate]);
 
-  const now = useRef({ time: 0, frames: 0, flowing: false, air: 0, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
+  const now = useRef({ time: 0, frames: 0, flowing: false, air: 0, limit: 0, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
   const draw = useCallback(() => {
     const { time, air } = now.current;
     floor.ahead(gl, scene, camera, lens.shot.width, lens.shot.height);
@@ -133,13 +144,34 @@ function Stage(props: StageProps) {
       element.style.cursor = part ? "pointer" : "";
     };
     return connectHands(element, director.rig, {
-      onGrab: () => {
+      onGrab: (zooming) => {
         hover(null);
-        director.grab();
+        director.grab(zooming);
         latest.current.onGrab();
       },
       onMove: invalidate,
       onRelease: () => director.letGo(),
+      onZoom: (factor, x, y) => director.zoom(factor, { x, y, camera }),
+      onPress: (way) => {
+        director.press(way);
+        latest.current.onGrab();
+      },
+      onHold: (x, y) => {
+        const part = director.take(x, y, camera);
+        if (!part) return false;
+        hover(null);
+        element.style.cursor = "grabbing";
+        latest.current.onLift(systems[latest.current.system].rows.indexOf(part));
+        return true;
+      },
+      onCarry: (x, y) => {
+        director.carry(x, y);
+        if (!calm) director.hand.point(x, y);
+      },
+      onDrop: () => {
+        element.style.cursor = "";
+        director.drop();
+      },
       onTap: (x, y) => {
         const part = at(x, y);
         const picked = part ? systems[latest.current.system].rows.indexOf(part) : -1;
@@ -252,6 +284,7 @@ function Stage(props: StageProps) {
       sliding ||= Math.abs(end.x - goal.x) + Math.abs(end.y - goal.y) > 0.2;
     }
     props.onOutline(state.left, state.right, seconds, director.shows);
+    if (rig.limit !== state.limit) props.onLimit((state.limit = rig.limit));
 
     state.flowing = travelling || sliding || focusing || state.air > 0;
     if (state.frames === 3) {

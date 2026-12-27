@@ -36,6 +36,8 @@ export interface FloorText {
   hint: string;
   /** Leads back to the first view after the model has been turned. */
   reset: string;
+  zoomIn: string;
+  zoomOut: string;
   explode: string;
   assemble: string;
   scale: string;
@@ -53,8 +55,10 @@ export const floorText: Record<Locale, FloorText> = {
     systemsLabel: "Zemin sistemleri",
     list: "Zemin katmanları",
     viewer: "Döndürülebilir 3D zemin kesiti. Çevirmek için ok tuşlarını, yakınlaşmak için artı ve eksi tuşlarını kullanın.",
-    hint: "Sürükleyip çevirin",
+    hint: "Sürükleyip çevirin. Bir katmanı basılı tutup kaldırın.",
     reset: "Görünümü sıfırla",
+    zoomIn: "Yakınlaştır",
+    zoomOut: "Uzaklaştır",
     explode: "Katmanları ayır",
     assemble: "Katmanları birleştir",
     scale: "Kesit temsilidir, kalınlıklar ölçekli değildir. Her sistem projeye göre belirlenir.",
@@ -190,8 +194,10 @@ export const floorText: Record<Locale, FloorText> = {
     systemsLabel: "Floor systems",
     list: "Floor layers",
     viewer: "Rotatable 3D floor section. Use the arrow keys to turn it, and plus or minus to zoom.",
-    hint: "Drag to rotate",
+    hint: "Drag to rotate. Hold a layer to lift it.",
     reset: "Reset view",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
     explode: "Separate layers",
     assemble: "Assemble layers",
     scale: "Illustrative section. Thicknesses are not to scale, and every system is specified per project.",
@@ -327,8 +333,10 @@ export const floorText: Record<Locale, FloorText> = {
     systemsLabel: "أنظمة الأرضيات",
     list: "طبقات الأرضية",
     viewer: "مقطع أرضية ثلاثي الأبعاد قابل للدوران. استخدم مفاتيح الأسهم للتدوير، وعلامتي الزائد والناقص للتكبير والتصغير.",
-    hint: "اسحب للتدوير",
+    hint: "اسحب للتدوير. اضغط مطولًا على طبقة لرفعها.",
     reset: "إعادة ضبط العرض",
+    zoomIn: "تكبير",
+    zoomOut: "تصغير",
     explode: "افصل الطبقات",
     assemble: "اجمع الطبقات",
     scale: "مقطع توضيحي، والسماكات ليست بمقياس حقيقي. يُحدَّد كل نظام حسب المشروع.",

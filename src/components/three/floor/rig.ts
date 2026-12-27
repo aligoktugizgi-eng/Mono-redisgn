@@ -26,6 +26,8 @@ export function stand(camera: PerspectiveCamera, { az, pol, dist, x, y, z }: Vie
   camera.lookAt(x, y, z);
 }
 
+export type Point = Pick<View, "x" | "y" | "z">;
+
 /** A hand steers the first two. The camera keeps framing with the others. */
 const turning = ["az", "pol"] as const;
 const framing = ["dist", "x", "y", "z"] as const;
@@ -57,6 +59,8 @@ export class Rig {
   /** Where the shot itself was last, for `carry`. */
   private readonly rail: View;
   /** Stiffness now and where it is heading, for turning and for framing. */
+  /** Middle of the shot. A hand that zooms in leaves it, and comes back to it on the way out. */
+  private middle: Point;
   private readonly turn_ = { pace: paces.shot as number, goal: paces.shot as number };
   private readonly frame_ = { pace: paces.shot as number, goal: paces.shot as number };
   /** The visitor chose the distance. */
@@ -79,12 +83,14 @@ export class Rig {
     this.at = { ...start };
     this.goal = { ...start };
     this.rail = { ...start };
+    this.middle = { x: start.x, y: start.y, z: start.z };
   }
 
   /** Travels to a shot, the short way round. */
   shoot(to: Partial<View>, pace: Pace = "shot") {
     Object.assign(this.goal, to);
     if (to.az !== undefined) this.goal.az = to.az + Math.round((this.at.az - to.az) / TURN) * TURN;
+    this.middle = { x: this.goal.x, y: this.goal.y, z: this.goal.z };
     this.zoomed = false;
     ease(this.turn_, pace);
     ease(this.frame_, pace);
@@ -95,6 +101,7 @@ export class Rig {
     for (const [axis, value] of Object.entries({ dist: this.zoomed ? undefined : dist, x, y, z })) {
       if (value !== undefined) this.goal[axis as (typeof framing)[number]] = value;
     }
+    this.middle = { x: this.goal.x, y: this.goal.y, z: this.goal.z };
     if (!this.zoomed) ease(this.frame_, pace);
   }
 
@@ -159,11 +166,30 @@ export class Rig {
     this.goal.pol = MathUtils.clamp(this.goal.pol + pol, ...POLAR);
   }
 
-  zoom(factor: number) {
-    if (!this.zoomed) this.goal.dist = this.at.dist;
+  /** Closing in, the camera heads for `towards`, which stays where it is on screen. On the way out, the middle of the shot comes back. */
+  zoom(factor: number, towards?: Point) {
+    const { goal, at, middle } = this;
+    if (!this.zoomed) Object.assign(goal, { dist: at.dist }, towards && { x: at.x, y: at.y, z: at.z });
     this.zoomed = true;
     this.frame_.pace = this.frame_.goal = paces.hand;
-    this.goal.dist = MathUtils.clamp(this.goal.dist * factor, ...this.range);
+    const before = goal.dist;
+    goal.dist = MathUtils.clamp(before * factor, ...this.range);
+    if (!towards) return;
+    const by = goal.dist / before;
+    for (const axis of ["x", "y", "z"] as const) {
+      goal[axis] = by < 1 ? towards[axis] + (goal[axis] - towards[axis]) * by : MathUtils.lerp(middle[axis], goal[axis], Math.max(1 - (by - 1) * 2.4, 0));
+    }
+  }
+
+  /** Whether a hand has chosen the distance. */
+  get zooms() {
+    return this.zoomed;
+  }
+
+  /** -1 as close as a hand may bring the camera, 1 as far away, 0 in between. */
+  get limit() {
+    const [near, far] = this.range;
+    return this.goal.dist < near * 1.01 ? -1 : this.goal.dist > far * 0.99 ? 1 : 0;
   }
 
   /** Lets go. The last movement carries on for a moment. */
@@ -230,8 +256,8 @@ function ease(spring: { pace: number; goal: number }, pace: Pace) {
 }
 
 interface Hands {
-  /** The first touch, drag, zoom or key press. */
-  onGrab: () => void;
+  /** The first touch, drag, zoom or key press. `zooms` if two fingers, a trackpad or a zoom key are at it. */
+  onGrab: (zooms: boolean) => void;
   onMove: () => void;
   /** The hand has let go again. */
   onRelease?: () => void;
@@ -241,7 +267,20 @@ interface Hands {
   /** Where the hand is while it turns the model. */
   onDrag?: (x: number, y: number) => void;
   onLeave: () => void;
+  /** Zooms by a factor around a place on screen. Without this, around the middle. */
+  onZoom?: (factor: number, x: number, y: number) => void;
+  /** One press of a zoom key: 1 for closer, -1 for further away. */
+  onPress?: (way: number) => void;
+  /** The hand rests on a place. Returns whether it has picked something up there. */
+  onHold?: (x: number, y: number) => boolean;
+  /** Where the hand takes it, and that it lets go. Moving sideways still turns the model. */
+  onCarry?: (x: number, y: number) => void;
+  onDrop?: () => void;
 }
+
+/** How long a hand has to rest before it picks something up, in milliseconds, and how far it may slip meanwhile, in pixels. */
+const PATIENCE = 300;
+const slip = { mouse: 4, touch: 9 };
 
 /**
  * Turns the rig by mouse, touch and keyboard. The surface uses `touch-action: pan-y`, so a vertical
@@ -252,14 +291,39 @@ export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands, flip 
   const way = flip ? -1 : 1;
   const pointers = new Map<number, { x: number; y: number }>();
   let holding = false;
-  let travelled = 0;
+  /** The pointer that has picked something up. */
+  let carrying: number | null = null;
+  let resting = 0;
+  /** Where the hand came down, and whether it has moved on from there. */
+  const start = { x: 0, y: 0 };
+  let travelled = false;
   let speed = 0;
   let last = 0;
   let spread = 0;
 
-  const place = (event: PointerEvent) => {
+  const spot = (x: number, y: number) => {
     const box = surface.getBoundingClientRect();
-    return [((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2] as const;
+    return [((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2] as const;
+  };
+  const place = (event: MouseEvent) => spot(event.clientX, event.clientY);
+  const zoom = (factor: number, x: number, y: number) => {
+    if (hands.onZoom) hands.onZoom(factor, ...spot(x, y));
+    else rig.zoom(factor);
+  };
+  /** Picks up what is under a hand that has rested, if there is anything. */
+  const pick = (id: number) => {
+    const at = pointers.get(id);
+    if (!at || holding || !hands.onHold?.(...spot(at.x, at.y))) return;
+    carrying = id;
+    rig.grab();
+    hands.onMove();
+  };
+  const turn = (dx: number, dy: number, time: number) => {
+    // A full turn takes about one and a half widths, whatever the screen size.
+    const rate = ((Math.PI * 1.35) / Math.max(320, Math.min(900, surface.clientWidth))) * way;
+    rig.turn(-dx * rate, -dy * Math.abs(rate) * 0.75);
+    speed = speed * 0.6 - ((dx * rate) / Math.max(1, time - last)) * 0.4;
+    last = time;
   };
   const gap = () => {
     const [a, b] = [...pointers.values()];
@@ -269,12 +333,12 @@ export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands, flip 
     if (holding) return;
     holding = true;
     rig.grab();
-    hands.onGrab();
+    hands.onGrab(pointers.size > 1);
   };
   /** For input that has no release: keys and trackpad pinches. */
-  const nudge = (move: () => void) => {
+  const nudge = (move: () => void, zooms = false) => {
     rig.grab();
-    hands.onGrab();
+    hands.onGrab(zooms);
     move();
     rig.release();
     hands.onRelease?.();
@@ -282,12 +346,16 @@ export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands, flip 
   };
 
   const onDown = (event: PointerEvent) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || carrying !== null) return;
     surface.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    window.clearTimeout(resting);
     if (pointers.size === 1) {
-      travelled = speed = 0;
+      Object.assign(start, { x: event.clientX, y: event.clientY });
+      travelled = false;
+      speed = 0;
       last = event.timeStamp;
+      if (hands.onHold) resting = window.setTimeout(pick, PATIENCE, event.pointerId);
     }
     spread = gap();
   };
@@ -301,57 +369,91 @@ export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands, flip 
     const dx = event.clientX - from.x;
     const dy = event.clientY - from.y;
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    travelled += Math.abs(dx) + Math.abs(dy);
-    if (travelled < 6) return;
+    if (carrying !== null) {
+      turn(dx, 0, event.timeStamp);
+      hands.onCarry?.(...place(event));
+      hands.onMove();
+      return;
+    }
+    if (!travelled) {
+      const mouse = event.pointerType === "mouse";
+      const across = Math.abs(event.clientX - start.x);
+      const along = Math.abs(event.clientY - start.y);
+      if (pointers.size === 1 && Math.hypot(across, along) < slip[mouse ? "mouse" : "touch"]) return;
+      window.clearTimeout(resting);
+      // A finger that sets out up or down scrolls the page.
+      if (pointers.size === 1 && !mouse && along > across) return void pointers.delete(event.pointerId);
+      travelled = true;
+    }
     hold();
     if (pointers.size > 1) {
       const now = gap();
-      if (spread > 0 && now > 0) rig.zoom(spread / now);
+      const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
+      if (spread > 0 && now > 0) zoom(spread / now, (a.x + b.x) / 2, (a.y + b.y) / 2);
       spread = now;
-    } else {
-      // A full turn takes about one and a half widths, whatever the screen size.
-      const rate = ((Math.PI * 1.35) / Math.max(320, Math.min(900, surface.clientWidth))) * way;
-      rig.turn(-dx * rate, -dy * Math.abs(rate) * 0.75);
-      speed = speed * 0.6 - ((dx * rate) / Math.max(1, event.timeStamp - last)) * 0.4;
-      last = event.timeStamp;
-    }
+    } else turn(dx, dy, event.timeStamp);
     hands.onDrag?.(...place(event));
     hands.onMove();
   };
 
   const onUp = (event: PointerEvent) => {
     if (!pointers.delete(event.pointerId)) return;
+    window.clearTimeout(resting);
+    const fling = event.timeStamp - last < 60 ? speed * 280 : 0;
+    if (event.pointerId === carrying) {
+      carrying = null;
+      rig.release(fling);
+      hands.onDrop?.();
+      hands.onMove();
+      return;
+    }
     spread = gap();
     if (pointers.size > 0) return;
     if (holding) {
-      rig.release(event.timeStamp - last < 60 ? speed * 280 : 0);
+      rig.release(fling);
       hands.onRelease?.();
     } else if (event.type === "pointerup") hands.onTap(...place(event));
     holding = false;
     hands.onMove();
   };
 
+  const press = (way: number) => (hands.onPress ? hands.onPress(way) : nudge(() => rig.zoom(way > 0 ? 0.9 : 1.1)));
   const step = 0.28;
   const keys: Record<string, () => void> = {
-    ArrowLeft: () => rig.turn(step * way, 0),
-    ArrowRight: () => rig.turn(-step * way, 0),
-    ArrowUp: () => rig.turn(0, step / 2),
-    ArrowDown: () => rig.turn(0, -step / 2),
-    "+": () => rig.zoom(0.9),
-    "=": () => rig.zoom(0.9),
-    "-": () => rig.zoom(1.1),
+    ArrowLeft: () => nudge(() => rig.turn(step * way, 0)),
+    ArrowRight: () => nudge(() => rig.turn(-step * way, 0)),
+    ArrowUp: () => nudge(() => rig.turn(0, step / 2)),
+    ArrowDown: () => nudge(() => rig.turn(0, -step / 2)),
+    "+": () => press(1),
+    "=": () => press(1),
+    "-": () => press(-1),
   };
   const onKey = (event: KeyboardEvent) => {
     const move = keys[event.key];
     if (!move || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
-    nudge(move);
+    move();
   };
   // Trackpad pinch only. A plain wheel always scrolls the page.
   const onWheel = (event: WheelEvent) => {
     if (!event.ctrlKey) return;
     event.preventDefault();
-    nudge(() => rig.zoom(Math.exp(event.deltaY * 0.008)));
+    nudge(() => zoom(Math.exp(event.deltaY * 0.008), event.clientX, event.clientY), true);
+  };
+  // Safari has its own events for that. Its fingers on glass arrive as pointers too, and are counted there.
+  let size = 1;
+  const onPinch = (event: Event) => {
+    const { scale = 1, clientX, clientY } = event as MouseEvent & { scale?: number };
+    event.preventDefault();
+    if (event.type === "gesturechange" && pointers.size === 0) nudge(() => zoom(size / scale, clientX, clientY), true);
+    size = event.type === "gesturestart" ? 1 : scale;
+  };
+  // Once a finger has picked something up, the page must not scroll along with it, and no menu may open over it.
+  const onTouch = (event: TouchEvent) => {
+    if (carrying !== null && event.cancelable) event.preventDefault();
+  };
+  const onMenu = (event: Event) => {
+    if (pointers.size > 0) event.preventDefault();
   };
 
   const off = new AbortController();
@@ -363,5 +465,14 @@ export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands, flip 
   surface.addEventListener("pointerleave", hands.onLeave, { signal });
   surface.addEventListener("keydown", onKey, { signal });
   surface.addEventListener("wheel", onWheel, { signal, passive: false });
-  return () => off.abort();
+  surface.addEventListener("gesturestart", onPinch, { signal, passive: false });
+  surface.addEventListener("gesturechange", onPinch, { signal, passive: false });
+  if (hands.onHold) {
+    surface.addEventListener("touchmove", onTouch, { signal, passive: false });
+    surface.addEventListener("contextmenu", onMenu, { signal });
+  }
+  return () => {
+    window.clearTimeout(resting);
+    off.abort();
+  };
 }
