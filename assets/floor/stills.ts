@@ -5,6 +5,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { Director } from "@/components/three/floor/director";
 import type { Surfaces } from "@/components/three/floor/materials";
 import { buildFloor, surfaceFiles } from "@/components/three/floor/model";
+import { building, range } from "@/components/three/floor/plots";
 import { Story } from "@/components/three/floor/story";
 import { systems } from "@/components/three/floor/systems";
 import { Lens } from "@/components/three/lens";
@@ -44,9 +45,9 @@ function still(system: SystemId) {
   director.dispose();
 }
 
-/** A scene of a system's own page, at rest. The first is the picture the page opens with. */
-function film(system: SystemId, scene: number) {
-  const story = new Story(gl, floor, system, "high");
+/** A scene of a film, at rest. The first is the picture its page opens with. */
+function film(name: SystemId | "range", scene: number) {
+  const story = new Story(gl, floor, name === "range" ? range : building(name), "high");
   story.resize(innerHeight > innerWidth, innerWidth, innerHeight, devicePixelRatio);
   story.steer({ scroll: scene });
   story.step(0);

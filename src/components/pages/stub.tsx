@@ -3,6 +3,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { dictionaries } from "@/lib/dictionary";
 import { systemIds } from "@/lib/floor-systems";
 import { routes, type Locale, type RouteKey } from "@/lib/routes";
+import { ExpertisePage } from "./expertise";
 import { SystemPage } from "./system";
 
 /** Pages below the home page. Those that are not built yet get a stand-in. None of them is indexed so far. */
@@ -10,6 +11,7 @@ export function StubPage({ locale, routeKey }: { locale: Locale; routeKey: Route
   const text = dictionaries[locale];
   const system = systemIds.find((id) => id === routeKey);
   if (system) return <SystemPage locale={locale} system={system} />;
+  if (routeKey === "expertise") return <ExpertisePage locale={locale} />;
   return (
     <PageHero
       title={text.routes[routeKey]}

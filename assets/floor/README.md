@@ -32,6 +32,7 @@ materials and lights are measured against.
 | `../lens.ts` | What a camera adds: focus, glow, film tones, grain |
 | `rig.ts` | The camera, and turning it by hand |
 | `director.ts` | GSAP timelines in the viewer: entrance, layer picks, system changes |
-| `story.ts` | The film on each product page: camera shots, and what is laid when |
+| `story.ts` | The machine that plays a film of the floor as the page scrolls: camera, focus, light |
+| `plots.ts` | What happens in the films, those of the product pages and the one of all systems: camera shots, and what is laid when |
 
 Texts are in `src/lib/floor-systems.ts`. Facts in them come from monoblok.com.tr.

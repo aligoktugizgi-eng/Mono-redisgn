@@ -8,7 +8,7 @@ import { Quiet } from "./quiet";
 
 interface FilmStageProps {
   children: (film: FilmProps) => ReactNode;
-  /** Takes over where the scene cannot run live. */
+  /** The film in pictures. Takes over where it cannot run live, and until it does for whoever is already further down. */
   still?: ReactNode;
 }
 
@@ -21,6 +21,10 @@ export function FilmStage({ children, still }: FilmStageProps) {
   const [quality, setQuality] = useState<Quality | null>();
   const [flip, setFlip] = useState(false);
   const [ready, setReady] = useState(false);
+  /** The film covers everything below it. */
+  const [covered, setCovered] = useState(false);
+  /** The page has been scrolled, or was opened part of the way down, as after going back. */
+  const [midway, setMidway] = useState(false);
 
   useEffect(() => {
     let idle = 0;
@@ -46,24 +50,37 @@ export function FilmStage({ children, still }: FilmStageProps) {
     };
   }, []);
 
+  useEffect(() => {
+    if (ready || midway) return;
+    const look = () => setMidway(window.scrollY > window.innerHeight / 2);
+    look();
+    window.addEventListener("scroll", look, { passive: true });
+    return () => window.removeEventListener("scroll", look);
+  }, [ready, midway]);
+
   const onReady = useCallback(() => setReady(true), []);
   const onLost = useCallback(() => {
     setReady(false);
+    setCovered(false);
     setQuality(null);
   }, []);
 
-  if (quality === null) return still;
-  if (!quality) return null;
   return (
-    <div
-      aria-hidden="true"
-      data-hero-3d={ready ? "ready" : "loading"}
-      className={clsx(
-        "absolute inset-0 transition-opacity duration-1000 rtl:landscape:-scale-x-100",
-        ready ? "opacity-100" : "opacity-0",
+    <>
+      {(quality === null || (midway && !covered)) && still}
+      {quality && (
+        <div
+          aria-hidden="true"
+          data-hero-3d={ready ? "ready" : "loading"}
+          onTransitionEnd={() => setCovered(ready)}
+          className={clsx(
+            "absolute inset-0 transition-opacity duration-1000 rtl:landscape:-scale-x-100",
+            ready ? "opacity-100" : "opacity-0",
+          )}
+        >
+          <Quiet>{children({ quality, flip, onReady, onLost })}</Quiet>
+        </div>
       )}
-    >
-      <Quiet>{children({ quality, flip, onReady, onLost })}</Quiet>
-    </div>
+    </>
   );
 }

@@ -26,6 +26,8 @@ export interface Film {
    * `wake` asks for frames.
    */
   hands?: (surface: HTMLElement, flip: boolean, wake: () => void) => () => void;
+  /** Comes to rest on a scene, quickly and for good: the next page opens with that picture. */
+  rest?: (scene: number) => void;
   /** What a pixel costs, compared with the hall on the home page. */
   readonly weight: number;
   dispose: () => void;
@@ -113,10 +115,19 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
       film.steer({ scroll });
       wake();
     });
-    const surface = canvas.closest("section")?.querySelector<HTMLElement>("[data-film-surface]");
+    const section = canvas.closest("section");
+    const surface = section?.querySelector<HTMLElement>("[data-film-surface]");
     const letGo = surface && film.hands?.(surface, flip, wake);
+    // Asked for by page-turn.ts before a match cut, on the link in the scene.
+    const onRest = ({ target }: Event) => {
+      const scene = (target as Element).closest("[data-scene]");
+      if (scene) film.rest?.([...section!.querySelectorAll("[data-scene]")].indexOf(scene) + 1);
+      wake();
+    };
+    section?.addEventListener("film-rest", onRest);
     return () => {
       window.removeEventListener("pointermove", onPointer);
+      section?.removeEventListener("film-rest", onRest);
       stop();
       letGo?.();
     };

@@ -1,13 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { SystemId } from "@/lib/floor-systems";
 import { FilmStage } from "../film-stage";
+import type { StoryName } from "./story-scene";
 import { StorySlides } from "./story-slides";
 
 const StoryScene = dynamic(() => import("./story-scene"), { ssr: false });
 
-/** A floor system on its own page, live: close up at first, then built layer by layer while the page scrolls. */
-export function StoryStage({ system }: { system: SystemId }) {
-  return <FilmStage still={<StorySlides system={system} />}>{(film) => <StoryScene {...film} system={system} />}</FilmStage>;
+/** A film of the floor behind the text of a page, played by scrolling. */
+export function StoryStage({ name }: { name: StoryName }) {
+  return <FilmStage still={<StorySlides name={name} />}>{(film) => <StoryScene {...film} name={name} />}</FilmStage>;
 }

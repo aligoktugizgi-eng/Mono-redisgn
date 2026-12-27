@@ -5,6 +5,7 @@
  *   public/images/<system>-wide.webp    how each system's own page opens, 2400 x 1400
  *   public/images/<system>-tall.webp    the same for upright screens, 1200 x 2000
  *   public/images/<system>-1-wide.webp  the scenes that follow, from 1 to 5, and -tall, at two thirds of the size
+ *   public/images/range-wide.webp       how the page of all systems opens, and -tall. Its scenes are the opening pictures above
  *   public/images/hall-floor-wide.webp  the empty floor behind the call to action, 2400 x 760, and -tall, 900 x 1000
  *
  *   npm install --no-save esbuild playwright
@@ -46,8 +47,8 @@ async function viewer() {
 /** The same frames as in src/components/three/floor/story.ts. */
 async function film(crop, width, height) {
   const page = await open(width, height);
-  for (const system of systems) {
-    for (let scene = 0; scene <= 5; scene++) {
+  for (const system of [...systems, "range"]) {
+    for (let scene = 0; scene <= (system === "range" ? 0 : 5); scene++) {
       await page.evaluate(([id, at]) => window.film(id, at), [system, scene]);
       const picture = sharp(await page.screenshot());
       if (scene) picture.resize(Math.round(width * 1.333));

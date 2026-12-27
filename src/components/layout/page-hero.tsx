@@ -56,6 +56,8 @@ export function PageHero({ title, lead, actions, picture = "aisle", stage, size 
           <div className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-jet/45 to-transparent" />
         </div>
       </div>
+      {/* The last picture of a film leaves with the page. Its lower edge is the dark of the next section. */}
+      {film && <div className="absolute inset-x-0 bottom-0 -z-10 h-[28svh] bg-linear-to-t from-jet to-transparent" />}
       <div data-cover-text={size} className="relative">
         <div
           className={clsx("flex items-end lg:items-center", film ? "min-h-svh" : full ? "min-h-[min(100svh,60rem)]" : "min-h-[min(74svh,42rem)]")}

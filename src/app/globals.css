@@ -235,6 +235,26 @@ html[data-turn="grow"] {
     animation-fill-mode: both;
   }
 }
+/* From a film to the page that opens with the same picture: a match cut. The words leave, the camera comes to rest, and */
+/* the next page takes over unseen. Its own words arrive as on any page. */
+[data-leaving] .scene-text {
+  opacity: 0;
+  transition: opacity 280ms ease-out;
+}
+html[data-turn="match"] {
+  &::view-transition-old(root),
+  &::view-transition-new(root) {
+    mix-blend-mode: plus-lighter;
+    animation-duration: 400ms;
+    animation-timing-function: ease-in-out;
+  }
+  &::view-transition-old(root) {
+    animation-name: page-out;
+  }
+  &::view-transition-new(root) {
+    animation-name: page-in;
+  }
+}
 @keyframes page-out {
   to {
     opacity: 0;
@@ -312,7 +332,7 @@ html[data-turn="grow"] {
 /* The laser's mark on the staff beside a film. --scene stands in for --away where stills replace the film. */
 .staff-mark {
   --stop: 2.75rem;
-  bottom: calc(var(--stop) * (clamp(1, var(--away, var(--scene, 1)), 5) - 0.5));
+  --mark: calc(var(--stop) * (clamp(1, var(--away, var(--scene, 1)), var(--stops)) - 0.5));
 }
 
 /* The laser datum: a levelling line with measured graduations. */

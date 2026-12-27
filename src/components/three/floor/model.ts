@@ -33,6 +33,9 @@ export const HALF = { x: 1.2, z: 0.85 };
 /** Where a pour starts and ends, in metres along its course. `set` means done and dry, which costs nothing to draw. */
 export const fronts = { dry: -1.75, done: 2, set: 9 };
 
+/** Where a front passes the broken corner. */
+const CORNER = 1.4;
+
 /** Texture files, in full size or with "-sm" for phones. */
 export const surfaceFiles = (size: string) => ({
   sides: `/textures/floor-sides${size}.webp`,
@@ -87,6 +90,8 @@ export interface Floor {
   ground: Focus;
   /** How far each layer has been laid, from the lowest up, with every pour it takes. See `fronts`. A slab that was there before has none. */
   pours: (system: SystemId) => IUniform<number>[][];
+  /** The same for that slab, to take it away. */
+  slab: IUniform<number>;
   /** Turns the model into another system. The caller decides how the values travel. */
   dress: (system: SystemId, animate: Animate) => void;
   /** Places every part for an opening between 0 and 1. */
@@ -302,7 +307,8 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     }
     ground.uLayer.value.set(cuts.base, blocks.base.slab.y, parts.base.setup.tall, 1);
     for (const { uniforms } of parts.primer.sheets) uniforms.uBelow.value.set(cuts.base, blocks.base.slab.z);
-    for (const mesh of crumbs) mesh.visible = parts.underlay.setup.shown < 0.5;
+    // They broke off the corner of a slab that was there before, and go with it.
+    for (const mesh of crumbs) mesh.visible = parts.underlay.setup.shown < 0.5 && cast.value > CORNER;
   };
 
   const now: Animate = (target, values) => Object.assign(target, values);
@@ -315,6 +321,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     shared,
     ground,
     pours: pourList,
+    slab: cast,
     dress,
     arrange,
     dispose: () => {

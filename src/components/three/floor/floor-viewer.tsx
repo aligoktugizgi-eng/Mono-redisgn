@@ -5,16 +5,15 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { preload } from "react-dom";
 import { Quiet } from "@/components/three/quiet";
 import { buttonStyles } from "@/components/ui/button";
 import { Slab } from "@/components/ui/card";
 import { ArrowIcon } from "@/components/ui/icons";
 import { Name } from "@/components/ui/name";
 import { stars, systemIds, type FloorText, type SystemId } from "@/lib/floor-systems";
-import { openingPicture } from "@/lib/opening-picture";
 import { detectQuality, prefersReducedMotion, type Quality } from "@/lib/three-support";
 import { useConnector } from "./connector";
+import { fetchOpening } from "./fetch-opening";
 
 const FloorScene = dynamic(() => import("./floor-scene"), { ssr: false });
 
@@ -274,12 +273,6 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
       </svg>
     </div>
   );
-}
-
-function fetchOpening(system: SystemId) {
-  const { wide, tall } = openingPicture(system);
-  const { src, srcSet, sizes } = window.matchMedia("(orientation: landscape)").matches ? wide : tall;
-  preload(src, { as: "image", imageSrcSet: srcSet, imageSizes: sizes });
 }
 
 /** Pictures of the same model, for the moments before the 3D is ready and for devices without it. */

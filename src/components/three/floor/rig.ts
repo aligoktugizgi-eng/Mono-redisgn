@@ -25,8 +25,10 @@ export type Pace = keyof typeof paces;
 /** How far the camera leans towards the mouse, in radians, and how eagerly. */
 const lure = { az: 0.075, pol: 0.032, pace: 2.6 };
 
-/** The slow travel while nobody touches the model: reach in radians, and how long it lasts in seconds. */
-const drift = { reach: 0.32, tilt: 0.022, rate: 0.17, lasts: 60 };
+/** The slow travel while nobody touches the model: reach in radians, how eagerly it sets in, and how long it lasts in seconds. */
+const drift = { reach: 0.32, tilt: 0.022, rate: 0.17, pace: 0.8, lasts: 60 };
+/** How eagerly both end before a cut. */
+const HASTE = 15;
 
 /**
  * A camera on a crane. Every axis follows its goal on a critically damped spring, so each move
@@ -49,6 +51,7 @@ export class Rig {
   private clock = 0;
   /** Where the mouse is over the picture, from -1 to 1, and how far the camera has followed. */
   private readonly gaze = { x: 0, y: 0, toX: 0, toY: 0 };
+  private resting = false;
   /** -1 to 1 while the section scrolls past. Tips the camera a little. */
   lean = 0;
 
@@ -105,6 +108,13 @@ export class Rig {
     this.gaze.toY = y;
   }
 
+  /** Ends the slow travel and the leaning at once, so the camera stands exactly on its shot. */
+  rest() {
+    this.float(0);
+    this.look(0, 0);
+    this.resting = true;
+  }
+
   /** A hand takes over from exactly what is on screen. */
   grab() {
     const away = this.drift();
@@ -153,13 +163,13 @@ export class Rig {
         moving = Math.max(moving, Math.abs(away), Math.abs(this.speed[axis]));
       }
     }
-    const { gaze } = this;
-    gaze.x = MathUtils.damp(gaze.x, gaze.toX, lure.pace, seconds);
-    gaze.y = MathUtils.damp(gaze.y, gaze.toY, lure.pace, seconds);
+    const { gaze, resting } = this;
+    gaze.x = MathUtils.damp(gaze.x, gaze.toX, resting ? HASTE : lure.pace, seconds);
+    gaze.y = MathUtils.damp(gaze.y, gaze.toY, resting ? HASTE : lure.pace, seconds);
     moving = Math.max(moving, (Math.abs(gaze.x - gaze.toX) + Math.abs(gaze.y - gaze.toY)) * 0.04);
     this.swayLeft -= seconds;
     if (this.swayLeft < 0) this.swayGoal = 0;
-    this.sway = MathUtils.damp(this.sway, this.swayGoal, 0.8, seconds);
+    this.sway = MathUtils.damp(this.sway, this.swayGoal, resting ? HASTE : drift.pace, seconds);
     if (this.sway < 1e-3 && this.swayGoal === 0) this.sway = this.clock = 0;
     else this.clock += seconds * drift.rate;
     return moving > 4e-4 || this.sway > 0;

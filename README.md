@@ -39,7 +39,9 @@ Server components only mark what should move:
 Touch screens keep their native scrolling. With reduced motion, or without scripts, everything is simply there.
 
 `page-turn.ts` changes pages with the browser's own View Transitions: a deeper page is laid over the last one, going back
-up lifts it off. A link with `data-turn="grow"` in the floor viewer lets the model grow into the next page's picture.
+up lifts it off. A link with `data-turn="grow"` in the floor viewer lets the model grow into the next page's picture. From a
+scene of the expertise film, `data-turn="match"` leads to the page that opens with the same picture: the words leave, the
+camera comes to rest, and only new words arrive.
 
 ## Floor systems
 
@@ -47,17 +49,24 @@ up lifts it off. A link with `data-turn="grow"` in the floor viewer lets the mod
 first scroll, close to the section. It turns by mouse, touch and arrow keys, and a vertical swipe still scrolls the page.
 With reduced motion it stays interactive, but the camera does not travel. How the model is made: `assets/floor/README.md`.
 
-## Product pages
+## Films of the floor
 
-Each system's page is a film that the visitor plays by scrolling. It opens on the finished floor close up, runs back to
-what was there before, and lays the floor again layer by layer, each one with its text. At the end the layers part, and
-the model can be turned by hand. `story.ts` holds the camera shots; every moment follows from the scroll position alone,
-so it plays forwards, backwards and from anywhere. The page marks its scenes with `data-scene`, and `follow.ts` tells
-the film which one is in the window. Texts keep step through the CSS variable `--away`, and so does the laser's mark on
-the levelling staff at the edge, whose graduations are links to the scenes.
+The expertise page and each system's page are films that the visitor plays by scrolling. `film-scenes.tsx` has their parts
+on the page, `plots.ts` what happens in them, and `story.ts` plays them.
+
+On the expertise page one floor turns into all four systems: the old floor is taken back from the top, the next one is
+laid on the same slab. Every scene rests on the picture that system's own page opens with.
+
+A system's page opens on the finished floor close up, runs back to what was there before, and lays the floor again layer by
+layer, each one with its text. At the end the layers part, and the model can be turned by hand.
+
+Every moment follows from the scroll position alone, so a film plays forwards, backwards and from anywhere. The page marks
+its scenes with `data-scene`, and `follow.ts` tells the film which one is in the window. Texts keep step through the CSS
+variable `--away`, and so does the laser's mark on the levelling staff at the edge, whose graduations are links to the scenes.
 
 `film.tsx` runs these films and the hero alike, with the same rules for slow devices. Where 3D cannot run, or visitors
-prefer less motion, a still picture of each scene takes its place.
+prefer less motion, a still picture of each scene takes its place. The same pictures stand in for whoever scrolls, or comes
+back to the middle of the page, before the film has loaded.
 
 ## 3D hero
 

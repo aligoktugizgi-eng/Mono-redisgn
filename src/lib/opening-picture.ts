@@ -1,7 +1,8 @@
 import { getImageProps } from "next/image";
-import type { SystemId } from "./floor-systems";
+import { systemIds, type SystemId } from "./floor-systems";
 
-export type OpeningPicture = "aisle" | SystemId;
+/** "range" shows all systems in one film. */
+export type OpeningPicture = "aisle" | "range" | SystemId;
 
 type Sizes = Record<"wide" | "tall", readonly [number, number]>;
 
@@ -21,5 +22,6 @@ function framed(name: string, sizes: Sizes, priority: boolean) {
 /** The picture at the top of a page, framed separately for wide and for upright screens. */
 export const openingPicture = (name: OpeningPicture) => framed(name, name === "aisle" ? aisle : system, true);
 
-/** The pictures that follow it on a floor system's own page, counted from 1. */
-export const scenePicture = (name: SystemId, at: number) => framed(`${name}-${at}`, scene, false);
+/** The pictures that follow it in a film, counted from 1. In the film of all systems, these are the ones their pages open with. */
+export const scenePicture = (film: SystemId | "range", at: number) =>
+  film === "range" ? framed(systemIds[at - 1] ?? systemIds[0], system, false) : framed(`${film}-${at}`, scene, false);
