@@ -13,6 +13,7 @@ import { Director } from "./director";
 import { Dust } from "./dust";
 import { HALF } from "./model";
 import { connectHands, LENS } from "./rig";
+import { connectSlider, type Slider } from "./slider";
 import { systems } from "./systems";
 import { useFloor } from "./use-floor";
 
@@ -36,6 +37,8 @@ export interface Point {
 export interface FloorSceneProps {
   quality: Quality;
   surface: RefObject<HTMLDivElement | null>;
+  /** Pulls the layers apart. */
+  slider: RefObject<HTMLDivElement | null>;
   system: SystemId;
   /** Picked layer, counted from the surface down. */
   row: number;
@@ -57,6 +60,8 @@ export interface FloorSceneProps {
   onGrab: () => void;
   /** A hand has lifted a layer. */
   onLift: (row: number) => void;
+  /** A hand has moved the slider. Tells whether the layers now count as separated. */
+  onPull: (apart: boolean) => void;
   /** -1 when the camera cannot come closer, 1 when it cannot go further away, 0 in between. */
   onLimit: (limit: number) => void;
   /** Left and right ends of the picked layer on screen, for the line to the list, and whether it is picked out yet. */
@@ -74,7 +79,7 @@ interface StageProps extends FloorSceneProps {
 }
 
 function Stage(props: StageProps) {
-  const { quality, surface, system, row, picks, hovered, resets, zooms, exploded, entered, calm, pace, extra } = props;
+  const { quality, surface, slider, system, row, picks, hovered, resets, zooms, exploded, entered, calm, pace, extra } = props;
   const { gl, scene, size, viewport, frameloop, invalidate } = useThree();
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const floor = useFloor(quality);
@@ -196,6 +201,19 @@ function Stage(props: StageProps) {
     });
   }, [director, surface, camera, calm, invalidate]);
 
+  const gap = useRef<Slider | null>(null);
+  useEffect(() => {
+    if (!slider.current) return;
+    const connected = (gap.current = connectSlider(slider.current, {
+      onPull: (open) => {
+        director.pull(open);
+        latest.current.onPull(director.apart);
+      },
+      onRelease: () => director.letGo(),
+    }));
+    return () => connected.disconnect();
+  }, [director, slider]);
+
   // The camera tips slightly as the section travels up the screen.
   useGSAP(
     () => {
@@ -234,6 +252,7 @@ function Stage(props: StageProps) {
     if (calm) rig.settle();
     const travelling = rig.step(seconds) && !calm;
     const focusing = director.frame(camera, size.width / size.height, calm ? Infinity : seconds);
+    gap.current?.show(director.shown);
     // Dust shows only while the camera travels, so the last picture does not freeze it in the air.
     const windy = travelling && entered && pace.share > 0.75;
     state.air = MathUtils.damp(state.air, windy ? 1 : 0, windy ? 0.7 : 1.4, seconds);

@@ -35,6 +35,19 @@ const hang = { topcoat: 0.008, coating: 0.006, primer: 0.0045, base: 0.0035, und
 /** After a hand has let go, the slow travel sets in again: seconds until then, and its reach. */
 const idle = { after: 2.4, reach: 0.4 };
 
+/** A camera position part of the way from one to another. */
+const between = (from: View, to: View, share: number): View => {
+  const { lerp } = MathUtils;
+  return {
+    az: lerp(from.az, to.az, share),
+    pol: lerp(from.pol, to.pol, share),
+    dist: lerp(from.dist, to.dist, share),
+    x: lerp(from.x, to.x, share),
+    y: lerp(from.y, to.y, share),
+    z: lerp(from.z, to.z, share),
+  };
+};
+
 /**
  * Stages the model: camera, studio light, the gap between layers and the materials all move
  * together on GSAP timelines. The page only says what should be on show.
@@ -58,7 +71,9 @@ export class Director {
   /** Counts the visitor's picks. The same layer picked again leads back out of its close-up. */
   private picks = 0;
   private close = false;
-  private apart = true;
+  /** How far apart the layers are meant to be, from 0 to 1, and whether a hand on the slider has said so. */
+  private gap = 1;
+  private pulled = false;
   private hovered: PartId | null = null;
   /** What is in focus: a height, and how far towards the camera the layer reaches there. */
   private readonly sharp = { height: 0, front: 0, own: 0, there: wide.dist * CLOSER };
@@ -85,6 +100,21 @@ export class Director {
   /** Whether a layer is picked out: not in the dark, and not while the floor is being poured. */
   get shows() {
     return this.lit && !this.pouring;
+  }
+
+  /** Whether the layers count as separated, for the button. */
+  get apart() {
+    return this.gap >= 0.5;
+  }
+
+  /** What the slider shows: where the hand has it, or how far a running scene has come. */
+  get shown() {
+    return this.pulled ? this.gap : this.open;
+  }
+
+  /** The whole model, with as much room as the layers need. */
+  private all(): View {
+    return between({ ...wide, ...whole }, wide, this.gap);
   }
 
   private get picked(): PartId {
@@ -121,7 +151,7 @@ export class Director {
     this.waiting?.kill();
     if (!this.close || zooms) return;
     this.close = false;
-    this.rig.reframe(this.apart ? wide : whole);
+    this.rig.reframe(this.all());
   }
 
   /** A hand takes hold of the layer at a place on screen, to lift it. Returns that layer, if there is one to be had. */
@@ -185,7 +215,7 @@ export class Director {
     this.held = this.close = false;
     this.wet();
     this.waiting?.kill();
-    this.shoot(this.apart ? wide : { ...whole, az: wide.az });
+    this.shoot(this.all());
     this.float(0.8);
   }
 
@@ -240,8 +270,8 @@ export class Director {
     const poured = this.pour(scene, 0.75);
     scene
       // The camera makes room first.
-      .call(() => this.shoot(this.apart ? wide : whole, "intro"), undefined, poured - 1)
-      .to(this, { open: this.apart ? 1 : 0, ...parting, duration: 2.6 }, poured - 0.2)
+      .call(() => this.shoot(this.all(), "intro"), undefined, poured - 1)
+      .to(this, { open: this.gap, ...parting, duration: 2.6 }, poured - 0.2)
       .call(() => this.light(1.1), undefined, poured + 0.9)
       .call(() => this.sweep(), undefined, poured + 1.4)
       .call(() => this.float(1), undefined, poured + 1.6);
@@ -273,21 +303,21 @@ export class Director {
     this.wet();
     this.light(0.8);
     if (close) this.sweep();
-    this.shoot(close ? this.closeup() : this.apart ? wide : whole);
+    this.shoot(close ? this.closeup() : this.all());
     this.float(close ? 0.5 : 0.8);
   }
 
   private closeup(): View {
     const { setup } = this.floor.parts[this.picked];
-    const shot = this.apart ? closeups[this.picked] : stairs;
-    return { ...shot, y: shot.y + setup.rest + (this.apart ? setup.lift : 0) + setup.tall / 2 };
+    const shot = between(stairs, closeups[this.picked], this.gap);
+    return { ...shot, y: shot.y + setup.rest + setup.lift * this.gap + setup.tall / 2 };
   }
 
   /** From one floor to the next: the layers close, the hall goes dark, and the new floor is poured on the bare slab. */
   private change() {
     const { system, floor } = this;
     if (!system) return;
-    this.held = this.close = false;
+    this.held = this.close = this.pulled = false;
     this.lift.drop();
     this.wet();
     this.scene?.kill();
@@ -305,7 +335,7 @@ export class Director {
       return;
     }
     const lamps = floor.shared.uTubes.value;
-    const open = this.apart ? 1 : 0;
+    const open = this.gap;
     this.pouring = true;
     this.light(0.4);
     this.shoot(casting);
@@ -331,7 +361,7 @@ export class Director {
     this.strike(scene, 1);
     const poured = this.pour(scene, 1.1);
     scene
-      .call(() => this.shoot(open ? wide : whole), undefined, poured - 0.6)
+      .call(() => this.shoot(this.all()), undefined, poured - 0.6)
       .to(this, { open, ...parting }, poured - 0.2)
       .call(() => this.light(0.9), undefined, poured + 0.55)
       .call(() => this.sweep(), undefined, poured + 0.9)
@@ -341,14 +371,14 @@ export class Director {
   /** Separates or assembles the layers. */
   part(apart: boolean) {
     if (apart === this.apart) return;
-    this.apart = apart;
+    const open = (this.gap = apart ? 1 : 0);
+    this.pulled = false;
     if (!this.lit) return;
     this.held = this.close = false;
     this.lift.drop();
     this.wet();
     this.finish();
-    const open = apart ? 1 : 0;
-    const view = apart ? wide : { ...whole, az: wide.az };
+    const view = this.all();
     if (this.calm) {
       this.open = open;
       this.shoot(view);
@@ -363,6 +393,28 @@ export class Director {
       .call(() => this.float(0.8), undefined, 1);
   }
 
+  /** A hand on the slider sets how far apart the layers are. The camera makes room for them as they go. */
+  pull(gap: number) {
+    if (!this.lit) return;
+    const { rig } = this;
+    const starts = !this.pulled || this.close;
+    this.gap = gap;
+    this.pulled = true;
+    if (starts) {
+      // Out of a close-up it returns to the first view. Turned by a hand, it stays where it is.
+      if (this.close) this.held = this.close = false;
+      this.lift.drop();
+      this.wet();
+      this.finish();
+      gsap.killTweensOf(this, "open");
+    }
+    this.waiting?.kill();
+    const pace = starts ? "shot" : null;
+    if (!this.held) rig.shoot(this.all(), pace);
+    else if (!rig.zooms) rig.reframe(this.all(), pace);
+    this.redraw();
+  }
+
   hover(part: PartId | null) {
     if (part === this.hovered) return;
     this.hovered = part;
@@ -375,7 +427,7 @@ export class Director {
     this.scene.kill();
     this.to(this, { power: 1, duration: 0.9 });
     // Not at once, or the top layer would leave the picture before the camera has made room.
-    this.to(this, { open: this.apart ? 1 : 0, duration: 2, delay: this.open < 0.5 ? 0.4 : 0 });
+    this.to(this, { open: this.gap, duration: 2, delay: this.open < 0.5 ? 0.4 : 0 });
     this.to(this.floor.shared.uTubes.value, { x: 1, y: 1, z: 1, w: 1, duration: 0.6 });
     const { system } = this;
     if (!system) return;
@@ -428,6 +480,8 @@ export class Director {
       swing.reach = MathUtils.damp(swing.reach, rig.floats ? 1 : 0, hang.pace, seconds);
       partIds.forEach((id, i) => (floor.parts[id].hover = Math.sin(swing.time - i * 1.7) * hang[id] * swing.reach));
     }
+    // Under a hand on the slider, the layers follow with a little weight.
+    if (this.pulled) this.open = Math.abs(this.open - this.gap) < 4e-4 ? this.gap : MathUtils.damp(this.open, this.gap, 15, seconds);
     if (this.lift.holds) {
       this.caster.setFromCamera(this.grip, camera);
       this.lift.carry(this.caster.ray, camera);
@@ -467,7 +521,7 @@ export class Director {
     optics.distance = MathUtils.lerp(shot, sharp.there, sharp.own);
     // As with a real lens, the closer the camera, the shallower the focus. A hand that zooms in wants to inspect, so more stays sharp.
     optics.aperture = iris.open * (wide.dist / view.dist) ** 1.3 * (1 - 0.45 * sharp.own);
-    return lifted || reaching || wet || Math.abs(sharp.own - own) > 0.01 || Math.abs(sharp.there - there) * own > 0.004 || Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004 || swing.reach > 0.01;
+    return lifted || reaching || wet || (this.pulled && this.open !== this.gap) || Math.abs(sharp.own - own) > 0.01 || Math.abs(sharp.there - there) * own > 0.004 || Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004 || swing.reach > 0.01;
   }
 
   /** Distance to the nearest layer around the middle of the picture. With nothing there, the focus stays where it is. */

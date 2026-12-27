@@ -4,7 +4,7 @@ import clsx from "clsx";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Quiet } from "@/components/three/quiet";
 import { buttonStyles } from "@/components/ui/button";
 import { Slab } from "@/components/ui/card";
@@ -20,6 +20,9 @@ const FloorScene = dynamic(() => import("./floor-scene"), { ssr: false });
 
 type View = "still" | "loading" | "live";
 
+/** The lines of the slider lie close together at the bottom and spread over its height. `--n` is 1 for the top one. */
+const spread = "0 calc(var(--n) * -1 * (12px + var(--open, 1) * (100cqh - 2.75rem)))";
+
 interface FloorViewerProps {
   text: FloorText;
   /** Name and page of each system, from the site's own menu. */
@@ -28,6 +31,7 @@ interface FloorViewerProps {
 
 export function FloorViewer({ text, systems }: FloorViewerProps) {
   const surface = useRef<HTMLDivElement>(null);
+  const slider = useRef<HTMLDivElement>(null);
   const [quality, setQuality] = useState<Quality | null>(null);
   const [calm, setCalm] = useState(false);
   const [view, setView] = useState<View>("still");
@@ -99,6 +103,12 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
     setTouched(true);
     setAway("turned");
     setShown((now) => ({ ...now, row: next }));
+  }, []);
+  // The slider takes the camera out of a close-up, but leaves it where a hand has turned it.
+  const onPull = useCallback((apart: boolean) => {
+    setTouched(true);
+    setExploded(apart);
+    setAway((now) => (now === "close" ? null : now));
   }, []);
   const zoom = (way: 1 | -1) => {
     if (limit === -way) return;
@@ -183,6 +193,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                   <FloorScene
                     quality={quality}
                     surface={surface}
+                    slider={slider}
                     system={system}
                     row={row}
                     picks={picks}
@@ -196,6 +207,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                     onHover={setOnModel}
                     onGrab={onGrab}
                     onLift={onLift}
+                    onPull={onPull}
                     onLimit={setLimit}
                     onOutline={onOutline}
                     onReady={onReady}
@@ -204,6 +216,35 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                 </Quiet>
               </div>
             )}
+          </div>
+
+          {/* A drawing of the four layers. A hand pulls its top line up or down, and the real ones follow. */}
+          <div
+            ref={slider}
+            role="slider"
+            tabIndex={live ? 0 : -1}
+            aria-label={text.gap}
+            aria-orientation="vertical"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={100}
+            className={clsx(
+              "group/gap @container-[size] absolute bottom-[4.25rem] left-gutter z-1 h-32 w-12 cursor-ns-resize touch-none transition-opacity duration-700 select-none [-webkit-touch-callout:none] lg:bottom-24 lg:left-8 lg:h-44 laptop:bottom-20",
+              live ? "opacity-100" : "invisible opacity-0",
+            )}
+          >
+            <span className="absolute top-4 bottom-7 left-0 w-px bg-line-strong" />
+            {layers.map((_, index) => (
+              <span
+                key={index}
+                style={{ "--n": (3 - index) / 3, translate: spread } as CSSProperties}
+                className={clsx(
+                  "absolute bottom-4 left-0 origin-left transition-[scale,background-color] duration-300 group-hover/gap:scale-x-125 group-active/gap:scale-x-125",
+                  index ? "h-px w-5" : "h-[3px] w-8 rounded-cut",
+                  index === 0 ? "bg-soft" : index === row ? "bg-soft/80" : "bg-control",
+                )}
+              />
+            ))}
           </div>
 
           {/* The button stays on the left in every language: the broken corner is on the right. */}

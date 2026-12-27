@@ -36,6 +36,8 @@ export interface FloorText {
   hint: string;
   /** Leads back to the first view after the model has been turned. */
   reset: string;
+  /** Name of the slider that pulls the layers apart. */
+  gap: string;
   zoomIn: string;
   zoomOut: string;
   explode: string;
@@ -57,6 +59,7 @@ export const floorText: Record<Locale, FloorText> = {
     viewer: "Döndürülebilir 3D zemin kesiti. Çevirmek için ok tuşlarını, yakınlaşmak için artı ve eksi tuşlarını kullanın.",
     hint: "Sürükleyip çevirin. Bir katmanı basılı tutup kaldırın.",
     reset: "Görünümü sıfırla",
+    gap: "Katmanlar arasındaki mesafe",
     zoomIn: "Yakınlaştır",
     zoomOut: "Uzaklaştır",
     explode: "Katmanları ayır",
@@ -196,6 +199,7 @@ export const floorText: Record<Locale, FloorText> = {
     viewer: "Rotatable 3D floor section. Use the arrow keys to turn it, and plus or minus to zoom.",
     hint: "Drag to rotate. Hold a layer to lift it.",
     reset: "Reset view",
+    gap: "Distance between the layers",
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
     explode: "Separate layers",
@@ -335,6 +339,7 @@ export const floorText: Record<Locale, FloorText> = {
     viewer: "مقطع أرضية ثلاثي الأبعاد قابل للدوران. استخدم مفاتيح الأسهم للتدوير، وعلامتي الزائد والناقص للتكبير والتصغير.",
     hint: "اسحب للتدوير. اضغط مطولًا على طبقة لرفعها.",
     reset: "إعادة ضبط العرض",
+    gap: "المسافة بين الطبقات",
     zoomIn: "تكبير",
     zoomOut: "تصغير",
     explode: "افصل الطبقات",

@@ -86,23 +86,24 @@ export class Rig {
     this.middle = { x: start.x, y: start.y, z: start.z };
   }
 
-  /** Travels to a shot, the short way round. */
-  shoot(to: Partial<View>, pace: Pace = "shot") {
+  /** Travels to a shot, the short way round. Without a pace it keeps the one it has, for a shot that is itself on the move. */
+  shoot(to: Partial<View>, pace: Pace | null = "shot") {
     Object.assign(this.goal, to);
     if (to.az !== undefined) this.goal.az = to.az + Math.round((this.at.az - to.az) / TURN) * TURN;
     this.middle = { x: this.goal.x, y: this.goal.y, z: this.goal.z };
     this.zoomed = false;
+    if (!pace) return;
     ease(this.turn_, pace);
     ease(this.frame_, pace);
   }
 
   /** The same while a hand turns the model: only distance and target follow, unless the hand zoomed as well. */
-  reframe({ dist, x, y, z }: Partial<View>, pace: Pace = "shot") {
+  reframe({ dist, x, y, z }: Partial<View>, pace: Pace | null = "shot") {
     for (const [axis, value] of Object.entries({ dist: this.zoomed ? undefined : dist, x, y, z })) {
       if (value !== undefined) this.goal[axis as (typeof framing)[number]] = value;
     }
     this.middle = { x: this.goal.x, y: this.goal.y, z: this.goal.z };
-    if (!this.zoomed) ease(this.frame_, pace);
+    if (!this.zoomed && pace) ease(this.frame_, pace);
   }
 
   /** Jumps there, as after an edit in a film. */
