@@ -38,6 +38,8 @@ export interface FloorText {
   assemble: string;
   scale: string;
   open: string;
+  /** Leads down to the film on a system's own page. */
+  build: string;
   systems: Record<SystemId, SystemText>;
 }
 
@@ -54,6 +56,7 @@ export const floorText: Record<Locale, FloorText> = {
     assemble: "Katmanları birleştir",
     scale: "Kesit temsilidir, kalınlıklar ölçekli değildir. Her sistem projeye göre belirlenir.",
     open: "Bu sistemi inceleyin",
+    build: "Katman katman görün",
     systems: {
       coating: {
         tag: "RINOL epoksi ve poliüretan",
@@ -189,6 +192,7 @@ export const floorText: Record<Locale, FloorText> = {
     assemble: "Assemble layers",
     scale: "Illustrative section. Thicknesses are not to scale, and every system is specified per project.",
     open: "View this system",
+    build: "See it layer by layer",
     systems: {
       coating: {
         tag: "RINOL epoxy and polyurethane",
@@ -324,6 +328,7 @@ export const floorText: Record<Locale, FloorText> = {
     assemble: "اجمع الطبقات",
     scale: "مقطع توضيحي، والسماكات ليست بمقياس حقيقي. يُحدَّد كل نظام حسب المشروع.",
     open: "اطّلع على هذا النظام",
+    build: "شاهدها طبقة تلو الأخرى",
     systems: {
       coating: {
         tag: "إيبوكسي وبولي يوريثان RINOL",

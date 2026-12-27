@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CustomToneMapping } from "three";
 import type { Quality } from "@/lib/three-support";
+import { follow } from "./follow";
 import { Pace } from "./pace";
 
 /** A live scene behind the opening text of a page. It starts on the still picture and takes over from it. */
@@ -11,15 +12,20 @@ export interface Film {
   /** Crops like the still picture does in CSS. Size on the page, and how many real pixels each of its pixels gets. */
   resize: (upright: boolean, width: number, height: number, ratio: number) => void;
   compile: () => Promise<unknown>;
-  /** Where the visitor points, -0.5 to 0.5 across the window, and how far the page has scrolled, in heights of the picture. */
+  /** Where the visitor points, -0.5 to 0.5 across the window, and how far the page has scrolled, in scenes. */
   steer: (to: { x?: number; y?: number; scroll?: number }) => void;
   /** Moves on by a frame. True while the camera is still travelling. */
   step: (seconds: number) => boolean;
   draw: () => void;
   /** 0 to 1 while nobody moves. Whatever drifts settles towards the end, so the last picture does not freeze. */
   calm: number;
-  /** 0 to 1 as the camera leaves its opening shot. The text and the shade behind it leave with it. */
+  /** How far the camera has come from its opening shot, in scenes. The text of the page keeps step with it. */
   readonly away: number;
+  /**
+   * Lets visitors turn the model on a surface of the page, by mouse, touch and keyboard. Returns how to stop.
+   * `wake` asks for frames.
+   */
+  hands?: (surface: HTMLElement, flip: boolean, wake: () => void) => () => void;
   /** What a pixel costs, compared with the hall on the home page. */
   readonly weight: number;
   dispose: () => void;
@@ -55,7 +61,7 @@ const settings = {
 
 /** Runs a film: size, mouse, scrolling and frames. */
 export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled, onRatio, onAway }: ReelProps) {
-  const { size, viewport, frameloop, invalidate } = useThree();
+  const { gl, size, viewport, frameloop, invalidate } = useThree();
   const { pixels, ratio, rest } = settings[quality];
   useEffect(() => () => film.dispose(), [film]);
 
@@ -101,18 +107,20 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
       });
       wake();
     };
-    const onScroll = () => {
-      film.steer({ scroll: Math.min(window.scrollY / size.height, 1.1) });
-      wake();
-    };
-    onScroll();
     window.addEventListener("pointermove", onPointer, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
+    const canvas = gl.domElement;
+    const stop = follow(canvas, (scroll) => {
+      film.steer({ scroll });
+      wake();
+    });
+    const surface = canvas.closest("section")?.querySelector<HTMLElement>("[data-film-surface]");
+    const letGo = surface && film.hands?.(surface, flip, wake);
     return () => {
       window.removeEventListener("pointermove", onPointer);
-      window.removeEventListener("scroll", onScroll);
+      stop();
+      letGo?.();
     };
-  }, [film, flip, size.height, invalidate]);
+  }, [gl, film, flip, invalidate]);
 
   // Priority 1 takes over drawing, so the picture goes through the lens.
   useFrame((_, delta) => {

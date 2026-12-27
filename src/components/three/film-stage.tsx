@@ -6,12 +6,19 @@ import { detectQuality, prefersReducedMotion, type Quality } from "@/lib/three-s
 import type { FilmProps } from "./film";
 import { Quiet } from "./quiet";
 
+interface FilmStageProps {
+  children: (film: FilmProps) => ReactNode;
+  /** Takes over where the scene cannot run live. */
+  still?: ReactNode;
+}
+
 /**
  * Live 3D layer over the opening picture of a page. Nothing is downloaded until the page has
  * finished loading, and it is absolutely placed, so it cannot shift the layout.
  */
-export function FilmStage({ children }: { children: (film: FilmProps) => ReactNode }) {
-  const [quality, setQuality] = useState<Quality | null>(null);
+export function FilmStage({ children, still }: FilmStageProps) {
+  /** Undefined until it has been decided. */
+  const [quality, setQuality] = useState<Quality | null>();
   const [flip, setFlip] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -45,6 +52,7 @@ export function FilmStage({ children }: { children: (film: FilmProps) => ReactNo
     setQuality(null);
   }, []);
 
+  if (quality === null) return still;
   if (!quality) return null;
   return (
     <div

@@ -49,8 +49,14 @@ With reduced motion it stays interactive, but the camera does not travel. How th
 
 ## Product pages
 
-Each system's page opens with the same model close up, live: `cover.ts` holds the camera shots. `film.tsx` runs these
-scenes and the hero alike, with the same rules for slow devices.
+Each system's page is a film that the visitor plays by scrolling. It opens on the finished floor close up, runs back to
+what was there before, and lays the floor again layer by layer, each one with its text. At the end the layers part, and
+the model can be turned by hand. `story.ts` holds the camera shots; every moment follows from the scroll position alone,
+so it plays forwards, backwards and from anywhere. The page marks its scenes with `data-scene`, and `follow.ts` tells
+the film which one is in the window. Texts keep step through the CSS variable `--away`.
+
+`film.tsx` runs these films and the hero alike, with the same rules for slow devices. Where 3D cannot run, or visitors
+prefer less motion, a still picture of each scene takes its place.
 
 ## 3D hero
 

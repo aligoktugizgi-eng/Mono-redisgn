@@ -103,17 +103,17 @@ export class Director {
     this.light(0);
   }
 
-  /** The bare slab, before anything has been poured. */
+  /** The bare slab, or the bare ground, before anything has been poured. */
   private strip() {
-    for (const id of systemIds) for (const front of this.floor.pours(id)) front.value = fronts.set;
-    for (const front of this.floor.pours(this.system ?? "coating")) front.value = fronts.dry;
+    for (const id of systemIds) for (const front of this.floor.pours(id).flat()) front.value = fronts.set;
+    for (const front of this.floor.pours(this.system ?? "coating").flat()) front.value = fronts.dry;
     this.pouring = true;
   }
 
   /** Pours every layer over the one before, from the primer up. Returns when the last one arrives. */
   private pour(scene: gsap.core.Timeline, start: number) {
     const { duration, gap, ease } = pouring;
-    const layers = this.floor.pours(this.system ?? "coating");
+    const layers = this.floor.pours(this.system ?? "coating").flat();
     // Steps of the same coating follow each other faster.
     const step = (gap * 2.6) / Math.max(2.6, layers.length - 1);
     layers.forEach((front, i) => {
@@ -276,7 +276,7 @@ export class Director {
     const { system } = this;
     if (!system) return;
     this.floor.dress(system, (target, values) => this.to(target, { ...values, duration: 0.6 }));
-    for (const front of this.floor.pours(system)) {
+    for (const front of this.floor.pours(system).flat()) {
       if (front.value < fronts.set) this.to(front, { value: fronts.done, duration: 0.7, ease: "power2.out", onComplete: () => void (front.value = fronts.set) });
     }
     this.pouring = false;
@@ -368,7 +368,7 @@ export class Director {
 
   dispose() {
     this.scene?.kill();
-    gsap.killTweensOf([this, this.floor.shared.uTubes.value, ...systemIds.flatMap((id) => this.floor.pours(id))]);
+    gsap.killTweensOf([this, this.floor.shared.uTubes.value, ...systemIds.flatMap((id) => this.floor.pours(id).flat())]);
     for (const part of Object.values(this.floor.parts)) {
       gsap.killTweensOf([part, part.setup, ...Object.values(part.focus)]);
       for (const { uniforms } of part.sheets) {

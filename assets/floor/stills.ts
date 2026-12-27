@@ -2,10 +2,10 @@
 import { Color, CustomToneMapping, PerspectiveCamera, Scene, TextureLoader, Vector3, WebGLRenderer, type Texture } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { Cover } from "@/components/three/floor/cover";
 import { Director } from "@/components/three/floor/director";
 import type { Surfaces } from "@/components/three/floor/materials";
 import { buildFloor, surfaceFiles } from "@/components/three/floor/model";
+import { Story } from "@/components/three/floor/story";
 import { systems } from "@/components/three/floor/systems";
 import { Lens } from "@/components/three/lens";
 import { stars, type SystemId } from "@/lib/floor-systems";
@@ -44,11 +44,14 @@ function still(system: SystemId) {
   director.dispose();
 }
 
-/** The opening picture of a system's own page, before anything moves. */
-function cover(system: SystemId) {
-  const picture = new Cover(gl, floor, system, "high");
-  picture.resize(innerHeight > innerWidth, innerWidth, innerHeight, devicePixelRatio);
-  picture.draw();
+/** A scene of a system's own page, at rest. The first is the picture the page opens with. */
+function film(system: SystemId, scene: number) {
+  const story = new Story(gl, floor, system, "high");
+  story.resize(innerHeight > innerWidth, innerWidth, innerHeight, devicePixelRatio);
+  story.steer({ scroll: scene });
+  story.step(0);
+  story.draw();
+  story.dispose();
 }
 
 /** One layer on its own, close to its cut corner. */
@@ -74,4 +77,4 @@ function sample(system: SystemId, row: number) {
   lens.render(scene, camera, { distance: 1.3, aperture: 0 }, 0);
 }
 
-Object.assign(window, { still, cover, sample, floor, camera, Director, systems });
+Object.assign(window, { still, film, sample, floor, camera, Director, systems });

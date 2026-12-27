@@ -83,8 +83,8 @@ export interface Floor {
   parts: Record<PartId, Part>;
   shared: Shared;
   ground: Focus;
-  /** How far each layer has been poured over the bare slab, from the lowest up. See `fronts`. */
-  pours: (system: SystemId) => IUniform<number>[];
+  /** How far each layer has been laid, from the lowest up, with every pour it takes. See `fronts`. A slab that was there before has none. */
+  pours: (system: SystemId) => IUniform<number>[][];
   /** Turns the model into another system. The caller decides how the values travel. */
   dress: (system: SystemId, animate: Animate) => void;
   /** Places every part for an opening between 0 and 1. */
@@ -156,7 +156,14 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     (holder ?? parts[id].group).add(mesh);
     return mesh;
   };
-  const on = (id: PartId, above: Overhead[]) => ({ above, shared, focus: parts[id].focus });
+  /** The slab is cast, and the sheet under it rolled out, whatever happens above them. */
+  const cast: IUniform<number> = { value: fronts.set };
+  const own = { base: { value: 1 }, underlay: { value: 0 } };
+  const on = (id: PartId, above: Overhead[]) => ({
+    above,
+    shared: id === "base" || id === "underlay" ? { ...shared, uWild: own[id] } : shared,
+    focus: parts[id].focus,
+  });
   const plain = systems.coating.looks;
   const sheet = (id: PartId, name: string, above: Overhead[], order: number, holder?: Group) => {
     const start = plain[id] ?? systems.concrete.looks[id]!;
@@ -183,22 +190,22 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
   const rain = quartzMaterial(on("coating", [topcoat, third]), 0.076);
   const quartz = place("coating", "grain", rain, 1);
   const primed = sheet("primer", "primer", [topcoat, coating], 3);
-  place("base", "sides", concreteMaterial(slab, surfaces.sides, surfaces.sidesDetail, true), 4);
-  place("base", "top", concreteMaterial(slab, surfaces.top, surfaces.topDetail, false), 4);
-  place("base", "fibres", steelMaterial(slab), 4);
-  sheet("underlay", "underlay", [base], 5);
+  place("base", "sides", concreteMaterial(slab, surfaces, true, cast), 4);
+  place("base", "top", concreteMaterial(slab, surfaces, false, cast), 4);
+  place("base", "fibres", steelMaterial(slab, cast), 4);
+  const rolled = sheet("underlay", "underlay", [base], 5);
   const sealed = sheet("topcoat", "topcoat", [], 7);
 
   const ground = focusOf(cuts.base);
   const crumbs = new Mesh(
     meshes.get("crumbs")!.geometry,
-    concreteMaterial({ above: [base], shared, focus: focusOf(cuts.underlay) }, surfaces.sides, surfaces.sidesDetail, true),
+    concreteMaterial({ above: [base], shared, focus: focusOf(cuts.underlay) }, surfaces, true),
   );
   crumbs.position.copy(meshes.get("crumbs")!.position);
   crumbs.scale.copy(meshes.get("crumbs")!.scale);
   const floor = new Mesh(
     new PlaneGeometry(70, 70).rotateX(-Math.PI / 2),
-    groundMaterial({ above: [topcoat, coating, primer], shared, focus: ground }, surfaces, atlas),
+    groundMaterial({ above: [topcoat, coating, primer], shared, focus: ground }, surfaces, atlas, cast),
   );
   floor.position.y = -0.001;
   floor.renderOrder = 6;
@@ -209,10 +216,9 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
   const pourList = (id: SystemId) => {
     const { parts: used } = systems[id];
     return [
-      ...(used.primer ? [primed.uniforms.uFront] : []),
-      ...(used.coating?.joined === 0 ? [first, rain.uniforms.uFront as IUniform<number>, bed] : []),
-      last,
-      sealed.uniforms.uFront,
+      ...(used.underlay ? [[rolled.uniforms.uFront], [cast]] : [[], [primed.uniforms.uFront]]),
+      used.coating?.joined === 0 ? [first, rain.uniforms.uFront as IUniform<number>, bed, last] : [last],
+      [sealed.uniforms.uFront],
     ];
   };
 
@@ -240,6 +246,8 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
 
   const arrange = (open: number) => {
     let order = 0;
+    own.base.value = cast.value < fronts.set ? 1 : shared.uWild.value;
+    own.underlay.value = rolled.uniforms.uFront.value < fronts.set ? 0 : 1;
     for (const id of partIds) {
       const part = parts[id];
       const { group, setup, focus } = part;
@@ -255,13 +263,13 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
       focus.uLayer.value.set(part.cut, y, setup.tall, width);
       blocks[id].slab.set(part.cut, y, y + setup.tall, visible ? setup.stops : 0);
       if (!visible) blocks[id].slab.z = y;
+      const { brink } = blocks[id];
       const [sheet] = part.sheets;
       if (sheet) {
         const { uMineral, uFront } = sheet.uniforms;
-        const { brink } = blocks[id];
         brink.lerpVectors(brinks.resin, brinks.stone, uMineral.value);
         brink.w = id === "coating" && setup.joined > 0.5 ? last.value : uFront.value;
-      }
+      } else brink.w = cast.value;
 
       if (id === "coating") {
         pours.forEach(([cut, foot, tall, top], i) => {

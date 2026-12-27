@@ -49,6 +49,19 @@ export default function PageMotion() {
     { dependencies: [pathname], revertOnUpdate: true },
   );
 
+  // Links marked data-glide travel down the page. With a mouse or trackpad, Lenis sees to it.
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[data-glide]");
+      const target = link && document.getElementById(link.hash.slice(1));
+      if (!target || scroller.current || !window.matchMedia(motionOk).matches) return;
+      event.preventDefault();
+      target.scrollIntoView({ behavior: "smooth" });
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
+
   // A new page has another height, and web fonts can move lines.
   useEffect(() => {
     let current = true;

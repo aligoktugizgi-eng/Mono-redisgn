@@ -36,6 +36,8 @@ export class Rig {
   private readonly at: View;
   private readonly goal: View;
   private readonly speed: View = { az: 0, pol: 0, dist: 0, x: 0, y: 0, z: 0 };
+  /** Where the shot itself was last, for `carry`. */
+  private readonly rail: View;
   /** Stiffness now and where it is heading, for turning and for framing. */
   private readonly turn_ = { pace: paces.shot as number, goal: paces.shot as number };
   private readonly frame_ = { pace: paces.shot as number, goal: paces.shot as number };
@@ -53,6 +55,7 @@ export class Rig {
   constructor(start: View) {
     this.at = { ...start };
     this.goal = { ...start };
+    this.rail = { ...start };
   }
 
   /** Travels to a shot, the short way round. */
@@ -76,7 +79,18 @@ export class Rig {
   cut(to: Partial<View>) {
     this.shoot(to);
     Object.assign(this.at, this.goal);
+    Object.assign(this.rail, this.goal);
     for (const axis of axes) this.speed[axis] = 0;
+  }
+
+  /** The shot itself moves, as on rails. Whatever a hand or a spring has added to it comes along. */
+  carry(to: View) {
+    for (const axis of axes) {
+      const by = to[axis] - this.rail[axis];
+      this.at[axis] += by;
+      this.goal[axis] += by;
+      this.rail[axis] = to[axis];
+    }
   }
 
   /** Slow travel around the current shot. Reach 0 stops it. */
@@ -188,8 +202,10 @@ interface Hands {
 /**
  * Turns the rig by mouse, touch and keyboard. The surface uses `touch-action: pan-y`, so a vertical
  * swipe still scrolls the page, while a sideways drag turns the model and may then tilt it as well.
+ * `flip` is for a picture that the page shows mirrored.
  */
-export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands) {
+export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands, flip = false) {
+  const way = flip ? -1 : 1;
   const pointers = new Map<number, { x: number; y: number }>();
   let holding = false;
   let travelled = 0;
@@ -249,8 +265,8 @@ export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands) {
       spread = now;
     } else {
       // A full turn takes about one and a half widths, whatever the screen size.
-      const rate = (Math.PI * 1.35) / Math.max(320, surface.clientWidth);
-      rig.turn(-dx * rate, -dy * rate * 0.75);
+      const rate = ((Math.PI * 1.35) / Math.max(320, Math.min(900, surface.clientWidth))) * way;
+      rig.turn(-dx * rate, -dy * Math.abs(rate) * 0.75);
       speed = speed * 0.6 - ((dx * rate) / Math.max(1, event.timeStamp - last)) * 0.4;
       last = event.timeStamp;
     }
@@ -269,8 +285,8 @@ export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands) {
 
   const step = 0.28;
   const keys: Record<string, () => void> = {
-    ArrowLeft: () => rig.turn(step, 0),
-    ArrowRight: () => rig.turn(-step, 0),
+    ArrowLeft: () => rig.turn(step * way, 0),
+    ArrowRight: () => rig.turn(-step * way, 0),
     ArrowUp: () => rig.turn(0, step / 2),
     ArrowDown: () => rig.turn(0, -step / 2),
     "+": () => rig.zoom(0.9),

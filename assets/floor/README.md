@@ -11,15 +11,15 @@ npx gltfpack -i raw.glb -o ../../public/models/floor.glb -cc -mi -km -kv -vp 14 
 
 Do not add `-kn` to gltfpack: named nodes switch off the instancing that quartz, fibres and crumbs need.
 
-`render-stills.mjs` then renders the still pictures, the material samples and the pictures at the top of the product
-pages from the live code:
+`render-stills.mjs` then renders the still pictures, the material samples and the scenes of the product pages from the
+live code:
 
 ```bash
 cd ../.. && npm install --no-save esbuild playwright && node assets/floor/render-stills.mjs
 ```
 
-Run it again whenever the model, its materials or the opening camera view change. The page fades from the still
-to the live scene, so the two must match.
+Run it again whenever the model, its materials or a camera shot change. The page fades from the still to the live
+scene, so the two must match. `viewer` or `film` after the command renders only that part.
 
 `reference.py` draws the same model, light and camera with Blender's path tracer. It is the picture the live
 materials and lights are measured against.
@@ -31,6 +31,7 @@ materials and lights are measured against.
 | `materials.ts`, `studio.ts` | Materials, and the studio light they reflect |
 | `../lens.ts` | What a camera adds: focus, glow, film tones, grain |
 | `rig.ts` | The camera, and turning it by hand |
-| `director.ts` | GSAP timelines: entrance, layer picks, system changes |
+| `director.ts` | GSAP timelines in the viewer: entrance, layer picks, system changes |
+| `story.ts` | The film on each product page: camera shots, and what is laid when |
 
 Texts are in `src/lib/floor-systems.ts`. Facts in them come from monoblok.com.tr.

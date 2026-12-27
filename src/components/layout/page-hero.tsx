@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import type { ReactNode } from "react";
 import { Drift } from "@/components/motion/marks";
 import { Container } from "@/components/ui/section";
@@ -12,6 +13,8 @@ interface PageHeroProps {
   stage?: ReactNode;
   /** "full" for the home page, "page" for inner pages. */
   size?: "full" | "page";
+  /** The scenes of a film. The picture fills the window and stays behind them until the last one has passed. */
+  children?: ReactNode;
 }
 
 /** A polished floor in a narrow aisle, or a floor system close up. */
@@ -30,34 +33,35 @@ function Picture({ name }: { name: OpeningPicture }) {
 }
 
 /**
- * --away goes from 0 to 1 while the live scene follows the scrolling. The text leaves first, then the shade behind it.
- * Without live 3D it stays 0 and nothing fades.
+ * --away grows while the live scene follows the scrolling, to 1 when its first camera move is over. The text
+ * leaves first, then the shade behind it. Without live 3D it stays 0 and nothing fades.
  */
 const text = { opacity: "calc(1 - 1.8 * var(--away, 0))" };
 const shade = { opacity: "calc(1.45 - 1.45 * var(--away, 0))" };
 
-export function PageHero({ title, lead, actions, picture = "aisle", stage, size = "page" }: PageHeroProps) {
+export function PageHero({ title, lead, actions, picture = "aisle", stage, size = "page", children }: PageHeroProps) {
   const full = size === "full";
+  const film = Boolean(children);
   return (
-    <section className="relative isolate overflow-hidden supports-[overflow:clip]:overflow-clip">
+    <section className="group/page relative isolate overflow-hidden supports-[overflow:clip]:overflow-clip">
       {/* The picture stays where it is while the page moves on over it, so its track reaches further than the section. */}
-      <div className={`absolute inset-x-0 top-0 -z-10 motion-reduce:h-full ${full ? "h-[calc(100%+100lvh)]" : "h-[200%]"}`}>
-        <div data-cover={size} className={`sticky top-0 motion-reduce:h-full ${full ? "h-lvh" : "h-1/2"}`}>
+      <div className={clsx("absolute inset-x-0 top-0 -z-10", film ? "h-full" : full ? "h-[calc(100%+100lvh)] motion-reduce:h-full" : "h-[200%] motion-reduce:h-full")}>
+        <div data-cover={size} className={clsx("sticky top-0", film ? "h-lvh" : full ? "h-lvh motion-reduce:h-full" : "h-1/2 motion-reduce:h-full")}>
           <div className={full ? "push-in absolute inset-0" : undefined}>
             <Picture name={picture} />
           </div>
           {stage}
           {/* Keeps the navigation and text readable over the picture. */}
-          <div style={shade} className="absolute inset-0 bg-linear-to-t from-jet from-15% via-jet/70 via-48% to-transparent to-72% lg:bg-linear-to-r lg:from-jet/95 lg:from-15% lg:via-jet/70 lg:via-42% lg:to-transparent lg:to-80% rtl:lg:bg-linear-to-l" />
+          <div style={film ? undefined : shade} className="absolute inset-0 bg-linear-to-t from-jet from-15% via-jet/70 via-48% to-transparent to-72% lg:bg-linear-to-r lg:from-jet/95 lg:from-15% lg:via-jet/70 lg:via-42% lg:to-transparent lg:to-80% rtl:lg:bg-linear-to-l" />
           <div className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-jet/45 to-transparent" />
         </div>
       </div>
       <div data-cover-text={size} className="relative">
         <div
-          className={`flex items-end lg:items-center ${full ? "min-h-[min(100svh,60rem)]" : "min-h-[min(74svh,42rem)]"}`}
+          className={clsx("flex items-end lg:items-center", film ? "min-h-svh" : full ? "min-h-[min(100svh,60rem)]" : "min-h-[min(74svh,42rem)]")}
           data-drift-scope
         >
-          <Container className={full ? "pt-40 pb-14 lg:pb-20" : "pt-36 pb-12 lg:pb-16"}>
+          <Container className={full || film ? "pt-40 pb-14 lg:pb-20" : "pt-36 pb-12 lg:pb-16"}>
             <Drift by={-34} to={0} className="max-w-2xl">
               {/* On narrow screens the light on the floor runs behind the text, so a shade travels with it. */}
               <div
@@ -75,8 +79,9 @@ export function PageHero({ title, lead, actions, picture = "aisle", stage, size 
         </div>
         {/* Room for the camera to travel down to the floor before the next section slides over it. */}
         {full && <div className="h-[60svh] motion-reduce:hidden" />}
-        <div className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-linear-to-t from-jet to-transparent" />
+        {!film && <div className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-linear-to-t from-jet to-transparent" />}
       </div>
+      {children}
     </section>
   );
 }

@@ -284,6 +284,13 @@ html[data-turn="grow"] {
   }
 }
 
+/* Text in step with a film: --away is where the film is, --at the scene it belongs to. Without a film it simply stands there. */
+@utility scene-text {
+  --off: calc(var(--away, var(--at)) - var(--at));
+  opacity: clamp(0, calc(2.3 - 5 * max(var(--off), -1 * var(--off))), 1);
+  translate: 0 calc(var(--off) * -4rem);
+}
+
 /* The laser datum: a levelling line with measured graduations. */
 @utility datum {
   height: 9px;

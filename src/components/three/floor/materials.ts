@@ -137,46 +137,151 @@ function material(
   });
 }
 
-/** Sawn and broken concrete. Both share one shader and differ in their picture. */
-export function concreteMaterial(options: Options, colour: Texture, detail: Texture, side: boolean) {
+/**
+ * A layer that is still being poured ends in a rounded front, a quarter ellipse from the crown down to
+ * the foot. Follows the line of sight to it, through the top or a side of the layer, and turns the
+ * normal to match. Returns how fresh the place is, 1 at the front and 0 where all is calm, how steep
+ * the front is there, 0 on its crown and 1 at its foot, and how much of the bend falls into one pixel,
+ * as extra roughness. Without that, far fronts would break into pearls.
+ */
+const pour = /* glsl */ `
+  /** How far the pour has come. Over 8 it is done. */
+  uniform float uFront;
+  uniform sampler2D uResin;
+  vec3 pour( inout vec3 p, inout vec3 g, vec3 v, float cut, float crown, float tall ) {
+    float reach = mix( 0.008, 0.035 + tall * 1.1, uWild );
+    float fall = max( v.y, 0.04 );
+    vec2 way = heading( p.xz );
+    // Everything is counted from where the line of sight meets the plane of the finished top.
+    float s0 = clamp( crown - p.y, 0.0, tall );
+    float q0 = 1.0 - behind( p.xz, uFront ) / reach;
+    float pixel = ( abs( dot( dFdx( vWorld.xz ), way ) ) + abs( dot( dFdy( vWorld.xz ), way ) ) ) / reach;
+    float bend = min( pixel * 0.3, 0.3 ) * smoothstep( - pixel, 0.4, q0 );
+    float deep = 1.0 - s0 / tall;
+    float steep = 0.0;
+    if ( q0 > 0.0 && q0 * q0 + deep * deep > 1.0 ) {
+      float run = - dot( v.xz, way ) / ( fall * reach );
+      float q = q0 - run * s0;
+      float s = s0;
+      vec2 at = p.xz;
+      // The front winds, so look again from wherever the line of sight has got to.
+      for ( int i = 0; i < LOOKS; i ++ ) {
+        float a = run * run + 1.0 / ( tall * tall );
+        float b = q * run - 1.0 / tall;
+        float d = b * b - a * q * q;
+        if ( d < 0.0 ) discard;
+        s = ( - b - sqrt( d ) ) / a;
+        at = p.xz - v.xz * ( ( s - s0 ) / fall );
+        way = heading( at );
+        run = - dot( v.xz, way ) / ( fall * reach );
+        q = 1.0 - behind( at, uFront ) / reach - run * s;
+      }
+      // Past the foot or the outline there is nothing left to hit.
+      if ( s < s0 || s > tall || inset( at / uLayer.w, cut ) < -0.003 ) discard;
+      p -= v * ( ( s - s0 ) / fall );
+      steep = clamp( q + run * s, 0.0, 1.0 );
+      g = normalize( vec3( way.x * steep / reach, ( 1.0 - s / tall ) / tall, way.y * steep / reach ) );
+    }
+    // The liquid still rocks behind its front.
+    float rest = max( - q0 * reach, 0.0 );
+    float fresh = exp( - rest * 2.4 );
+    vec2 rock = ( texture2D( uResin, p.xz * 0.62 - way * uFront * 0.16 ).rg - 0.5 ) * 0.062 + way * sin( rest * 19.0 ) * 0.006;
+    g = normalize( g + vec3( rock.x, 0.0, rock.y ) * fresh * smoothstep( 0.0, 0.2, rest ) * uWild );
+    return vec3( fresh, steep, bend );
+  }
+`;
+
+/** Sawn and broken concrete. Both share one shader and differ in their picture. With a front it can be cast. */
+export function concreteMaterial(options: Options, surfaces: Surfaces, side: boolean, front?: IUniform<number>) {
+  const picture = side
+    ? { uColour: { value: surfaces.sides }, uDetail: { value: surfaces.sidesDetail } }
+    : { uColour: { value: surfaces.top }, uDetail: { value: surfaces.topDetail } };
+  const cast = front && {
+    uFront: front,
+    uResin: { value: surfaces.resin },
+    uOpen: { value: surfaces.polished },
+    uGrit: { value: surfaces.topDetail },
+  };
   return material(
     /* glsl */ `
+    #ifdef CAST
+      #define LOOKS 5
+      ${pour}
+      uniform sampler2D uOpen;
+      uniform sampler2D uGrit;
+    #endif
     uniform sampler2D uColour;
     uniform sampler2D uDetail;
     varying vec2 vUv;
     void main() {
+      vec3 g = normalize( vNormal );
+      vec3 p = vWorld;
+      vec3 v = normalize( cameraPosition - p );
       vec3 base = texture2D( uColour, vUv ).rgb;
       base *= 0.62 + 0.55 * dot( base, vec3( 0.333 ) );
       vec2 slope = texture2D( uDetail, vUv ).rg * 2.0 - 1.0;
-      vec3 g = normalize( vNormal );
       #ifdef SIDE
         vec3 along = normalize( vec3( g.z, 1e-4, -g.x ) );
         vec3 n = normalize( along * slope.x + vec3( 0.0, slope.y, 0.0 ) + g * sqrt( max( 1.0 - dot( slope, slope ), 0.02 ) ) );
       #else
         vec3 n = normalize( vec3( slope.x, 1.0, -slope.y ) );
       #endif
-      vec3 colour = base * received( vWorld, n );
+      float wet = 0.0;
+      float whole = 1.0;
+      #ifdef CAST
+        if ( uFront < 8.0 ) {
+          vec3 h = g;
+          vec3 poured = pour( p, h, v, uLayer.x, uLayer.y + uLayer.z, uLayer.z );
+          wet = poured.x;
+          if ( poured.y > 0.0 ) {
+            whole = 0.0;
+            // The front of fresh concrete, stones and all, wrapped from three sides.
+            vec3 side = pow( abs( h ), vec3( 4.0 ) );
+            side /= side.x + side.y + side.z;
+            vec3 q = p / ( 2.0 * HALF.x ) + 0.5;
+            vec2 flat_ = ( p.xz + HALF ) / ( 2.0 * HALF );
+            base = texture2D( uOpen, flat_ ).rgb * side.y + texture2D( uOpen, q.xy ).rgb * side.z + texture2D( uOpen, q.zy ).rgb * side.x;
+            base *= 0.62 + 0.55 * base.g;
+            slope = ( texture2D( uGrit, flat_ ).rg * side.y + texture2D( uGrit, q.xy ).rg * side.z + texture2D( uGrit, q.zy ).rg * side.x ) * 3.2 - 1.6;
+            // Fresh concrete slumps in lumps.
+            vec2 lumps = texture2D( uResin, flat_ * 1.7 ).rg * side.y + texture2D( uResin, q.xy * 1.7 ).rg * side.z + texture2D( uResin, q.zy * 1.7 ).rg * side.x - 0.5;
+            slope += lumps * 1.5 * smoothstep( 0.0, 0.3, poured.y );
+            vec3 across = vec3( COURSE.y, 0.0, -COURSE.x );
+            n = normalize( h + across * slope.x + cross( h, across ) * slope.y );
+          } else {
+            n = normalize( n + h - g );
+          }
+        }
+      #endif
+      vec3 colour = base * ( 1.0 - 0.42 * wet ) * received( p, n );
+      if ( wet > 0.0 ) {
+        vec3 r = reflect( -v, n );
+        float facing = max( dot( n, v ), 0.0 );
+        colour += seen( p, r, 0.42, facing ) * between( p, r, 0.42 ).x * fresnel( 0.04, facing ) * wet;
+      }
       // The slab stands on a dark floor, so its foot loses light.
       #ifdef SIDE
-        colour *= 0.55 + 0.45 * smoothstep( -0.02, 0.26, vWorld.y - uLayer.y );
+        colour *= 0.55 + 0.45 * smoothstep( -0.02, 0.26, p.y - uLayer.y );
       #endif
-      vec2 at = vWorld.xz / uLayer.w;
-      float corner = smoothstep( 0.02, 0.10, ( HALF.x + HALF.y - uLayer.x - at.x - at.y ) * 0.70711 );
-      colour = colour * uDim + picked( at, uLayer.x, uLayer.y + uLayer.z - vWorld.y, 0.0016, dot( g, normalize( cameraPosition - vWorld ) ) ) * corner;
+      vec2 at = p.xz / uLayer.w;
+      float corner = smoothstep( 0.02, 0.10, ( HALF.x + HALF.y - uLayer.x - at.x - at.y ) * 0.70711 ) * whole;
+      colour = colour * uDim + picked( at, uLayer.x, uLayer.y + uLayer.z - p.y, 0.0016, dot( g, v ) ) * corner;
       gl_FragColor = vec4( colour, 1.0 );
       ${expose}
     }`,
     options,
-    { uColour: { value: colour }, uDetail: { value: detail } },
-    { defines: { USE_UV: "", ...(side ? { SIDE: "" } : {}) } },
+    { ...picture, ...cast },
+    { defines: { USE_UV: "", ...(side ? { SIDE: "" } : {}), ...(cast ? { CAST: "" } : {}) } },
   );
 }
 
-/** Drawn steel wire. */
-export function steelMaterial(options: Options) {
+/** Drawn steel wire. It shows once the concrete that holds it has arrived. */
+export function steelMaterial(options: Options, front: IUniform<number>) {
   return material(
     /* glsl */ `
+    uniform float uFront;
     void main() {
+      if ( uFront < 8.0 && behind( vWorld.xz, uFront ) < 0.3 ) discard;
       vec3 n = normalize( vNormal );
       vec3 v = normalize( cameraPosition - vWorld );
       vec3 r = reflect( -v, n );
@@ -186,7 +291,7 @@ export function steelMaterial(options: Options) {
       ${expose}
     }`,
     options,
-    {},
+    { uFront: front },
   );
 }
 
@@ -234,6 +339,8 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
   };
   const made = material(
     /* glsl */ `
+    #define LOOKS 2
+    ${pour}
     uniform vec3 uBody;
     uniform float uDensity;
     uniform float uRough;
@@ -247,9 +354,6 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
     uniform vec4 uShape;
     /** The slab under it: corner cut and height of its top. */
     uniform vec2 uBelow;
-    /** How far the pour has come. Over 8 it is done. */
-    uniform float uFront;
-    uniform sampler2D uResin;
     uniform sampler2D uLayers;
     uniform sampler2D uSkin;
     uniform sampler2D uOpen;
@@ -302,51 +406,12 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       return mix( vec3( 0.0035, 0.0040, 0.0050 ) * uPower, stone * received( vec3( q.x, uBelow.y, q.y ), vec3( 0.0, 1.0, 0.0 ) ) * 0.62, on );
     }
 
-    /**
-     * A sheet that is still being poured ends in a rounded front, a quarter ellipse from the crown
-     * down to the slab. Follows the line of sight to it, through the top or a side of the sheet, and
-     * turns the normal to match. Returns how fresh the place is, 1 at the front and 0 where all is calm,
-     * how steep the front is there, 0 on its crown and 1 at its foot, and how much of the bend falls
-     * into one pixel, as extra roughness. Without that, far fronts would break into pearls.
-     */
-    vec3 pour( inout vec3 p, inout vec3 g, vec3 v ) {
-      float tall = uShape.z;
-      float reach = mix( 0.008, 0.035 + tall * 1.1, uWild );
-      float fall = max( v.y, 0.04 );
-      vec2 way = heading( p.xz );
-      // Everything is counted from where the line of sight meets the plane of the finished top.
-      float s0 = clamp( uLayer.y + uShape.y + tall - p.y, 0.0, tall );
-      float q0 = 1.0 - behind( p.xz, uFront ) / reach;
-      float pixel = ( abs( dot( dFdx( vWorld.xz ), way ) ) + abs( dot( dFdy( vWorld.xz ), way ) ) ) / reach;
-      float bend = min( pixel * 0.3, 0.3 ) * smoothstep( - pixel, 0.4, q0 );
-      float run = - dot( v.xz, way ) / ( fall * reach );
-      float deep = 1.0 - s0 / tall;
-      float steep = 0.0;
-      if ( q0 > 0.0 && q0 * q0 + deep * deep > 1.0 ) {
-        float q = q0 - run * s0;
-        float a = run * run + 1.0 / ( tall * tall );
-        float b = q * run - 1.0 / tall;
-        float d = b * b - a * q * q;
-        float s = ( - b - sqrt( max( d, 0.0 ) ) ) / a;
-        if ( d < 0.0 || s < s0 || s > tall ) discard;
-        p -= v * ( ( s - s0 ) / fall );
-        steep = clamp( q + run * s, 0.0, 1.0 );
-        g = normalize( vec3( way.x * steep / reach, ( 1.0 - s / tall ) / tall, way.y * steep / reach ) );
-      }
-      // The liquid still rocks behind its front.
-      float rest = max( - q0 * reach, 0.0 );
-      float fresh = exp( - rest * 2.4 );
-      vec2 rock = ( texture2D( uResin, p.xz * 0.62 - way * uFront * 0.16 ).rg - 0.5 ) * 0.062 + way * sin( rest * 19.0 ) * 0.006;
-      g = normalize( g + vec3( rock.x, 0.0, rock.y ) * fresh * smoothstep( 0.0, 0.2, rest ) * uWild );
-      return vec3( fresh, steep, bend );
-    }
-
     void main() {
       vec3 cut = normalize( vNormal );
       vec3 g = cut;
       vec3 p = vWorld;
       vec3 v = normalize( cameraPosition - p );
-      vec3 poured = uFront < 8.0 ? pour( p, g, v ) : vec3( 0.0 );
+      vec3 poured = uFront < 8.0 ? pour( p, g, v, uShape.x, uLayer.y + uShape.y + uShape.z, uShape.z ) : vec3( 0.0 );
       float fresh = poured.x;
       vec2 at = p.xz / uLayer.w;
       float y = p.y - uLayer.y;
@@ -498,13 +563,15 @@ export function quartzMaterial(options: Options, foot: number) {
 }
 
 /** Dark polished floor under the model. It mirrors the hall lights and everything that stands or floats above it. */
-export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { rows: Vector4; scale: number }) {
+export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { rows: Vector4; scale: number }, front: IUniform<number>) {
   return material(
     /* glsl */ `
     uniform sampler2D uSides;
     uniform vec4 uRows;
     uniform float uScale;
     uniform sampler2D uResin;
+    /** How far the slab has been cast. */
+    uniform float uFront;
     void main() {
       vec3 p = vWorld;
       vec3 v = normalize( cameraPosition - p );
@@ -542,6 +609,7 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
       float hit = enter > -0.02 ? smoothstep( -blur * 0.4, blur, leave - enter ) : 0.0;
       if ( hit > 0.0 ) {
         vec3 q = p + r * max( enter, 0.0 );
+        hit *= arrived( q.xz, uFront, 0.12 + blur );
         // Corners soften with distance too, so each face fades into the next.
         float broken = smoothstep( -blur * 1.6, blur * 1.6, gap );
         vec3 out_ = turn > 0.0 ? vec3( -sign( r.x ), 0.0, 0.0 ) : vec3( 0.0, 0.0, -sign( r.z ) );
@@ -568,6 +636,7 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
       uRows: { value: atlas.rows },
       uScale: { value: atlas.scale },
       uResin: { value: surfaces.resin },
+      uFront: front,
     },
   );
 }
