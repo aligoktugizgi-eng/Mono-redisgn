@@ -49,11 +49,11 @@ export const surfaceFiles = (size: string) => ({
 });
 
 /** How much of the front corner is cut away, so every layer shows a step. Matches assets/floor/model.py. */
-const cuts: Record<PartId, number> = { topcoat: 1.5, coating: 1, primer: 0.8, base: 0.5, underlay: 0.22 };
+export const cuts: Record<PartId, number> = { topcoat: 1.5, coating: 1, primer: 0.8, base: 0.5, underlay: 0.22 };
 /** Heights the parts were built at. Systems stretch them. */
 const talls: Record<PartId, number> = { topcoat: 0.045, coating: 0.15, primer: 0.03, base: 0.44, underlay: 0.014 };
 /** The three pours of the coating: corner cut, foot, height. Then the top: -1 is open quartz, 1 takes the highlight. */
-const pours = [
+export const pours = [
   [1, 0, 0.036, 0],
   [1.14, 0.034, 0.042, -1],
   [1.28, 0.074, 0.076, 1],

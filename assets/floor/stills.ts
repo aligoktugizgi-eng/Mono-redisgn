@@ -10,6 +10,7 @@ import { Story } from "@/components/three/floor/story";
 import { systems } from "@/components/three/floor/systems";
 import { Lens } from "@/components/three/lens";
 import { stars, type SystemId } from "@/lib/floor-systems";
+import { corners, draw, FOV, sheets, spreadOf, type SheetName } from "./drawing";
 
 const panel = new Color("#0a0a0a");
 const gl = new WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
@@ -53,6 +54,27 @@ function film(name: SystemId | "range", scene: number) {
   story.step(0);
   story.draw();
   story.dispose();
+}
+
+/** The coating with its layers apart, from where drawing.ts draws it. */
+function apart(name: SheetName) {
+  const sheet = sheets[name];
+  const { az, pol, dist, x, y, z } = sheet.view;
+  floor.dress("coating", (target, values) => Object.assign(target, values));
+  for (const part of Object.values(floor.parts)) part.hover = spreadOf(part.id, sheet);
+  floor.arrange(1);
+  for (const part of Object.values(floor.parts)) part.hover = 0;
+  floor.shared.uRig.value.set(Math.cos(az), Math.sin(az));
+  camera.fov = FOV;
+  camera.zoom = 1;
+  camera.aspect = innerWidth / innerHeight;
+  camera.position.setFromSphericalCoords(dist, pol, az).add(new Vector3(x, y, z));
+  camera.lookAt(x, y, z);
+  camera.updateProjectionMatrix();
+  const open = new Lens(gl, { page: new Color("#050505"), taps: 40, reach: 5, fall: [0.95, 2] });
+  open.setSize(innerWidth * devicePixelRatio, innerHeight * devicePixelRatio);
+  open.render(scene, camera, { distance: dist - 0.75, aperture: 0.006 }, 0);
+  open.dispose();
 }
 
 /** The floor of the hall with nothing on it, for the call to action at the end of every page. */
@@ -102,4 +124,4 @@ function sample(system: SystemId, row: number) {
   lens.render(scene, camera, { distance: 1.3, aperture: 0 }, 0);
 }
 
-Object.assign(window, { still, film, hall, sample, floor, camera, Director, systems });
+Object.assign(window, { still, film, apart, draw, corners, hall, sample, floor, camera, Director, systems });

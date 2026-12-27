@@ -1,21 +1,33 @@
 "use client";
 
-import Image from "next/image";
-import { useRef, type PointerEvent } from "react";
+import clsx from "clsx";
+import { useRef, type PointerEvent, type ReactNode } from "react";
 import { gsap, motionOk, useGSAP } from "@/lib/gsap";
 
-interface CompareProps {
-  /** Two pictures in /images, taken from the same place. */
+export interface CompareLabels {
   before: string;
   after: string;
-  labels: { before: string; after: string; compare: string };
+  compare: string;
+}
+
+interface CompareProps {
+  /** Two pictures taken from the same place. */
+  before: ReactNode;
+  after: ReactNode;
+  labels: CompareLabels;
+  /** What stands on both of them. */
+  children?: ReactNode;
+  /** Where the picture stands in the window when the line sets off by itself, and how many seconds it waits then. */
+  start?: string;
+  wait?: number;
+  className?: string;
 }
 
 /**
  * One floor in two states. Visitors draw the line between them across the picture, by mouse, by touch or with the arrow
  * keys. Reading direction decides which side is earlier.
  */
-export function Compare({ before, after, labels }: CompareProps) {
+export function Compare({ before, after, labels, children, start = "clamp(top 45%)", wait = 0, className = "h-[min(86svh,56rem)]" }: CompareProps) {
   const frame = useRef<HTMLDivElement>(null);
   const range = useRef<HTMLInputElement>(null);
   /** Where a finger or the mouse went down, until it is let go. */
@@ -30,7 +42,7 @@ export function Compare({ before, after, labels }: CompareProps) {
         gsap.fromTo(
           frame.current,
           { "--cut": "100%" },
-          { "--cut": "50%", duration: 2.2, ease: "power3.inOut", scrollTrigger: { trigger: frame.current, start: "clamp(top 45%)", once: true } },
+          { "--cut": "50%", duration: 2.2, delay: wait, ease: "power3.inOut", scrollTrigger: { trigger: frame.current, start, once: true } },
         );
       });
     },
@@ -71,12 +83,11 @@ export function Compare({ before, after, labels }: CompareProps) {
       onPointerCancel={() => {
         grip.current = null;
       }}
-      className="group/compare relative isolate h-[min(86svh,56rem)] cursor-ew-resize touch-pan-y overflow-hidden select-none"
+      className={clsx("group/compare relative isolate cursor-ew-resize touch-pan-y overflow-hidden select-none", className)}
     >
-      <Image src={`/images/${before}.webp`} alt="" fill sizes="(orientation: portrait) 180vw, 100vw" draggable={false} className="object-cover" />
-      <div className="absolute inset-0 [clip-path:inset(0_0_0_var(--cut))] rtl:[clip-path:inset(0_var(--cut)_0_0)]">
-        <Image src={`/images/${after}.webp`} alt="" fill sizes="(orientation: portrait) 180vw, 100vw" draggable={false} className="object-cover" />
-      </div>
+      {before}
+      <div className="absolute inset-0 [clip-path:inset(0_0_0_var(--cut))] rtl:[clip-path:inset(0_var(--cut)_0_0)]">{after}</div>
+      {children}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-jet/80 to-transparent" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-(--cut) w-px bg-soft/80">
         <span className="absolute top-1/2 left-1/2 grid h-14 w-9 -translate-1/2 place-items-center rounded-cut bg-soft text-jet transition-[scale] duration-300 ease-level group-active/compare:scale-90 group-has-focus-visible/compare:outline-2 group-has-focus-visible/compare:outline-offset-4 group-has-focus-visible/compare:outline-soft">

@@ -5,18 +5,26 @@ interface MonoDizaynText {
   title: string;
   lead: string;
   start: string;
+  drawing: { title: string; text: string; before: string; after: string; compare: string };
   process: { title: string; text: string; steps: Entry[] };
   analysis: { title: string; text: string; points: Entry[] };
   decisions: { title: string; text: string; label: string; items: [title: string, text: string, links: ExpertiseKey[]][] };
   next: { title: string; items: [key: ExpertiseKey, text: string][] };
 }
 
-/** Texts of /mono-dizayn/ on monoblok.com.tr. */
+/** Texts of /mono-dizayn/ on monoblok.com.tr. Those of `drawing` are ours, and describe our own illustration. */
 export const monodizayn: Record<Locale, MonoDizaynText> = {
   tr: {
     title: "Sağlam zeminler için önce MonoDizayn",
     lead: "MonoDizayn, zeminin görünen yüzeyinden önce altında çalışan sistemi kurar: altyapı, beton, kaplama, trafik, iklim ve bakım stratejisi aynı projede birleşir.",
     start: "Çizimden zemine",
+    drawing: {
+      title: "Çizimden zemine",
+      text: "Bir kaplama sisteminin kesiti, önce kâğıtta, sonra sahada. Çizgiyi sürükleyin: bir yanda tasarlanan katmanlar, diğer yanda uygulanan zemin. Görsel temsilidir, ölçekli değildir.",
+      before: "Çizim",
+      after: "Zemin",
+      compare: "Çizimi ve uygulanan zemini karşılaştırın",
+    },
     process: {
       title: "Kalemden uygulamaya",
       text: "Planlama aşaması ne kadar doğruysa sahadaki uygulama o kadar hızlı, kontrollü ve sürdürülebilir ilerler.",
@@ -62,6 +70,13 @@ export const monodizayn: Record<Locale, MonoDizaynText> = {
     title: "Strong floors start with MonoDizayn",
     lead: "MonoDizayn builds the system working beneath the visible surface before the surface itself: substructure, concrete, coating, traffic, climate and maintenance strategy come together in one project.",
     start: "From drawing to floor",
+    drawing: {
+      title: "From drawing to floor",
+      text: "A section through a coating system, first on paper, then on site. Drag the line: on one side the layers as designed, on the other the floor as built. Illustration, not to scale.",
+      before: "Drawing",
+      after: "Floor",
+      compare: "Compare the drawing and the finished floor",
+    },
     process: {
       title: "From the pen to the application",
       text: "The more accurate the planning stage, the faster, more controlled and more sustainable the work on site.",
@@ -107,6 +122,13 @@ export const monodizayn: Record<Locale, MonoDizaynText> = {
     title: "الأرضيات القوية تبدأ بـ MonoDizayn",
     lead: "تبني MonoDizayn النظام العامل تحت السطح الظاهر قبل السطح نفسه: البنية التحتية والخرسانة والكسوة والحركة والمناخ واستراتيجية الصيانة تجتمع كلها في مشروع واحد.",
     start: "من الرسم إلى الأرضية",
+    drawing: {
+      title: "من الرسم إلى الأرضية",
+      text: "مقطع في نظام كسوة، على الورق أولاً ثم في الموقع. اسحب الخط: في جهة الطبقات كما صُمّمت، وفي الجهة الأخرى الأرضية كما نُفّذت. رسم توضيحي وليس بمقياس.",
+      before: "الرسم",
+      after: "الأرضية",
+      compare: "قارن الرسم بالأرضية المنفَّذة",
+    },
     process: {
       title: "من التصميم إلى التنفيذ",
       text: "كلما كانت مرحلة التخطيط أدق، سار التنفيذ الميداني بشكل أسرع وأكثر تحكماً واستدامة.",

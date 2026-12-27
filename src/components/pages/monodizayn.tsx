@@ -1,20 +1,24 @@
 import { PageHero } from "@/components/layout/page-hero";
 import { Reveal } from "@/components/motion/marks";
+import { Drawing } from "@/components/sections/drawing";
 import { Showcase } from "@/components/sections/showcase";
 import { Steps } from "@/components/sections/steps";
 import { ButtonLink } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
 import { PhotoCard } from "@/components/ui/photo-card";
-import { Section } from "@/components/ui/section";
+import { Container, Section } from "@/components/ui/section";
 import { monodizayn } from "@/content/monodizayn";
 import { dictionaries } from "@/lib/dictionary";
+import { floorText } from "@/lib/floor-systems";
+import { apartPicture } from "@/lib/opening-picture";
 import { expertisePhoto } from "@/lib/photos";
 import { routes, type Locale } from "@/lib/routes";
 
 const decisionPhotos = ["power-trowels", "renewed-hall", "narrow-aisle", "schmidt-hammer"];
 
 export function MonoDizaynPage({ locale }: { locale: Locale }) {
-  const { title, lead, start, process, analysis, decisions, next } = monodizayn[locale];
+  const { title, lead, start, drawing, process, analysis, decisions, next } = monodizayn[locale];
+  const floors = floorText[locale];
   const names = dictionaries[locale].routes;
   return (
     <>
@@ -23,13 +27,27 @@ export function MonoDizaynPage({ locale }: { locale: Locale }) {
         title={title}
         lead={lead}
         actions={
-          <ButtonLink href="#process" size="lg" arrow data-glide>
+          <ButtonLink href="#drawing" size="lg" arrow data-glide>
             {start}
           </ButtonLink>
         }
       />
 
-      <Section id="process" aria-labelledby="process-title">
+      <section id="drawing" aria-labelledby="drawing-title" className="pt-section">
+        <Container className="pb-8 lg:pb-6">
+          <Reveal className="grid gap-x-16 gap-y-5 lg:grid-cols-[1.2fr_1fr] lg:items-end">
+            <h2 id="drawing-title" data-reveal="lines" className="max-w-2xl text-h2">
+              {drawing.title}
+            </h2>
+            <p data-reveal className="max-w-prose text-muted">
+              {drawing.text}
+            </p>
+          </Reveal>
+        </Container>
+        <Drawing floor={apartPicture()} names={floors.systems.coating.layers.map(({ name }) => name)} list={floors.list} labels={drawing} />
+      </section>
+
+      <Section aria-labelledby="process-title">
         <Reveal className="mb-10 max-w-3xl lg:mb-14">
           <h2 id="process-title" data-reveal="lines" className="text-h2">
             {process.title}

@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import Image from "next/image";
 import { Reveal } from "@/components/motion/marks";
 import { Compare } from "@/components/sections/compare";
 import { Gallery } from "@/components/sections/gallery";
@@ -30,6 +31,8 @@ const statementPhoto: Partial<Record<ExpertiseKey, string>> = {
 
 /** The floor these two services find. Both leave the same one behind. */
 const found: Partial<Record<ExpertiseKey, string>> = { levelling: "floor-uneven", maintenance: "floor-worn" };
+
+const floor = (picture: string) => <Image src={`/images/${picture}.webp`} alt="" fill sizes="(orientation: portrait) 180vw, 100vw" draggable={false} className="object-cover" />;
 
 /** One column for each product line, or two rows for five of them. */
 const productColumns: Record<number, string> = { 1: "", 2: "md:grid-cols-2", 3: "md:grid-cols-3", 5: "md:grid-cols-6 md:*:col-span-2 md:*:nth-[-n+2]:col-span-3" };
@@ -104,7 +107,7 @@ export function ExpertiseDetails({ locale, id }: { locale: Locale; id: Expertise
               </p>
             </Reveal>
           </Container>
-          <Compare before={found[id]!} after="floor-renewed" labels={pair} />
+          <Compare before={floor(found[id]!)} after={floor("floor-renewed")} labels={pair} />
         </section>
       )}
 

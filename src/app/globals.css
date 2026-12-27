@@ -413,6 +413,67 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
   }
 }
 
+/* The two pictures in drawing.tsx: a sheet as large as its frame allows. They fade out before they reach its edge. */
+.sheet {
+  --shape: 16 / 9;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100cqw, 100cqh * var(--shape));
+  aspect-ratio: var(--shape);
+  translate: -50% -50%;
+  @media (orientation: portrait) {
+    --shape: 4 / 5;
+  }
+}
+/* The names of its layers: a list under it, and beside it where there is room. There, a line runs to each layer. */
+.drawing-names {
+  display: grid;
+  gap: 0.75rem 2rem;
+  max-width: var(--container-page);
+  margin-inline: auto;
+  padding: 1.5rem var(--spacing-gutter) 0;
+  & > li {
+    display: flex;
+    gap: 0.75rem;
+  }
+  @media (min-width: 34rem) {
+    grid-template-columns: 1fr 1fr;
+  }
+  @media (orientation: landscape) and (min-width: 64rem) {
+    --across: min(100cqw, 100cqh * 16 / 9);
+    container-type: size;
+    display: block;
+    position: absolute;
+    inset: 0;
+    max-width: none;
+    padding: 0;
+    pointer-events: none;
+    & > li {
+      position: absolute;
+      top: calc(50% + (var(--wide-y) / 100 - 0.5) * var(--across) * 9 / 16);
+      inset-inline-start: var(--spacing-edge);
+      width: calc(50% + (var(--wide-x) / 100 - 0.487) * var(--across) - var(--spacing-edge));
+      align-items: center;
+      gap: 1.25rem;
+      translate: 0 -50%;
+      /* The line and the dot at its end. */
+      &::after {
+        content: "";
+        flex: 1;
+        height: 5px;
+        background:
+          radial-gradient(circle closest-side, var(--color-soft) 92%, transparent) var(--end) 50% / 5px 5px no-repeat,
+          linear-gradient(var(--color-control), var(--color-control)) 50% 50% / 100% 1px no-repeat;
+        --end: 100%;
+      }
+      &:dir(rtl)::after {
+        --end: 0%;
+      }
+    }
+  }
+}
+
 /* Both menus are laid over the page like a slab: from the top down, the front edge lit. Then their rows rise, one
    after another. The phone menu is a native dialog, so this has to work without scripts. */
 @layer components {
