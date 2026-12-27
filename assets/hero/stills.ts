@@ -2,6 +2,7 @@
 import { CustomToneMapping, WebGLRenderer } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { Dock } from "@/components/three/hero/dock";
 import { exposure, Hall } from "@/components/three/hero/hall";
 
 const gl = new WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
@@ -12,12 +13,14 @@ gl.toneMappingExposure = exposure;
 document.body.append(gl.domElement);
 
 const model = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/models/aisle.glb");
-const hall = new Hall(gl, model.scene, "high");
+const films = { aisle: new Hall(gl, model.scene, "high"), dock: new Dock(gl, model.scene, "high") };
 
-/** The moment the live scene starts from. */
-function still() {
-  hall.resize(innerHeight > innerWidth, innerWidth, innerHeight, devicePixelRatio);
-  hall.draw();
+/** The moment a live scene starts from, or how it stands after some seconds. */
+function still(name: keyof typeof films, seconds = 0) {
+  const film = films[name];
+  film.resize(innerHeight > innerWidth, innerWidth, innerHeight, devicePixelRatio);
+  for (let i = 0; i < seconds * 30; i++) film.step(1 / 30);
+  film.draw();
 }
 
-Object.assign(window, { still, hall });
+Object.assign(window, { still });

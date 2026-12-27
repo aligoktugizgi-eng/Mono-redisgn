@@ -1,17 +1,21 @@
 import { getImageProps } from "next/image";
 import { systemIds, type SystemId } from "./floor-systems";
 
+/** The hall: down the aisle, and at the dock door, before and after it opens. */
+const halls = ["aisle", "dock", "dock-open"] as const;
 /** "range" shows all systems in one film. */
-export type OpeningPicture = "aisle" | "range" | SystemId;
+export type OpeningPicture = (typeof halls)[number] | "range" | SystemId;
 
 type Sizes = Record<"wide" | "tall", readonly [number, number]>;
 
 /** Pixels in the files, rendered by assets/hero and assets/floor. */
-const aisle: Sizes = { wide: [1920, 1080], tall: [960, 1440] };
+const hall: Sizes = { wide: [1920, 1080], tall: [960, 1440] };
 const system: Sizes = { wide: [2400, 1400], tall: [1200, 2000] };
 const scene: Sizes = { wide: [1600, 933], tall: [800, 1333] };
 
-function framed(name: string, sizes: Sizes, priority: boolean) {
+export type Framing = Record<"wide" | "tall", ReturnType<typeof getImageProps>["props"]>;
+
+function framed(name: string, sizes: Sizes, priority: boolean): Framing {
   const crop = (shape: keyof Sizes) => {
     const [width, height] = sizes[shape];
     return getImageProps({ alt: "", sizes: "100vw", priority, src: `/images/${name}-${shape}.webp`, width, height }).props;
@@ -20,7 +24,7 @@ function framed(name: string, sizes: Sizes, priority: boolean) {
 }
 
 /** The picture at the top of a page, framed separately for wide and for upright screens. */
-export const openingPicture = (name: OpeningPicture) => framed(name, name === "aisle" ? aisle : system, true);
+export const openingPicture = (name: OpeningPicture) => framed(name, halls.some((one) => one === name) ? hall : system, true);
 
 /** The pictures that follow it in a film, counted from 1. In the film of all systems, these are the ones their pages open with. */
 export const scenePicture = (film: SystemId | "range", at: number) =>

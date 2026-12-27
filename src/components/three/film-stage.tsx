@@ -10,13 +10,15 @@ interface FilmStageProps {
   children: (film: FilmProps) => ReactNode;
   /** The film in pictures. Takes over where it cannot run live, and until it does for whoever is already further down. */
   still?: ReactNode;
+  /** The last picture of a film that plays by itself. Takes over where it cannot run live. */
+  end?: ReactNode;
 }
 
 /**
  * Live 3D layer over the opening picture of a page. Nothing is downloaded until the page has
  * finished loading, and it is absolutely placed, so it cannot shift the layout.
  */
-export function FilmStage({ children, still }: FilmStageProps) {
+export function FilmStage({ children, still, end }: FilmStageProps) {
   /** Undefined until it has been decided. */
   const [quality, setQuality] = useState<Quality | null>();
   const [flip, setFlip] = useState(false);
@@ -68,6 +70,7 @@ export function FilmStage({ children, still }: FilmStageProps) {
   return (
     <>
       {(quality === null || (midway && !covered)) && still}
+      {quality === null && end}
       {quality && (
         <div
           aria-hidden="true"

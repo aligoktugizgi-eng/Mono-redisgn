@@ -16,3 +16,4 @@ node assets/hero/render-stills.mjs
 
 Only the racks and goods come from Blender. Haze, lamps, floor, laser and dust are worked out live in
 `src/components/three/hero/materials.ts`. If you move or change a lamp or the door, update `lamps` and `door` there.
+The end wall on the contact page, its door and the yard outside are drawn there too, and cut the baked aisle short.

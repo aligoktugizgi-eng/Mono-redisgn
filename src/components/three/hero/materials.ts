@@ -23,6 +23,8 @@ const quiet = (color: Color, power: number) => {
 /** The lights of the aisle, in metres, as in assets/hero/scene.py. */
 export const lamps = { count: 12, first: 1.2, gap: 5.6, height: 13.6, width: 0.3, length: 4.2, light: quiet(new Color(0.62, 0.82, 1), 95) };
 export const door = { distance: 72.8, height: 4.2, width: 1.7, light: quiet(new Color(0.45, 0.72, 1), 2.2) };
+/** The hall as it ends on the contact page: the racks stop at a post, and across a gap is a wall with the dock door. */
+export const dock = { distance: 19.1, racks: 12.56, lamps: 3, height: 3.7, width: 2.8, light: quiet(new Color(0.58, 0.8, 1), 2.6) };
 
 /** Shared by everything in the hall, so one change reaches all of it. */
 export const createHallUniforms = () => ({
@@ -38,6 +40,9 @@ export const createHallUniforms = () => ({
   /** 1 while the mirror image for the floor is drawn. */
   uMirrored: { value: 0 },
   uTime: { value: 0 },
+  /** Dock door: where its wall stands, half its width, how far up it is, and the daylight behind it. */
+  uGate: { value: new Vector3(-dock.distance, dock.width / 2, 0) },
+  uDay: { value: dock.light },
 });
 export type HallUniforms = ReturnType<typeof createHallUniforms>;
 
@@ -92,6 +97,48 @@ const hall = /* glsl */ `
     return mean * distance( from, to );
   }
 
+  #ifdef DOCK
+    uniform vec3 uGate;
+    uniform vec3 uDay;
+    vec3 upright( vec3 at ) { return vec3( at.x, abs( at.y ), at.z ); }
+
+    /** Daylight that falls on a surface, from three patches of the opening. */
+    vec3 daylight( vec3 at, vec3 normal ) {
+      float sum = 0.0;
+      for ( int i = 0; i < 3; i ++ ) {
+        vec3 to = vec3( 0.0, uGate.z * ( float( i ) + 0.5 ) / 3.0, uGate.x ) - at;
+        float d = dot( to, to ) + 0.4;
+        sum += max( dot( to, normal ), 0.0 ) * max( - to.z, 0.0 ) / ( d * d );
+      }
+      return uDay * sum * uGate.y * uGate.z / 1.5;
+    }
+
+    /** The opening as a surface mirrors it, softer the rougher and the further away it is. */
+    vec3 shine( vec3 at, vec3 way, vec3 normal, float rough ) {
+      vec3 on = reflect( way, normal );
+      if ( on.z > - 0.02 ) return vec3( 0.0 );
+      float far = ( uGate.x - at.z ) / on.z;
+      vec2 hit = at.xy + on.xy * far;
+      float soft = rough * far + 0.02;
+      vec2 inside = vec2( uGate.y - abs( hit.x ), uGate.z * 0.5 - abs( hit.y - uGate.z * 0.5 ) );
+      vec2 share = smoothstep( - soft, soft, inside ) * min( vec2( uGate.y, uGate.z * 0.5 ) / soft, 1.0 );
+      return uDay * share.x * share.y * ( 0.04 + 0.96 * pow( 1.0 - max( dot( on, normal ), 0.0 ), 5.0 ) );
+    }
+
+    /** Light the opening sends into the air between two points. The sum along a straight path is exact for a small patch. */
+    float glow( vec3 from, vec3 to ) {
+      vec3 v = to - from;
+      vec3 q = from - vec3( 0.0, uGate.z * 0.5, uGate.x );
+      float a = dot( v, v );
+      float b = dot( q, v );
+      float c = dot( q, q ) + 0.25 + 0.25 * uGate.z * uGate.z;
+      float ends = ( q.z * ( a + b ) - v.z * ( b + c ) ) / sqrt( a + 2.0 * b + c ) - ( q.z * b - v.z * c ) / sqrt( c );
+      // Haze throws most of the light on in the direction it came from: brightest where the eye looks into it.
+      float into = max( dot( v, - q ), 0.0 ) / sqrt( a * dot( q, q ) + 1e-6 );
+      return ends * sqrt( a ) / max( a * c - b * b, 1e-5 ) * uGate.y * uGate.z * 2.0 * ( 0.35 + 2.6 * pow( into, 14.0 ) );
+    }
+  #endif
+
   /** What is left of some light on its way to the eye, and what the haze adds. */
   vec3 air( vec3 light, vec3 to ) {
     vec3 from = cameraPosition;
@@ -100,15 +147,23 @@ const hall = /* glsl */ `
     float far = max( distance( from, to ), 0.01 );
     float clear = exp( - far * uAir.y );
     float haze = airlight( from, to ) * ( 1.0 - clear ) / ( far * uAir.y ) * lit( mix( from.z, to.z, 0.4 ) );
-    return light * clear + uLampLight * uHaze * uAir.x * haze;
+    vec3 added = uLampLight * uHaze * uAir.x * haze;
+    #ifdef DOCK
+      added += uDay * uHaze * 0.0018 * glow( upright( from ), upright( to ) );
+    #endif
+    return light * clear + added;
   }
 `;
 
 const finish = /* glsl */ `if ( uMirrored < 0.5 ) { ${expose} }`;
 
+/** { DOCK: 1 } for the hall that ends at the dock door. */
+type Defines = Record<string, number>;
+
 /** Lamps and the lit doorway. */
-export function createLightMaterial(shared: HallUniforms, light: Color, follows: boolean) {
+export function createLightMaterial(shared: HallUniforms, light: Color, follows: boolean, defines: Defines = {}) {
   return new ShaderMaterial({
+    defines,
     uniforms: { ...shared, uLight: { value: light } },
     vertexShader,
     fragmentShader: /* glsl */ `
@@ -187,9 +242,10 @@ const goods = /* glsl */ `
 `;
 
 /** Light is baked into the vertices, so the racking costs one unlit draw call. */
-export function createBakedMaterial(shared: HallUniforms) {
+export function createBakedMaterial(shared: HallUniforms, defines: Defines = {}) {
   return new ShaderMaterial({
     side: DoubleSide,
+    defines,
     uniforms: { ...shared },
     vertexShader: /* glsl */ `
       attribute vec3 color;
@@ -206,6 +262,10 @@ export function createBakedMaterial(shared: HallUniforms) {
       ${hall}
       ${goods}
       void main() {
+        #ifdef DOCK
+          // The racks end here. The ceiling goes on to the wall.
+          if ( vWorld.z < ${(-dock.racks).toFixed(2)} && abs( vWorld.y ) < 13.0 ) discard;
+        #endif
         // Blender bakes no view flatter than 0.2. Far down the aisle the racks are seen flatter still, and shine.
         vec3 normal = normalize( cross( dFdx( vWorld ), dFdy( vWorld ) ) );
         float facing = abs( dot( normal, normalize( cameraPosition - vWorld ) ) );
@@ -213,6 +273,13 @@ export function createBakedMaterial(shared: HallUniforms) {
         // Stored as sqrt( light / 8 ) to keep precision in the dark tones.
         vec3 light = vLight * vLight * 8.0 + vec3( 0.72, 1.05, 1.4 ) * sheen;
         light = mix( vec3( dot( light, vec3( 0.2126, 0.7152, 0.0722 ) ) ), light, ${KEEP} ) * lit( vWorld.z );
+        #ifdef DOCK
+          vec3 at = upright( vWorld );
+          vec3 up = vec3( normal.x, uMirrored > 0.5 ? - normal.y : normal.y, normal.z );
+          vec3 from = upright( cameraPosition );
+          float steel = step( abs( vWorld.x ), 1.4 );
+          light += daylight( at, up ) * 0.045 + shine( at, normalize( at - from ), up, mix( 0.2, 0.1, steel ) ) * mix( 0.2, 0.7, steel );
+        #endif
         if ( uMirrored < 0.5 ) light *= detail( vWorld, normal );
         gl_FragColor = vec4( air( light + laserLight( vWorld ) * 0.6, vWorld ), 1.0 );
         ${finish}
@@ -253,9 +320,10 @@ export function createSmear(mirror: Texture) {
   );
 }
 
-export function createFloorMaterial(shared: HallUniforms, mirror: Texture) {
+export function createFloorMaterial(shared: HallUniforms, mirror: Texture, defines: Defines = {}) {
+  const exit = defines.DOCK ? dock : door;
   return new ShaderMaterial({
-    defines: { LAMPS: lamps.count },
+    defines: { LAMPS: lamps.count, ...defines },
     uniforms: {
       ...shared,
       uMirror: { value: mirror },
@@ -264,8 +332,8 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture) {
       /** Distance of the first lamp, step to the next, half width, half length. */
       uLamps: { value: new Vector4(lamps.first, lamps.gap, lamps.width / 2, lamps.length / 2) },
       /** Distance, height, half width. */
-      uDoor: { value: new Vector3(door.distance, door.height, door.width / 2) },
-      uDoorLight: { value: door.light },
+      uDoor: { value: new Vector3(exit.distance, exit.height, exit.width / 2) },
+      uDoorLight: { value: exit.light },
       /** How uneven the surface is: broad waves of the hand, fine skin of the resin. */
       uWaves: { value: new Vector2(0.005, 0.004) },
       /** How much lighter it looks where its stones show. */
@@ -351,13 +419,15 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture) {
       float along( float s, float a, float steep ) { return 0.5 * ( s - steep * a * a ) / sqrt( s * s + a * a ); }
       float across( float s, float a ) { float u = s / a; return ( u / ( 1.0 + u * u ) + atan( u ) ) * 0.31831; }
 
-      /** A light as the facets show it. Near and far are its ends, left and right its sides where a mirror shows it best. */
-      float shown( vec2 near, vec2 far, vec2 left, vec2 right, vec3 eye, float a ) {
+      /**
+       * A light as the facets show it. Near and far are its ends, left and right its sides, and best is the facet that
+       * shows the place on it closest to where a mirror would look.
+       */
+      float shown( vec2 near, vec2 far, float left, float right, vec2 best, vec3 eye, float a ) {
         float steep = eye.z / eye.y;
-        float slice = sqrt( a * a + left.y * left.y );
-        float share = abs( along( far.y, a, steep ) - along( near.y, a, steep ) ) * abs( across( right.x, slice ) - across( left.x, slice ) );
-        vec3 facet = normalize( vec3( 0.5 * ( left.x + right.x ), 1.0, left.y ) );
-        return share * schlick( max( dot( eye, facet ), 0.0 ) );
+        float slice = sqrt( a * a + best.y * best.y );
+        float share = abs( along( far.y, a, steep ) - along( near.y, a, steep ) ) * abs( across( right, slice ) - across( left, slice ) );
+        return share * schlick( max( dot( eye, normalize( vec3( best.x, 1.0, best.y ) ) ), 0.0 ) );
       }
 
       void main() {
@@ -402,23 +472,33 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture) {
           float z = at - vWorld.z;
           float best = clamp( ceiling, z - uLamps.w, z + uLamps.w );
           vec2 x = side * uLamps.z - vWorld.x;
+          vec2 left = tilt( vec3( x.x, LAMP_HEIGHT, best ), eye ) + wave;
+          vec2 right = tilt( vec3( x.y, LAMP_HEIGHT, best ), eye ) + wave;
           light += lit( at ) * exp( - uAir.y * length( vec2( z, LAMP_HEIGHT ) ) ) * shown(
             tilt( vec3( - vWorld.x, LAMP_HEIGHT, z + uLamps.w ), eye ) + wave,
             tilt( vec3( - vWorld.x, LAMP_HEIGHT, z - uLamps.w ), eye ) + wave,
-            tilt( vec3( x.x, LAMP_HEIGHT, best ), eye ) + wave,
-            tilt( vec3( x.y, LAMP_HEIGHT, best ), eye ) + wave, eye, a );
+            left.x, right.x, vec2( 0.5 * ( left.x + right.x ), left.y ), eye, a );
         }
         float best = clamp( level, 0.0, uDoor.y );
         vec2 x = side * uDoor.z - vWorld.x;
+        float beside = clamp( view.x * wall / view.z, x.x, x.y );
         float portal = exp( uAir.y * wall ) * shown(
-          tilt( vec3( - vWorld.x, 0.0, wall ), eye ) + wave,
-          tilt( vec3( - vWorld.x, uDoor.y, wall ), eye ) + wave,
-          tilt( vec3( x.x, best, wall ), eye ) + wave,
-          tilt( vec3( x.y, best, wall ), eye ) + wave, eye, a );
+          tilt( vec3( beside, 0.0, wall ), eye ) + wave,
+          tilt( vec3( beside, uDoor.y, wall ), eye ) + wave,
+          tilt( vec3( x.x, best, wall ), eye ).x + wave.x,
+          tilt( vec3( x.y, best, wall ), eye ).x + wave.x,
+          tilt( vec3( beside, best, wall ), eye ) + wave, eye, a );
+        #ifdef DOCK
+          // Low down, a mirror shows the yard and not the sky.
+          portal *= mix( 0.3, 1.0, smoothstep( 0.2, 1.9, level ) ) * 0.62;
+        #endif
         // Seen very flat, facets hide behind each other.
         float open = 2.0 / ( 1.0 + sqrt( 1.0 + a * a * ( 1.0 / ( eye.y * eye.y ) - 1.0 ) ) );
 
         vec3 body = uBase * mineral * lit( vWorld.z );
+        #ifdef DOCK
+          body += uBase * mineral * daylight( vWorld, vec3( 0.0, 1.0, 0.0 ) ) * 1.6;
+        #endif
         vec3 color = body + texture2D( uMirror, gl_FragCoord.xy / uResolution ).rgb * schlick( eye.y ) + ( uLampLight * light + uDoorLight * portal ) * open + laserLight( vWorld );
         gl_FragColor = vec4( air( color, vWorld ), 1.0 );
         ${finish}
@@ -429,13 +509,14 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture) {
 /** Fine dust adrift in the light. It fills a box that travels with the camera. */
 export const dust = { x: 1.3, y: 3.4, z: 13 };
 
-export function createDust(shared: HallUniforms, count: number) {
+export function createDust(shared: HallUniforms, count: number, defines: Defines = {}) {
   const geometry = new BufferGeometry();
   const places = Float32Array.from({ length: count * 3 }, () => Math.random());
   const seeds = Float32Array.from({ length: count * 4 }, () => Math.random());
   geometry.setAttribute("position", new Float32BufferAttribute(places, 3));
   geometry.setAttribute("seed", new Float32BufferAttribute(seeds, 4));
   const material = new ShaderMaterial({
+    defines,
     transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
@@ -479,10 +560,140 @@ export function createDust(shared: HallUniforms, count: number) {
         float r = length( gl_PointCoord - 0.5 ) * 2.0;
         float shape = 1.0 - smoothstep( 1.0 - max( vSharp, 0.12 ), 1.0, r );
         float below = LAMP_HEIGHT - vWorld.y;
-        vec3 light = uLampLight * vLight * shape * uFocus.w * below / ( below * below + vWorld.x * vWorld.x ) * lit( vWorld.z );
+        vec3 light = uLampLight * below / ( below * below + vWorld.x * vWorld.x ) * lit( vWorld.z );
+        #ifdef DOCK
+          light += daylight( vWorld, vec3( 0.0, 0.0, - 1.0 ) ) * 9.0;
+        #endif
+        light *= vLight * shape * uFocus.w;
         gl_FragColor = vec4( light, 1.0 );
         ${expose}
       }`,
   });
   return { geometry, material };
+}
+
+/** The end wall with the dock door: panels, rails, a curtain of slats, and the yard outside on an overcast morning. */
+export function createGateMaterial(shared: HallUniforms) {
+  return new ShaderMaterial({
+    defines: { DOCK: 1, LAMPS: dock.lamps },
+    side: DoubleSide,
+    uniforms: { ...shared },
+    vertexShader,
+    fragmentShader: /* glsl */ `
+      ${hall}
+      float line( float d, float width, float pixel ) {
+        return clamp( ( width + pixel ) * 0.5 / pixel - abs( d ) / pixel, 0.0, 1.0 ) * min( width / pixel, 1.0 );
+      }
+      /** 1 inside a band, with an edge one pixel wide. */
+      float within( float x, float from, float to, float pixel ) {
+        return clamp( ( x - from ) / pixel + 0.5, 0.0, 1.0 ) * clamp( ( to - x ) / pixel + 0.5, 0.0, 1.0 );
+      }
+
+      float ripple( float x ) { return sin( x ) + 0.6 * sin( x * 2.3 + 1.7 ) + 0.4 * sin( x * 5.1 + 0.6 ); }
+
+      /** An overcast morning: a yard of wet concrete slabs, trees and halls in the mist at its end, and sky. */
+      vec3 outside( vec3 way ) {
+        float rise = way.y / length( way.xz );
+        float turn = way.x / - way.z;
+        float soft = max( fwidth( rise ), 0.0012 );
+        if ( rise < 0.0 ) {
+          vec2 at = cameraPosition.xz + way.xz * cameraPosition.y / max( - way.y, 1e-4 );
+          float far = length( at - vec2( 0.0, uGate.x ) );
+          vec2 wide = fwidth( at );
+          // Joints every five metres, and slabs that have dried differently.
+          float joint = max( line( ( fract( at.x / 5.0 + 0.3 ) - 0.5 ) * 5.0, 0.03, max( wide.x, 1e-4 ) ), line( ( fract( at.y / 5.0 ) - 0.5 ) * 5.0, 0.03, max( wide.y, 1e-4 ) ) );
+          float dry = 1.0 + 0.1 * sin( floor( at.x / 5.0 + 0.3 ) * 2.4 + floor( at.y / 5.0 ) * 4.1 ) + 0.03 * ripple( at.x * 1.7 + at.y * 0.4 );
+          return uDay * mix( 0.1 * dry * ( 1.0 - 0.6 * joint ), 0.5, 1.0 - exp( - far * 0.03 ) );
+        }
+        float light = mix( 0.52, 0.27, smoothstep( 0.0, 0.32, rise ) ) * ( 1.0 + 0.02 * ripple( turn * 7.0 + rise * 19.0 ) );
+        float trees = 0.011 + 0.0016 * ripple( turn * 90.0 ) + 0.0009 * ripple( turn * 310.0 );
+        light = mix( light, 0.43, smoothstep( soft, - soft, rise - trees ) );
+        light = mix( light, 0.39, smoothstep( soft, - soft, max( rise - 0.021, 0.034 - turn ) ) );
+        light = mix( light, 0.33, smoothstep( soft, - soft, max( rise - 0.03, turn + 0.052 ) ) );
+        return uDay * light;
+      }
+
+      void main() {
+        vec3 at = upright( vWorld );
+        float side = abs( at.x );
+        vec2 pixel = max( vec2( fwidth( vWorld.x ), fwidth( vWorld.y ) ), 1e-4 );
+        float up = at.y - uGate.z;
+
+        // The lamps over the aisle light the wall from above, less and less towards the floor.
+        float lamp = 0.0;
+        for ( int i = 0; i < LAMPS; i ++ ) {
+          vec3 to = vec3( at.x, LAMP_HEIGHT - at.y, - uGate.x - ${lamps.first.toFixed(1)} - float( i ) * ${lamps.gap.toFixed(1)} );
+          float d = dot( to, to );
+          lamp += max( to.y, 0.0 ) * to.z / ( d * d );
+        }
+        vec3 light = uLampLight * uWave.y * lamp * ${((lamps.width * lamps.length) / Math.PI).toFixed(3)};
+        // Daylight thrown back by the wet yard and the floor in front of the door.
+        light += uDay * 0.02 * uGate.z * exp( - 1.1 * length( vec2( max( side - uGate.y, 0.0 ), at.y * 0.55 ) ) );
+
+        // Insulated panels, a metre wide, with fine ribs, on a concrete kerb.
+        float rib = 0.5 + 0.5 * cos( at.x * 62.8 );
+        float tone = 0.15 * ( 1.0 - 0.1 * rib * smoothstep( 0.05, 0.02, pixel.x ) );
+        tone *= 1.0 - 0.7 * line( ( fract( at.x + 0.5 ) - 0.5 ), 0.014, pixel.x );
+        tone = mix( tone, 0.2, within( at.y, - 1.0, 0.3, pixel.y ) );
+        tone *= mix( 0.55, 1.0, smoothstep( 0.0, 0.5, at.y ) );
+
+        // Frame, the box the curtain rolls into, and the switch beside it.
+        float frame = within( side, uGate.y - 0.01, uGate.y + 0.14, pixel.x ) * within( at.y, - 1.0, ${(dock.height + 0.05).toFixed(2)}, pixel.y );
+        float box = within( side, - 1.0, uGate.y + 0.24, pixel.x ) * within( at.y, ${dock.height.toFixed(2)}, ${(dock.height + 0.55).toFixed(2)}, pixel.y );
+        float control = within( at.x, uGate.y + 0.62, uGate.y + 0.8, pixel.x ) * within( at.y, 1.2, 1.5, pixel.y );
+        tone = mix( tone, 0.11, frame );
+        tone = mix( tone, 0.13 + 0.14 * line( at.y - ${(dock.height + 0.53).toFixed(2)}, 0.03, pixel.y ), box );
+        tone = mix( tone, 0.05, control );
+        vec3 color = light * tone;
+        // The edge of the rail catches the daylight from outside.
+        color += uDay * 0.2 * line( side - uGate.y - 0.012, 0.034, pixel.x ) * within( at.y, 0.0, uGate.z, pixel.y );
+
+        if ( side < uGate.y && at.y < ${dock.height.toFixed(2)} ) {
+          // Slats, each slightly curved. They travel up with the lower edge.
+          float turn = ( fract( up / 0.1 ) - 0.5 );
+          float slat = mix( 1.0, ( 0.62 + 1.1 * ( 0.5 - turn ) * ( 0.5 + turn ) * 2.0 + turn * 0.5 ) * ( 1.0 - 0.75 * line( abs( turn ) * 0.1 - 0.05, 0.012, pixel.y ) ), smoothstep( 0.07, 0.025, pixel.y ) );
+          vec3 curtain = light * 0.12 * slat;
+          // A stiff lower edge with a rubber lip.
+          curtain = mix( curtain, light * 0.2, within( up, 0.025, 0.12, pixel.y ) );
+          curtain = mix( curtain, vec3( 0.0004 ), within( up, - 1.0, 0.025, pixel.y ) );
+          vec3 day = uMirrored > 0.5 ? vec3( 0.0 ) : outside( vWorld - cameraPosition );
+          // The steel sill the curtain closes on.
+          day = mix( day, uDay * 0.03, within( at.y, - 1.0, 0.035, pixel.y ) );
+          color = mix( day, curtain, clamp( up / pixel.y + 0.5, 0.0, 1.0 ) );
+        }
+        gl_FragColor = vec4( air( color, vWorld ), 1.0 );
+        ${finish}
+      }`,
+  });
+}
+
+/** Steel posts that keep trucks off the frame. */
+export function createBollardMaterial(shared: HallUniforms) {
+  return new ShaderMaterial({
+    defines: { DOCK: 1 },
+    side: DoubleSide,
+    uniforms: { ...shared },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      varying vec3 vNormal;
+      void main() {
+        vec4 world = modelMatrix * vec4( position, 1.0 );
+        vWorld = world.xyz;
+        vNormal = normal;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vNormal;
+      ${hall}
+      void main() {
+        vec3 at = upright( vWorld );
+        vec3 normal = normalize( vNormal );
+        vec3 color = uLampLight * uWave.y * ( 0.00006 + 0.0009 * max( normal.y, 0.0 ) ) * ( 1.0 + normal.z );
+        // A reflecting band near the top.
+        color *= 1.0 + 5.0 * smoothstep( 0.006, 0.0, abs( at.y - 0.92 ) - 0.05 );
+        color += daylight( at, normal ) * 0.06 + shine( at, normalize( at - upright( cameraPosition ) ), normal, 0.16 ) * 0.8;
+        gl_FragColor = vec4( air( color, vWorld ), 1.0 );
+        ${finish}
+      }`,
+  });
 }

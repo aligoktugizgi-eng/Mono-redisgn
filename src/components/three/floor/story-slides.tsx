@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
+import { Framed } from "@/components/ui/framed";
 import { scenePicture } from "@/lib/opening-picture";
 import { follow } from "../follow";
 import type { StoryName } from "./story-scene";
@@ -34,20 +35,7 @@ export function StorySlides({ name }: { name: StoryName }) {
     <div ref={holder} className="absolute inset-0">
       {Array.from({ length: count }, (_, i) => {
         if (!fetched.includes(i + 1)) return null;
-        const { wide, tall } = scenePicture(name, i + 1);
-        return (
-          <picture key={i}>
-            <source media="(orientation: landscape)" srcSet={wide.srcSet ?? wide.src} sizes="100vw" />
-            <img
-              {...tall}
-              alt=""
-              className={clsx(
-                "absolute inset-0 size-full object-cover object-[50%_40%] transition-opacity duration-700 landscape:object-[50%_45%] rtl:landscape:-scale-x-100",
-                i + 1 > at && "opacity-0",
-              )}
-            />
-          </picture>
-        );
+        return <Framed key={i} picture={scenePicture(name, i + 1)} className={clsx("transition-opacity duration-700", i + 1 > at && "opacity-0")} />;
       })}
     </div>
   );

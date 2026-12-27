@@ -72,6 +72,7 @@ back to the middle of the page, before the film has loaded.
 
 `HeroStage` draws over the still picture in `public/images`, and only after the page has loaded. A levelling laser runs
 down the aisle and the lamps rise behind it. Scrolling then takes the camera down to the floor, into the next section.
+The contact page shows the same hall from its other end (`dock.ts`): the dock door rolls up, and daylight runs down the floor.
 Visitors keep the still picture if they prefer reduced motion, save data, have little memory, lack WebGL 2 or get slow frames.
 All 3D pictures go through one lens, `lens.ts`: focus, glow, grain, and a shutter that smears what a fast camera passes.
 `pace.ts` finds the sharpest picture each device can draw in time: more pixels while frames come on time, fewer when not.

@@ -18,7 +18,7 @@ import type { Quality } from "@/lib/three-support";
 import type { Film } from "../film";
 import { compilePass, Lens, paint, type Optics } from "../lens";
 import { applyFraming, cameraHome, framings } from "./framing";
-import { createBakedMaterial, createDust, createFloorMaterial, createHallUniforms, createLightMaterial, createSmear, door, lamps } from "./materials";
+import { createBakedMaterial, createDust, createFloorMaterial, createHallUniforms, createLightMaterial, createSmear, dock, door, lamps } from "./materials";
 
 const settings = {
   low: { mirror: 0.35, dust: 60, taps: 24, reach: 4 },
@@ -60,15 +60,16 @@ class Spring {
 
 /** The warehouse aisle at the top of the page: its light, its air and the camera in it. */
 export class Hall implements Film {
-  readonly weight = 1;
+  readonly weight: number = 1;
   readonly camera = new PerspectiveCamera(50, 1, 0.05, 120);
   readonly optics: Optics = { distance: 9, aperture: 0 };
   readonly shared = createHallUniforms();
-  private readonly scene = new Scene();
+  protected readonly scene = new Scene();
   private readonly racks: Object3D;
-  private readonly walls = new Group();
+  /** Everything but the racks that the floor mirrors. */
+  protected readonly walls = new Group();
   private readonly lights = new Group();
-  private readonly floor: Mesh<PlaneGeometry, ShaderMaterial>;
+  protected readonly floor: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly dust: Points<ReturnType<typeof createDust>["geometry"], ShaderMaterial>;
   private readonly mirror = new WebGLRenderTarget(4, 4, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
   private readonly smeared = new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false });
@@ -76,52 +77,59 @@ export class Hall implements Film {
   private readonly lens: Lens;
   private readonly set;
 
-  private time = 0;
+  protected time = 0;
   calm = 0;
-  private readonly drift = { speed: 1, seconds: 0 };
-  private readonly walk = new Spring(0, paces.intro);
-  private readonly x = new Spring(0, paces.pointer);
-  private readonly y = new Spring(0, paces.pointer);
-  private readonly dive = new Spring(0, paces.scroll);
+  protected readonly drift = { speed: 1, seconds: 0 };
+  protected readonly walk = new Spring(0, paces.intro);
+  protected readonly x = new Spring(0, paces.pointer);
+  protected readonly y = new Spring(0, paces.pointer);
+  protected readonly dive = new Spring(0, paces.scroll);
 
   constructor(
     private readonly gl: WebGLRenderer,
     model: Object3D,
     quality: Quality,
+    /** The hall ends at the dock door, see dock.ts. */
+    atDock = false,
   ) {
     this.set = settings[quality];
     const { shared, scene, lights } = this;
+    const defines: Record<string, number> = atDock ? { DOCK: 1, LAMPS: dock.lamps } : {};
     this.lens = new Lens(gl, { page: new Color(PAGE), taps: this.set.taps, reach: this.set.reach, fall: [0.62, 1.5] });
 
-    const baked = createBakedMaterial(shared);
+    const baked = createBakedMaterial(shared, defines);
     this.racks = model.clone();
     this.racks.traverse((object) => {
       if (object instanceof Mesh) object.material = baked;
     });
 
     const strip = new PlaneGeometry(lamps.width, lamps.length).rotateX(Math.PI / 2);
-    const lamp = createLightMaterial(shared, lamps.light, true);
-    for (let i = 0; i < lamps.count; i++) {
+    const lamp = createLightMaterial(shared, lamps.light, true, defines);
+    for (let i = 0; i < (atDock ? dock.lamps : lamps.count); i++) {
       const mesh = new Mesh(strip, lamp);
       mesh.position.set(0, lamps.height, -(i * lamps.gap + lamps.first));
       lights.add(mesh);
     }
-    const exit = new Mesh(new PlaneGeometry(door.width, door.height), createLightMaterial(shared, door.light, false));
-    exit.position.set(0, door.height / 2, -door.distance);
-    lights.add(exit);
+    if (!atDock) {
+      const exit = new Mesh(new PlaneGeometry(door.width, door.height), createLightMaterial(shared, door.light, false));
+      exit.position.set(0, door.height / 2, -door.distance);
+      lights.add(exit);
+    }
 
     // Behind the racks it is dark, but the haze in front still shows.
+    const end = atDock ? dock.racks : 105;
+    const dark = createLightMaterial(shared, new Color(0.0012, 0.0014, 0.0018), false, defines);
     for (const side of [-1, 1]) {
-      const wall = new Mesh(new PlaneGeometry(130, 18).rotateY((-side * Math.PI) / 2), createLightMaterial(shared, new Color(0.0012, 0.0014, 0.0018), false));
-      wall.position.set(side * 2.62, 9, -40);
+      const wall = new Mesh(new PlaneGeometry(end + 25, 18).rotateY((-side * Math.PI) / 2), dark);
+      wall.position.set(side * 2.62, 9, (25 - end) / 2);
       this.walls.add(wall);
     }
 
     this.floor = new Mesh(
-      new PlaneGeometry(9, 90).rotateX(-Math.PI / 2).translate(0, 0, -38),
-      createFloorMaterial(shared, this.smeared.texture),
+      new PlaneGeometry(atDock ? 24 : 9, 90).rotateX(-Math.PI / 2).translate(0, 0, -38),
+      createFloorMaterial(shared, this.smeared.texture, defines),
     );
-    const { geometry, material } = createDust(shared, this.set.dust);
+    const { geometry, material } = createDust(shared, this.set.dust, defines);
     this.dust = new Points(geometry, material);
     this.dust.frustumCulled = false;
 
@@ -161,7 +169,8 @@ export class Hall implements Film {
     return MathUtils.smoothstep(this.dive.at, 0.22, 0.66);
   }
 
-  private pose() {
+  /** Camera, focus and lights at this moment. */
+  protected pose() {
     const { camera, optics, shared, time } = this;
     const walk = this.walk.at;
     const dive = MathUtils.smoothstep(this.dive.at, 0, 0.95);
@@ -184,9 +193,6 @@ export class Hall implements Film {
 
     optics.distance = MathUtils.lerp(9, floorShot.focus, dive);
     optics.aperture = MathUtils.lerp(0.0032, 0.0085, dive);
-    const focus = this.dust.material.uniforms.uFocus!.value;
-    focus.x = optics.distance;
-    focus.w = MathUtils.smoothstep(time, 0.8, 4);
   }
 
   draw() {
@@ -196,6 +202,8 @@ export class Hall implements Film {
     smear.uniforms.uHorizon!.value = 0.5 + (elements[5]! * Math.tan(-camera.rotation.x) - elements[9]!) / 2;
     const { height } = lens.shot;
     const focus = dust.material.uniforms.uFocus!.value;
+    focus.x = optics.distance;
+    focus.w = MathUtils.smoothstep(this.time, 0.8, 4);
     focus.y = optics.aperture * lens.side;
     focus.z = (elements[5]! * height) / 2;
 

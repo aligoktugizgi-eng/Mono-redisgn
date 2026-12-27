@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
 import { Drift } from "@/components/motion/marks";
+import { Framed } from "@/components/ui/framed";
 import { Container } from "@/components/ui/section";
 import { openingPicture, type OpeningPicture } from "@/lib/opening-picture";
 
@@ -17,21 +18,6 @@ interface PageHeroProps {
   children?: ReactNode;
 }
 
-/** A polished floor in a narrow aisle, or a floor system close up. */
-function Picture({ name }: { name: OpeningPicture }) {
-  const { wide, tall } = openingPicture(name);
-  return (
-    <picture>
-      <source media="(orientation: landscape)" srcSet={wide.srcSet ?? wide.src} sizes="100vw" />
-      <img
-        {...tall}
-        alt=""
-        className="absolute inset-0 size-full object-cover object-[50%_40%] landscape:object-[50%_45%] rtl:landscape:-scale-x-100"
-      />
-    </picture>
-  );
-}
-
 /**
  * --away grows while the live scene follows the scrolling, to 1 when its first camera move is over. The text
  * leaves first, then the shade behind it. Without live 3D it stays 0 and nothing fades.
@@ -42,17 +28,25 @@ const shade = { opacity: "calc(1.45 - 1.45 * var(--away, 0))" };
 export function PageHero({ title, lead, actions, picture = "aisle", stage, size = "page", children }: PageHeroProps) {
   const full = size === "full";
   const film = Boolean(children);
+  /** On upright screens the scene of an inner page plays above its text. */
+  const above = Boolean(stage) && !full && !film;
   return (
     <section className="group/page relative isolate overflow-hidden supports-[overflow:clip]:overflow-clip">
       {/* The picture stays where it is while the page moves on over it, so its track reaches further than the section. */}
       <div className={clsx("absolute inset-x-0 top-0 -z-10", film ? "h-full" : full ? "h-[calc(100%+100lvh)] motion-reduce:h-full" : "h-[200%] motion-reduce:h-full")}>
         <div data-cover={size} className={clsx("sticky top-0", film ? "h-lvh" : full ? "h-lvh motion-reduce:h-full" : "h-1/2 motion-reduce:h-full")}>
           <div className={full ? "push-in absolute inset-0" : undefined}>
-            <Picture name={picture} />
+            <Framed picture={openingPicture(picture)} />
           </div>
           {stage}
           {/* Keeps the navigation and text readable over the picture. */}
-          <div style={film ? undefined : shade} className="absolute inset-0 bg-linear-to-t from-jet from-15% via-jet/70 via-48% to-transparent to-72% lg:bg-linear-to-r lg:from-jet/95 lg:from-15% lg:via-jet/70 lg:via-42% lg:to-transparent lg:to-80% rtl:lg:bg-linear-to-l" />
+          <div
+            style={film ? undefined : shade}
+            className={clsx(
+              "absolute inset-0 bg-linear-to-t from-jet from-15% via-jet/70 via-48% to-transparent to-72% lg:bg-linear-to-r lg:from-jet/95 lg:from-15% lg:via-jet/70 lg:to-transparent rtl:lg:bg-linear-to-l",
+              above ? "lg:via-36% lg:to-60%" : "lg:via-42% lg:to-80%",
+            )}
+          />
           <div className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-jet/45 to-transparent" />
         </div>
       </div>
@@ -60,10 +54,14 @@ export function PageHero({ title, lead, actions, picture = "aisle", stage, size 
       {film && <div className="absolute inset-x-0 bottom-0 -z-10 h-[28svh] bg-linear-to-t from-jet to-transparent" />}
       <div data-cover-text={size} className="relative">
         <div
-          className={clsx("flex items-end lg:items-center", film ? "min-h-svh" : full ? "min-h-[min(100svh,60rem)]" : "min-h-[min(74svh,42rem)]")}
+          className={clsx(
+            "flex items-end lg:items-center",
+            film ? "min-h-svh" : full ? "min-h-[min(100svh,60rem)]" : "min-h-[min(74svh,42rem)]",
+            above && "portrait:min-h-[74svh] portrait:items-end",
+          )}
           data-drift-scope
         >
-          <Container className={full || film ? "pt-40 pb-14 lg:pb-20" : "pt-36 pb-12 lg:pb-16"}>
+          <Container className={clsx(full || film ? "pt-40 pb-14 lg:pb-20" : "pt-36 pb-12 lg:pb-16", above && "portrait:pt-76 portrait:md:pt-104")}>
             <Drift by={-34} to={0} className="max-w-2xl">
               {/* On narrow screens the light on the floor runs behind the text, so a shade travels with it. */}
               <div

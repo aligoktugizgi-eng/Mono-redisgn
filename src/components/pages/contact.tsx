@@ -1,4 +1,5 @@
 import { PageHero } from "@/components/layout/page-hero";
+import { DockStage } from "@/components/three/hero/dock-stage";
 import { ArrowIcon } from "@/components/ui/icons";
 import { dictionaries } from "@/lib/dictionary";
 import type { Locale } from "@/lib/routes";
@@ -11,6 +12,8 @@ export function ContactPage({ locale }: { locale: Locale }) {
   const text = dictionaries[locale];
   return (
     <PageHero
+      picture="dock"
+      stage={<DockStage />}
       title={text.routes.contact}
       lead={text.cta.lead}
       actions={
