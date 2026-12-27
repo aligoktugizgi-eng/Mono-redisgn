@@ -135,11 +135,11 @@ const things = /* glsl */ `
       vec3 m = toRig( n );
       vec3 toKey = KEY_AT - o;
       vec3 toRim = RIM_AT - o;
-      float key = 62.0 * lamp( toKey, m, KEY_TO );
-      float rim = 23.0 * lamp( toRim, m, RIM_TO );
+      float key = KEY * lamp( toKey, m, KEY_TO );
+      float rim = RIM * lamp( toRim, m, RIM_TO );
       if ( key > 0.0 ) key *= passes( p, normalize( fromRig( toKey ) ), WIDE.x, slice );
       if ( rim > 0.0 ) rim *= passes( p, normalize( fromRig( toRim ) ), WIDE.y, slice );
-      vec3 light = WHITE * ( key + 5.0 * lamp( KICK_AT - o, m, KICK_TO ) + 0.13 * ( 1.0 + n.y ) ) + COOL * ( rim + 0.02 * ( 1.0 + n.y ) );
+      vec3 light = WHITE * ( key + KICK * lamp( KICK_AT - o, m, KICK_TO ) + 0.13 * ( 1.0 + n.y ) ) + COOL * ( rim + 0.02 * ( 1.0 + n.y ) );
       // The floor gives a little back, less the closer it is, because less light gets in there.
       float open = clamp( p.y * 3.2, 0.0, 1.0 );
       return light * uPower * mix( 0.45, 1.0, max( open, n.y ) ) + ground( p.xz + n.xz * p.y, 0.4 + p.y ) * ( 0.5 - 0.5 * n.y ) * open;
@@ -546,8 +546,8 @@ export const lightMaterial = (shared: Shared, scene: Things) =>
       vec3 p = vec3( at.x, 0.0, at.y );
       vec3 o = toRig( p );
       vec3 toKey = KEY_AT - o, toRim = RIM_AT - o;
-      vec3 key = WHITE * 62.0 * lamp( toKey, UP, KEY_TO );
-      vec3 rim = COOL * 23.0 * lamp( toRim, UP, RIM_TO );
+      vec3 key = WHITE * KEY * lamp( toKey, UP, KEY_TO );
+      vec3 rim = COOL * RIM * lamp( toRim, UP, RIM_TO );
       vec3 sky = WHITE * 0.26 + COOL * 0.04;
       vec3 d = normalize( fromRig( toKey ) );
 

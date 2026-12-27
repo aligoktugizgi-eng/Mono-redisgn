@@ -50,8 +50,16 @@ export const studio = /* glsl */ `
   const vec3 COOL = vec3( 0.80, 0.89, 1.0 );
 
   // Soft key from the front left, cool light from behind on the right, a small lamp for the broken corner.
-  const vec3 KEY_AT = vec3( -3.6, 5.6, 2.2 );
-  const vec3 KEY_TO = vec3( 0.4604, -0.8372, -0.2930 );
+  #ifdef RAKED
+    // Lower and more from the side, so that it rakes across the top of the slab and leaves its sides darker.
+    const vec3 KEY_AT = vec3( -4.6, 4.8, 0.6 );
+    const vec3 KEY_TO = vec3( 0.7272, -0.6798, -0.0949 );
+    const float KEY = 66.0, RIM = 27.0, KICK = 6.0;
+  #else
+    const vec3 KEY_AT = vec3( -3.6, 5.6, 2.2 );
+    const vec3 KEY_TO = vec3( 0.4604, -0.8372, -0.2930 );
+    const float KEY = 62.0, RIM = 23.0, KICK = 5.0;
+  #endif
   const vec3 RIM_AT = vec3( 5.6, 2.4, -3.0 );
   const vec3 RIM_TO = vec3( -0.8805, -0.1761, 0.4402 );
   const vec3 KICK_AT = vec3( 3.6, 0.9, 5.2 );
@@ -105,8 +113,8 @@ export const studio = /* glsl */ `
   vec3 lit( vec3 p, vec3 n ) {
     vec3 o = toRig( p );
     vec3 m = toRig( n );
-    vec3 light = WHITE * ( 62.0 * lamp( KEY_AT - o, m, KEY_TO ) + 5.0 * lamp( KICK_AT - o, m, KICK_TO ) + 0.2 * max( n.y, 0.0 ) );
-    return ( light + COOL * ( 23.0 * lamp( RIM_AT - o, m, RIM_TO ) + 0.03 ) ) * uPower + byHand( o, m );
+    vec3 light = WHITE * ( KEY * lamp( KEY_AT - o, m, KEY_TO ) + KICK * lamp( KICK_AT - o, m, KICK_TO ) + 0.2 * max( n.y, 0.0 ) );
+    return ( light + COOL * ( RIM * lamp( RIM_AT - o, m, RIM_TO ) + 0.03 ) ) * uPower + byHand( o, m );
   }
 
   /** The same below other layers, with their shadows. */
@@ -141,9 +149,9 @@ export const studio = /* glsl */ `
     #endif
     // A slab overhead only hides what is above. Walls keep part of the sky.
     sky = mix( 0.5 + 0.5 * sky, sky, max( n.y, 0.0 ) );
-    vec3 light = WHITE * 62.0 * lamp( toKey, m, KEY_TO ) * key;
-    light += COOL * 23.0 * lamp( toRim, m, RIM_TO ) * rim;
-    light += WHITE * 5.0 * lamp( KICK_AT - o, m, KICK_TO );
+    vec3 light = WHITE * KEY * lamp( toKey, m, KEY_TO ) * key;
+    light += COOL * RIM * lamp( toRim, m, RIM_TO ) * rim;
+    light += WHITE * KICK * lamp( KICK_AT - o, m, KICK_TO );
     light += WHITE * 0.25 * clamp( ( dot( m, vec3( 0.0, 0.707, -0.707 ) ) + 0.25 ) * 1.05, 0.0, 1.0 ) * sky;
     light += COOL * 0.035 * ( 0.6 + 0.4 * n.y ) * sky;
     return light * uPower + byHand( o, m ) * mix( 0.3, 1.0, sky );
@@ -231,7 +239,8 @@ export const studio = /* glsl */ `
         float over = onSlab( p.xz + r.xz * far, slab.x, far * a, far * a ) * arrived( p.xz + r.xz * far, front, 0.01 );
         float wall = abs( under - over ) * exists * apart;
         brink = mix( brink, uBrink[ i ].rgb, wall );
-        free *= ( 1.0 - max( slab.w, 0.94 - 0.94 * apart ) * exists * min( under, over ) ) * ( 1.0 - wall );
+        // Underside and edge share what they hide between them, so nothing shines through where one turns into the other.
+        free *= max( 1.0 - max( slab.w, 0.94 - 0.94 * apart ) * exists * min( under, over ) - wall, 0.0 );
       }
     #endif
     return vec4( free, brink * uPower );

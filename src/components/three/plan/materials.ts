@@ -180,8 +180,8 @@ const fragment = /* glsl */ `
       float rise = peak * ( float( i ) + 0.6 ) / float( STEPS );
       key = min( key, 1.0 - smoothstep( -0.008, 0.012 + rise * 0.16, topAt( foot + lean * rise ) - p.y - rise ) );
     }
-    vec3 light = WHITE * 62.0 * lamp( toKey, m, KEY_TO ) * key;
-    light += ( COOL * 23.0 * lamp( RIM_AT - s, m, RIM_TO ) + WHITE * 5.0 * lamp( KICK_AT - s, m, KICK_TO ) ) * open;
+    vec3 light = WHITE * KEY * lamp( toKey, m, KEY_TO ) * key;
+    light += ( COOL * RIM * lamp( RIM_AT - s, m, RIM_TO ) + WHITE * KICK * lamp( KICK_AT - s, m, KICK_TO ) ) * open;
     light += WHITE * 0.25 * clamp( ( dot( m, vec3( 0.0, 0.707, -0.707 ) ) + 0.25 ) * 1.05, 0.0, 1.0 ) * open;
     light += COOL * 0.035 * ( 0.6 + 0.4 * n.y ) * open;
     light = light * uPower + byHand( o, m ) * mix( 0.4, 1.0, open );

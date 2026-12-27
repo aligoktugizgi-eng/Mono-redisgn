@@ -6,11 +6,12 @@ import { Director } from "@/components/three/floor/director";
 import type { Surfaces } from "@/components/three/floor/materials";
 import { buildFloor, surfaceFiles } from "@/components/three/floor/model";
 import { building, range } from "@/components/three/floor/plots";
+import { CLOSER, LENS, stand } from "@/components/three/floor/rig";
 import { Story } from "@/components/three/floor/story";
 import { systems } from "@/components/three/floor/systems";
 import { Lens } from "@/components/three/lens";
 import { stars, type SystemId } from "@/lib/floor-systems";
-import { corners, draw, FOV, sheets, spreadOf, type SheetName } from "./drawing";
+import { corners, draw, sheets, spreadOf, type SheetName } from "./drawing";
 
 const panel = new Color("#0a0a0a");
 const gl = new WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
@@ -32,7 +33,7 @@ const square = Math.min(innerWidth, innerHeight) * devicePixelRatio;
 const scene = new Scene();
 scene.background = new Color(0, 0, 0);
 scene.add(floor.root);
-const camera = new PerspectiveCamera(26, innerWidth / innerHeight, 0.05, 40);
+const camera = new PerspectiveCamera(LENS, innerWidth / innerHeight, 0.05, 40);
 
 /** The view a system opens with, drawn by the same code as the live scene, with a quarter more height around it. */
 function still(system: SystemId) {
@@ -60,22 +61,21 @@ function film(name: SystemId | "range", scene: number) {
 /** The coating with its layers apart, from where drawing.ts draws it. */
 function apart(name: SheetName) {
   const sheet = sheets[name];
-  const { az, pol, dist, x, y, z } = sheet.view;
+  const { az, dist } = sheet.view;
   floor.dress("coating", (target, values) => Object.assign(target, values));
   for (const part of Object.values(floor.parts)) part.hover = spreadOf(part.id, sheet);
   floor.arrange(1);
   for (const part of Object.values(floor.parts)) part.hover = 0;
   floor.shared.uRig.value.set(Math.cos(az), Math.sin(az));
-  camera.fov = FOV;
+  camera.fov = LENS;
   camera.zoom = 1;
   camera.aspect = innerWidth / innerHeight;
-  camera.position.setFromSphericalCoords(dist, pol, az).add(new Vector3(x, y, z));
-  camera.lookAt(x, y, z);
+  stand(camera, sheet.view);
   camera.updateProjectionMatrix();
   const open = new Lens(gl, { page: new Color("#050505"), taps: 40, reach: 5, fall: [0.95, 2] });
   open.setSize(innerWidth * devicePixelRatio, innerHeight * devicePixelRatio);
   floor.ahead(gl, scene, camera, open.shot.width, open.shot.height);
-  open.render(scene, camera, { distance: dist - 0.75, aperture: 0.006 }, 0);
+  open.render(scene, camera, { distance: dist * CLOSER - 0.75, aperture: 0.006 }, 0);
   open.dispose();
 }
 

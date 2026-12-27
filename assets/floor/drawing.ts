@@ -1,5 +1,5 @@
 import { cuts, HALF, pours } from "@/components/three/floor/model";
-import type { View } from "@/components/three/floor/rig";
+import { CLOSER, LENS, type View } from "@/components/three/floor/rig";
 import { systems, wide, type PartId } from "@/components/three/floor/systems";
 
 /** From the lowest up. */
@@ -26,8 +26,6 @@ export const sheets = {
 } satisfies Record<string, Sheet>;
 export type SheetName = keyof typeof sheets;
 
-/** Vertical, in degrees. */
-export const FOV = 26;
 export const spreadOf = (id: PartId, { spread }: Sheet) => spread * Math.max(0, stack.indexOf(id as (typeof stack)[number]));
 
 /** Near-black and navy paper, soft white lines, as in src/app/globals.css. */
@@ -61,9 +59,10 @@ const outline = (cut: number): readonly [Corner, Corner, Corner, Corner, Corner]
 
 /** The same camera as in three.js, for single points. */
 function lens({ width, height, view }: Sheet) {
-  const { az, pol, dist } = view;
+  const { az, pol } = view;
+  const dist = view.dist * CLOSER;
   const [sa, ca, sp, cp] = [Math.sin(az), Math.cos(az), Math.sin(pol), Math.cos(pol)];
-  const scale = height / 2 / Math.tan((FOV * Math.PI) / 360);
+  const scale = height / 2 / Math.tan((LENS * Math.PI) / 360);
   return ([x, y, z]: Point): Spot => {
     const [dx, dy, dz] = [x - view.x, y - view.y, z - view.z];
     const right = dx * ca - dz * sa;

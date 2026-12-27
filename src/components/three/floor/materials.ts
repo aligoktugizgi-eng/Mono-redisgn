@@ -142,7 +142,7 @@ function material(
 ) {
   const overhead = { uAbove: { value: above.map(({ slab }) => slab) }, uBrink: { value: above.map(({ brink }) => brink) } };
   return new ShaderMaterial({
-    defines: { ABOVE: above.length, ...more.defines },
+    defines: { RAKED: "", ABOVE: above.length, ...more.defines },
     uniforms: { ...shared, ...own, ...(above.length ? overhead : {}), ...uniforms },
     vertexShader: vertex,
     fragmentShader: varyings + course + studio + focus + fragmentShader,
@@ -246,6 +246,17 @@ export function concreteMaterial(options: Options, surfaces: Surfaces, side: boo
       #else
         vec3 n = normalize( vec3( slope.x, 1.0, -slope.y ) );
       #endif
+      // No sawn edge stays sharp. It is a little round and chipped, and catches the light.
+      vec2 room = HALF - abs( p.xz / uLayer.w );
+      #ifdef SIDE
+        float rim = uLayer.y + uLayer.z - p.y;
+        vec3 turned = g + vec3( 0.0, 1.0, 0.0 );
+      #else
+        float rim = min( room.x, room.y );
+        vec3 turned = vec3( 0.0, 1.0, 0.0 ) + ( room.x < room.y ? vec3( sign( p.x ), 0.0, 0.0 ) : vec3( 0.0, 0.0, sign( p.z ) ) );
+      #endif
+      float chip = dot( slope, slope ) * 0.05 + 0.006 * smoothstep( 0.45, 0.8, base.g * 3.0 );
+      n = normalize( mix( n, normalize( turned ), 0.85 * exp( - max( rim, 0.0 ) / ( 0.0035 + chip ) ) ) );
       float wet = 0.0;
       float whole = 1.0;
       #ifdef CAST
@@ -506,7 +517,8 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
           }
           d = reflect( d, m );
         }
-        return light * exp( - way * vec3( 0.95, 0.74, 0.60 ) );
+        // Light that has entered through the top wanders to the edges, which glow faintly in the colour of the resin.
+        return light * exp( - way * vec3( 0.95, 0.74, 0.60 ) ) + vec3( 0.0105, 0.0150, 0.0230 ) * uPower * ( 1.0 - exp( - way * 1.3 ) );
       }
     #endif
 
@@ -550,7 +562,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         // Poured resin draws itself together at its rim, so lights bend there long before the edge.
         vec4 room = exp( - vec4( HALF - at, HALF + at ) * 30.0 );
         float corner = exp( - ( HALF.x + HALF.y - uShape.x - at.x - at.y ) * 0.70711 * 30.0 );
-        slope += ( room.xy - room.zw + corner * 0.70711 ) * 0.07 * face * ( 1.0 - uMineral );
+        slope += ( room.xy - room.zw + corner * 0.70711 ) * 0.045 * face * ( 1.0 - uMineral );
       }
       vec3 n = normalize( g + vec3( slope.x, 0.0, slope.y ) * ( 0.35 + 0.65 * face ) );
       // A rounded edge can bend by a lot within one pixel. It then mirrors everything on its way, as a
@@ -649,10 +661,20 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       if ( solid < 0.999 ) {
         // The plate has two faces, and each of them mirrors the lights: the far one a little aside.
         float apart = smoothstep( 0.004, 0.09, uLayer.y - uNext.y );
-        vec3 d = refract( -v, n, 0.667 );
-        vec3 through = plate( p, d, uLayer.y, uShape.z, apart );
-        // A rounded edge far away is thinner than a pixel. What it bends would come and go in dots, so there the look goes straight on.
-        if ( soft > 0.004 ) through = mix( through, beyond( p, -v ), smoothstep( 0.004, 0.08, soft ) );
+        // The bend at the rim turns lights a long way, but what lies behind the plate hardly at all.
+        vec3 d = refract( -v, normalize( mix( n, g, 0.8 * face ) ), 0.667 );
+        vec3 through;
+        if ( soft < 2e-5 ) through = plate( p, d, uLayer.y, uShape.z, apart );
+        else {
+          // Within one pixel of a rounded edge the look sweeps over half the hall.
+          through = vec3( 0.0 );
+          for ( int i = 0; i < 4; i ++ ) {
+            vec3 m = normalize( n + bx * ( float( i & 1 ) - 0.5 ) * 0.5 + by * ( float( i >> 1 ) - 0.5 ) * 0.5 );
+            through += min( plate( p, refract( -v, m, 0.667 ), uLayer.y, uShape.z, apart ), 3.0 ) * 0.25;
+          }
+          // Far away the whole edge is thinner than a pixel. There the look goes straight on.
+          through = mix( through, beyond( p, -v ), smoothstep( 0.004, 0.04, soft ) );
+        }
         through *= ( 1.0 - shine ) * ( 1.0 - 0.06 * apart );
         if ( face > 0.0 ) through += hall( p + vec3( d.x, 0.0, d.z ) * 2.0 * uShape.z / max( - d.y, 0.5 ), r, rough + 0.02, facing ) * shine * 0.8 * apart * face * ( 1.0 - shine );
         colour = mix( through + uBody * light * uDensity, colour, solid );
@@ -776,7 +798,7 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
 
       vec3 o = toRig( p );
       vec3 up_ = vec3( 0.0, 1.0, 0.0 );
-      vec3 pool = WHITE * 62.0 * lamp( KEY_AT - o, up_, KEY_TO ) + COOL * 23.0 * lamp( RIM_AT - o, up_, RIM_TO );
+      vec3 pool = WHITE * KEY * lamp( KEY_AT - o, up_, KEY_TO ) + COOL * RIM * lamp( RIM_AT - o, up_, RIM_TO );
       vec3 colour = vec3( 0.0054, 0.0063, 0.0083 ) * ( 0.2 + 0.4 * drift.b + 2.6 * stones ) * pool * uPower;
       vec4 over = between( p, r, rough );
       // The model stands in its own light. The lamps of the hall lie on the floor only as a faint trace.
@@ -822,7 +844,8 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
         stone = mix( stone * ( 0.62 + 0.55 * stone.g ), vec3( 0.07 ), broken );
         vec3 lean = normalize( mix( mix( vec3( 0.0, 0.0, -sign( r.z ) ), vec3( -sign( r.x ), 0.0, 0.0 ), smoothstep( -blur, blur, turn ) ), vec3( 0.70711, 0.0, 0.70711 ), broken ) );
         vec3 slab = stone * received( vec3( q.x, max( q.y, 0.0 ), q.z ), lean ) * ( 0.55 + 0.45 * smoothstep( -0.02, 0.26, up ) );
-        mirror = mix( mirror, slab * 0.8, hit );
+        // The floor is waxed. The model stands on its own picture.
+        mirror = mix( mirror, slab * 1.9, hit );
       }
       colour += mirror * shine;
       // The hall falls away into the dark.

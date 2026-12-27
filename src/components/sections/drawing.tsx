@@ -11,8 +11,8 @@ const files = { wide: "/images/floor-drawing-wide.svg", tall: "/images/floor-dra
 
 /** Where the left corner of each layer is, from the surface down, in percent of the sheet: across, halfway up and at its top. */
 const corners = {
-  wide: [[27.6, 23.3, 22.8], [28.3, 37.7, 35.9], [28.9, 49.8, 49.5], [29.6, 63.6, 58.8]],
-  tall: [[7.1, 21.6, 21.1], [8.6, 37.4, 35.9], [9.9, 51.1, 50.8], [11.3, 65.8, 61.8]],
+  wide: [[26.7, 24.7, 23.9], [27.8, 37.4, 35], [28.9, 49.8, 49.4], [30, 62.5, 58.2]],
+  tall: [[5.3, 22.8, 22.1], [7.7, 37.3, 35.2], [10, 50.9, 50.6], [12.3, 64.5, 60.9]],
 } as const;
 
 /** Seconds: from one layer to the next, and until the floor is uncovered. */

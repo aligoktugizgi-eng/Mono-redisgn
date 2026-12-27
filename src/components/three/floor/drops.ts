@@ -92,7 +92,7 @@ export class Drops {
 /** The drops, or their mirror images in the coat they stand on. */
 const water = (uniforms: Record<string, { value: unknown }>, mirrored: boolean) =>
   new ShaderMaterial({
-    defines: { ABOVE: 0, ...(mirrored && { MIRRORED: 1 }) },
+    defines: { RAKED: "", ABOVE: 0, ...(mirrored && { MIRRORED: 1 }) },
     uniforms,
     vertexShader: /* glsl */ `
       /** Place on the layer, radius, and a number of its own. */
