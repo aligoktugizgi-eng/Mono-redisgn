@@ -1,0 +1,196 @@
+"use client";
+
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { CustomToneMapping } from "three";
+import type { Quality } from "@/lib/three-support";
+
+/** A live scene behind the opening text of a page. It starts on the still picture and takes over from it. */
+export interface Film {
+  /** Crops like the still picture does in CSS. Size on the page, and how many real pixels each of its pixels gets. */
+  resize: (upright: boolean, width: number, height: number, ratio: number) => void;
+  compile: () => Promise<unknown>;
+  /** Where the visitor points, -0.5 to 0.5 across the window, and how far the page has scrolled, in heights of the picture. */
+  steer: (to: { x?: number; y?: number; scroll?: number }) => void;
+  /** Moves on by a frame. True while the camera is still travelling. */
+  step: (seconds: number) => boolean;
+  draw: () => void;
+  /** 0 to 1 while nobody moves. Whatever drifts settles towards the end, so the last picture does not freeze. */
+  calm: number;
+  /** 0 to 1 as the camera leaves its opening shot. The text and the shade behind it leave with it. */
+  readonly away: number;
+  /** What a pixel costs, compared with the hall on the home page. */
+  readonly weight: number;
+  dispose: () => void;
+}
+
+export interface FilmProps {
+  quality: Quality;
+  /** Mirrored by CSS in Arabic, so pointer movement is mirrored too. */
+  flip: boolean;
+  onReady: () => void;
+  /** Called when live 3D should stop and the still picture should return. */
+  onLost: () => void;
+}
+
+/** What `FilmCanvas` hands to the scene inside it. */
+export interface ReelProps extends FilmProps {
+  onCompiled: () => void;
+  /** Real pixels per pixel of the page that suit this screen and device. */
+  onRatio: (ratio: number) => void;
+  onAway: (away: number) => void;
+}
+
+const settings = {
+  /**
+   * pixels: real pixels per frame, in millions. Large screens would otherwise pay for detail nobody sees.
+   * ratio: real pixels per pixel of the page, at most.
+   * rest: how long the air keeps drifting when nobody moves, in seconds.
+   */
+  low: { pixels: 0.85, ratio: 1.5, rest: 20 },
+  high: { pixels: 2.6, ratio: 1.75, rest: 60 },
+} satisfies Record<Quality, object>;
+
+/** Runs a film: size, mouse, scrolling and frames. */
+export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled, onRatio, onAway }: ReelProps) {
+  const { size, viewport, frameloop, invalidate } = useThree();
+  const { pixels, ratio, rest } = settings[quality];
+  useEffect(() => () => film.dispose(), [film]);
+
+  const now = useRef({ frames: 0, slow: 0, still: 0 });
+  const [share, setShare] = useState(1);
+
+  useLayoutEffect(() => {
+    const fitting = Math.sqrt((pixels * 1e6) / film.weight / (size.width * size.height));
+    onRatio(Math.min(window.devicePixelRatio, ratio, fitting) * share);
+  }, [film, pixels, ratio, size, share, onRatio]);
+  // A new size or resolution empties the canvas, so draw again before the browser can show that.
+  useLayoutEffect(() => {
+    film.resize(!window.matchMedia("(orientation: landscape)").matches, size.width, size.height, viewport.dpr);
+    if (now.current.frames > 0) film.draw();
+    invalidate();
+  }, [film, size, viewport.dpr, invalidate]);
+
+  const latest = useRef({ onReady, onLost, onCompiled });
+  useEffect(() => {
+    latest.current = { onReady, onLost, onCompiled };
+  });
+  useEffect(() => {
+    let current = true;
+    film.compile().then(
+      () => current && latest.current.onCompiled(),
+      () => current && latest.current.onLost(),
+    );
+    return () => {
+      current = false;
+    };
+  }, [film]);
+  useEffect(() => invalidate(), [frameloop, invalidate]);
+
+  useEffect(() => {
+    const wake = () => {
+      now.current.still = 0;
+      invalidate();
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      film.steer({
+        x: (event.clientX / window.innerWidth - 0.5) * (flip ? -1 : 1),
+        y: event.clientY / window.innerHeight - 0.5,
+      });
+      wake();
+    };
+    const onScroll = () => {
+      film.steer({ scroll: Math.min(window.scrollY / size.height, 1.1) });
+      wake();
+    };
+    onScroll();
+    window.addEventListener("pointermove", onPointer, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onPointer);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [film, flip, size.height, invalidate]);
+
+  // Priority 1 takes over drawing, so the picture goes through the lens.
+  useFrame((_, delta) => {
+    const state = now.current;
+    // After a pause the browser reports one long frame. Do not jump.
+    const seconds = state.frames === 0 ? 0 : Math.min(delta, 1 / 20);
+    state.frames += 1;
+
+    // Slow devices first get fewer pixels, then the still picture.
+    // 1/24 s leaves room for phones that cap at 30 frames a second in low power mode.
+    if (state.frames > 8 && delta < 0.5) {
+      state.slow = Math.max(0, state.slow + (delta > 1 / 24 ? 1 : -0.5));
+      if (state.slow > 60) onLost();
+      else if (state.slow > 24 && share === 1) {
+        state.slow = 0;
+        setShare(0.65);
+      }
+    }
+
+    const travelling = film.step(seconds);
+    state.still = travelling ? 0 : state.still + seconds;
+    film.calm = state.still / rest;
+    film.draw();
+    onAway(film.away);
+    if (state.frames === 2) latest.current.onReady();
+    if (state.still < rest) invalidate();
+  }, 1);
+}
+
+interface FilmCanvasProps extends FilmProps {
+  exposure?: number;
+  children: (reel: ReelProps) => ReactNode;
+}
+
+export function FilmCanvas({ exposure = 1, children, ...props }: FilmCanvasProps) {
+  const holder = useRef<HTMLDivElement>(null);
+  const [compiled, setCompiled] = useState(false);
+  const [ratio, setRatio] = useState(1);
+  const [onScreen, setOnScreen] = useState(true);
+
+  // No drawing at all once the picture has scrolled away.
+  useEffect(() => {
+    const element = holder.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry?.isIntersecting ?? true));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const onCompiled = useCallback(() => setCompiled(true), []);
+  const away = useRef("0.000");
+  const onAway = useCallback((value: number) => {
+    const next = value.toFixed(3);
+    if (next === away.current) return;
+    away.current = next;
+    holder.current?.closest("section")?.style.setProperty("--away", next);
+  }, []);
+  // Without the live scene, nothing fades.
+  useEffect(() => {
+    const section = holder.current?.closest("section");
+    return () => void section?.style.removeProperty("--away");
+  }, []);
+
+  return (
+    <div ref={holder} className="size-full">
+      <Canvas
+        frameloop={compiled && onScreen ? "demand" : "never"}
+        dpr={ratio}
+        resize={{ scroll: false }}
+        // The lens smooths edges itself, before it blurs and grades.
+        gl={{ antialias: false, alpha: false, stencil: false, depth: false, powerPreference: "high-performance" }}
+        onCreated={({ gl }) => {
+          gl.toneMapping = CustomToneMapping;
+          gl.toneMappingExposure = exposure;
+          gl.domElement.addEventListener("webglcontextlost", props.onLost, { once: true });
+        }}
+      >
+        {children({ ...props, onCompiled, onRatio: setRatio, onAway })}
+      </Canvas>
+    </div>
+  );
+}

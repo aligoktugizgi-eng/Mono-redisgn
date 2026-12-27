@@ -5,12 +5,14 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { preload } from "react-dom";
 import { Quiet } from "@/components/three/quiet";
 import { buttonStyles } from "@/components/ui/button";
 import { Slab } from "@/components/ui/card";
 import { ArrowIcon } from "@/components/ui/icons";
 import { Name } from "@/components/ui/name";
 import { stars, systemIds, type FloorText, type SystemId } from "@/lib/floor-systems";
+import { openingPicture } from "@/lib/opening-picture";
 import { detectQuality, prefersReducedMotion, type Quality } from "@/lib/three-support";
 import { useConnector } from "./connector";
 
@@ -160,6 +162,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
 
           {/* The button stays on the left in every language: the broken corner is on the right. */}
           <div
+            data-floor-controls
             className={clsx(
               "pointer-events-none absolute inset-x-0 bottom-0 flex flex-row-reverse items-center justify-between gap-4 bg-linear-to-t from-jet-soft/80 to-transparent px-gutter pt-12 pb-4 transition-opacity duration-700 lg:px-8 lg:pb-7 laptop:pb-5 rtl:flex-row",
               live ? "opacity-100" : "invisible opacity-0",
@@ -239,6 +242,10 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
             <div>
               <Link
                 href={systems[system].href}
+                // The viewer grows into the picture on that page (page-turn.ts), so it had better be there.
+                data-turn="grow"
+                onPointerEnter={() => fetchOpening(system)}
+                onFocus={() => fetchOpening(system)}
                 className="group/link inline-flex min-h-11 items-center gap-3 font-medium text-soft"
               >
                 <span className="link-line">
@@ -267,6 +274,12 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
       </svg>
     </div>
   );
+}
+
+function fetchOpening(system: SystemId) {
+  const { wide, tall } = openingPicture(system);
+  const { src, srcSet, sizes } = window.matchMedia("(orientation: landscape)").matches ? wide : tall;
+  preload(src, { as: "image", imageSrcSet: srcSet, imageSizes: sizes });
 }
 
 /** Pictures of the same model, for the moments before the 3D is ready and for devices without it. */

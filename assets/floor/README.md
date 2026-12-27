@@ -11,7 +11,8 @@ npx gltfpack -i raw.glb -o ../../public/models/floor.glb -cc -mi -km -kv -vp 14 
 
 Do not add `-kn` to gltfpack: named nodes switch off the instancing that quartz, fibres and crumbs need.
 
-`render-stills.mjs` then renders the still pictures and the material samples from the live code:
+`render-stills.mjs` then renders the still pictures, the material samples and the pictures at the top of the product
+pages from the live code:
 
 ```bash
 cd ../.. && npm install --no-save esbuild playwright && node assets/floor/render-stills.mjs

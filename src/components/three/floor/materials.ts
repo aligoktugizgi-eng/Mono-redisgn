@@ -366,9 +366,10 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         slope += marks.xy * 0.16;
       }
       vec3 n = normalize( g + vec3( slope.x, 0.0, slope.y ) * ( 0.35 + 0.65 * face ) );
-      // Rounded edges thinner than a pixel would sparkle, so they count as rougher.
+      // A rounded edge can bend by a lot within one pixel. It then mirrors everything on its way, as a
+      // rougher one does. Without this, thin edges would break into pearls.
       vec3 bx = dFdx( vBend ), by = dFdy( vBend );
-      float soft = max( min( ( dot( bx, bx ) + dot( by, by ) ) * 0.5, 0.2 ), poured.z );
+      float soft = min( ( dot( bx, bx ) + dot( by, by ) ) * 0.25, 0.16 );
       float rough = uRough * ( 0.82 + 0.36 * broad.b );
 
       // Colour of the body: resin with drifting pigment, or ground concrete.
@@ -404,7 +405,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       rough = mix( rough, min( rough, mix( 0.2, 0.05, uWild ) ), fresh );
       body *= 1.0 - 0.35 * fresh * uMineral;
 
-      rough = sqrt( rough * rough + soft );
+      rough = sqrt( sqrt( pow( rough, 4.0 ) + soft ) + poured.z );
       vec3 r = reflect( -v, n );
       float facing = max( dot( n, v ), 0.0 );
       float shine = fresnel( 0.043, facing ) * ( 1.0 - rough * 0.5 );
@@ -412,7 +413,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       vec3 light = uMineral > 0.01 ? received( p, n ) : lit( p, n );
       vec4 over = between( p, r, rough );
       vec3 mirror = hall( p, r, rough, facing );
-      if ( g.y < 0.995 ) mirror += lamps( p, r, rough );
+      if ( g.y < 0.995 || soft > 1e-6 ) mirror += lamps( p, r, rough );
       mirror = mirror * over.x + over.yzw;
 
       float solid = max( uMineral, smoothstep( 0.8, 1.0, uDensity ) );
@@ -435,7 +436,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
           float pipe = 0.16 + 0.84 * smoothstep( 0.5, 1.0, tall ) + 0.40 * smoothstep( 0.30, 0.0, tall );
           pipe *= 0.72 + 0.3 * texture2D( uResin, vec2( run * 2.7, 0.2 ) ).b + 0.26 * texture2D( uResin, vec2( run * 19.0, y * 1.3 ) ).g;
           edge = vec3( 0.30, 0.335, 0.38 ) * uEdge * pipe * light * mix( 0.15, 0.7, smoked );
-          if ( smoked < 1.0 ) edge += carried( p, v, n, sqrt( 0.05 + soft ) ) * pipe * ( 1.0 - smoked );
+          if ( smoked < 1.0 ) edge += carried( p, v, n, sqrt( sqrt( 0.0025 + soft ) + poured.z ) ) * pipe * ( 1.0 - smoked );
         }
         colour = mix( mix( edge, resin, face ), colour, solid );
         float veil = mix( 1.0 - passes * ( 1.0 - shine ) * ( 1.0 - shine ), 1.0, smoked );

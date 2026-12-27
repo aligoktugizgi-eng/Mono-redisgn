@@ -2,7 +2,6 @@
 import { CustomToneMapping, WebGLRenderer } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { framings } from "@/components/three/hero/framing";
 import { exposure, Hall } from "@/components/three/hero/hall";
 
 const gl = new WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
@@ -17,7 +16,7 @@ const hall = new Hall(gl, model.scene, "high");
 
 /** The moment the live scene starts from. */
 function still() {
-  hall.resize(innerWidth > innerHeight ? framings.wide : framings.tall, innerWidth, innerHeight, devicePixelRatio);
+  hall.resize(innerHeight > innerWidth, innerWidth, innerHeight, devicePixelRatio);
   hall.draw();
 }
 

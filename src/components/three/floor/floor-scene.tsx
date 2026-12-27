@@ -1,6 +1,5 @@
 "use client";
 
-import { useGLTF, useTexture } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Color, CustomToneMapping, MathUtils, Raycaster, Vector2, Vector3, type PerspectiveCamera } from "three";
@@ -10,14 +9,14 @@ import type { Quality } from "@/lib/three-support";
 import { Lens } from "../lens";
 import { Director } from "./director";
 import { Dust } from "./dust";
-import type { Surfaces } from "./materials";
-import { buildFloor, HALF, surfaceFiles } from "./model";
+import { HALF } from "./model";
 import { connectHands } from "./rig";
 import { systems } from "./systems";
+import { useFloor } from "./use-floor";
 
 const settings = {
-  low: { dpr: 1.5, size: "-sm", anisotropy: 4, taps: 30, reach: 4, dust: 70 },
-  high: { dpr: 2, size: "", anisotropy: 8, taps: 40, reach: 5, dust: 150 },
+  low: { dpr: 1.5, taps: 30, reach: 4, dust: 70 },
+  high: { dpr: 2, taps: 40, reach: 5, dust: 150 },
 } satisfies Record<Quality, object>;
 
 /** How close to the side of the panel the line to the list may start, in pixels. */
@@ -50,19 +49,6 @@ export interface FloorSceneProps {
   onOutline: (left: Point, right: Point, seconds: number, shown: boolean) => void;
   onReady: () => void;
   onLost: () => void;
-}
-
-function useFloor(quality: Quality) {
-  const { size, anisotropy } = settings[quality];
-  // Second and third arguments: no Draco, Meshopt decoder bundled with the page.
-  const model = useGLTF("/models/floor.glb", false, true);
-  const surfaces: Surfaces = useTexture(useMemo(() => surfaceFiles(size), [size]));
-  const floor = useMemo(
-    () => buildFloor(model.scene, surfaces, anisotropy),
-    [model, surfaces, anisotropy],
-  );
-  useEffect(() => () => floor.dispose(), [floor]);
-  return floor;
 }
 
 interface StageProps extends FloorSceneProps {

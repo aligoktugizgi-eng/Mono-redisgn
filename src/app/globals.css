@@ -195,6 +195,56 @@ html[data-turn="lift"] {
     animation-timing-function: cubic-bezier(0.88, 0, 0.4, 1);
   }
 }
+/* From the floor viewer to a system's own page: the model grows into the picture at its top. */
+html[data-turn="grow"] {
+  & [data-floor-panel],
+  & [data-cover="page"] {
+    view-transition-name: floor;
+  }
+  & [data-cover-text="page"] {
+    view-transition-name: opening;
+  }
+  /* Only the model travels. */
+  & [data-floor-controls] {
+    visibility: hidden;
+  }
+  &::view-transition-group(floor) {
+    overflow: clip;
+    animation-duration: 1100ms;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.12, 1);
+  }
+  &::view-transition-old(floor),
+  &::view-transition-new(floor) {
+    height: 100%;
+    object-fit: cover;
+    animation-duration: 700ms;
+    animation-delay: 200ms;
+    animation-fill-mode: both;
+  }
+  &::view-transition-old(root) {
+    animation-name: page-out;
+    animation-duration: 450ms;
+    animation-timing-function: ease-out;
+  }
+  &::view-transition-new(root),
+  &::view-transition-new(opening) {
+    animation-name: page-in;
+    animation-duration: 600ms;
+    animation-delay: 600ms;
+    animation-timing-function: ease-out;
+    animation-fill-mode: both;
+  }
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes page-slab {
   from {
     translate: 0 100vh;

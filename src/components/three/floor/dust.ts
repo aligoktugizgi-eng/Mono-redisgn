@@ -73,7 +73,8 @@ export class Dust {
           float far = - view.z;
           vec2 on = gl_Position.xy / gl_Position.w * 0.5 + 0.5;
           float wall = - perspectiveDepthToViewZ( texture2D( uDepth, on ).r, uOptics.x, uOptics.y );
-          float free = smoothstep( 0.0, 0.12, wall - far ) * smoothstep( 0.7, 1.4, far );
+          // Grains right in front of the camera would be large, flat discs.
+          float free = smoothstep( 0.0, 0.12, wall - far ) * smoothstep( 0.35, 0.75, far / uOptics.z );
 
           float grain = ( 0.0022 + 0.0048 * seed.w * seed.w * seed.w ) * uScale.x / far;
           float disc = 2.0 * abs( uOptics.w * ( far - uOptics.z ) / far );

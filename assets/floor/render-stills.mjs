@@ -2,6 +2,8 @@
  * Renders the pictures that stand in for the 3D floor, from the same code as the live scene:
  *   public/images/floor-<system>.webp   what each system opens with, 1800 x 1500
  *   public/images/floor-samples.webp    the 16 material samples in the list, 4 x 4
+ *   public/images/<system>-wide.webp    top of each system's own page, 2400 x 1120
+ *   public/images/<system>-tall.webp    the same for upright screens, 1200 x 1800
  *
  *   npm install --no-save esbuild playwright
  *   node assets/floor/render-stills.mjs
@@ -34,5 +36,13 @@ await sharp({ create: { width: 4 * SAMPLE, height: 4 * SAMPLE, channels: 3, back
   .composite(tiles)
   .webp({ quality: 82, effort: 6 })
   .toFile(join(root, "public/images/floor-samples.webp"));
+
+for (const [crop, width, height] of [["wide", 1200, 560], ["tall", 600, 900]]) {
+  const page = await open(width, height);
+  for (const system of systems) {
+    await page.evaluate((id) => window.cover(id), system);
+    await sharp(await page.screenshot()).webp({ quality: 82, effort: 6 }).toFile(join(root, `public/images/${system}-${crop}.webp`));
+  }
+}
 
 await close();

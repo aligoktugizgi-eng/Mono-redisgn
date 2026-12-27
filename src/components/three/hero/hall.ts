@@ -15,8 +15,9 @@ import {
   type WebGLRenderer,
 } from "three";
 import type { Quality } from "@/lib/three-support";
+import type { Film } from "../film";
 import { compilePass, Lens, paint, type Optics } from "../lens";
-import { applyFraming, cameraHome, type Framing } from "./framing";
+import { applyFraming, cameraHome, framings } from "./framing";
 import { createBakedMaterial, createDust, createFloorMaterial, createHallUniforms, createLightMaterial, createSmear, door, lamps } from "./materials";
 
 const settings = {
@@ -58,7 +59,8 @@ class Spring {
 }
 
 /** The warehouse aisle at the top of the page: its light, its air and the camera in it. */
-export class Hall {
+export class Hall implements Film {
+  readonly weight = 1;
   readonly camera = new PerspectiveCamera(50, 1, 0.05, 120);
   readonly optics: Optics = { distance: 9, aperture: 0 };
   readonly shared = createHallUniforms();
@@ -75,7 +77,6 @@ export class Hall {
   private readonly set;
 
   private time = 0;
-  /** 0 to 1 while nobody moves. The dust settles towards the end, so the last picture does not freeze. */
   calm = 0;
   private readonly drift = { speed: 1, seconds: 0 };
   private readonly walk = new Spring(0, paces.intro);
@@ -129,9 +130,8 @@ export class Hall {
     this.pose();
   }
 
-  /** Width and height on the page, and how many real pixels each of theirs gets. */
-  resize(framing: Framing, width: number, height: number, ratio: number) {
-    applyFraming(this.camera, framing, width, height);
+  resize(upright: boolean, width: number, height: number, ratio: number) {
+    applyFraming(this.camera, upright ? framings.tall : framings.wide, width, height);
     const w = Math.round(width * ratio);
     const h = Math.round(height * ratio);
     this.lens.setSize(w, h);
@@ -141,14 +141,12 @@ export class Hall {
     this.floor.material.uniforms.uResolution!.value.set(w, h);
   }
 
-  /** Where the visitor points, -0.5 to 0.5 across the window, and how far the page has scrolled, in heights of the picture. */
   steer({ x, y, scroll }: { x?: number; y?: number; scroll?: number }) {
     if (x !== undefined) this.x.goal = x;
     if (y !== undefined) this.y.goal = y;
     if (scroll !== undefined) this.dive.goal = scroll;
   }
 
-  /** Moves on by a frame. True while the camera is still travelling. */
   step(seconds: number) {
     this.time += seconds;
     this.drift.speed = MathUtils.damp(this.drift.speed, this.calm < 0.8 ? 1 : 0, 1.4, seconds);
@@ -159,7 +157,6 @@ export class Hall {
     return moving.some(Boolean);
   }
 
-  /** 0 to 1 while the text of the opening shot leaves. */
   get away() {
     return MathUtils.smoothstep(this.dive.at, 0.22, 0.66);
   }

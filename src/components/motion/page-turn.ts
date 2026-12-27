@@ -4,9 +4,18 @@ import { motionOk } from "@/lib/gsap";
 
 /** Longest the old page may stand still while the next one loads, in milliseconds. After that it changes plainly. */
 const patience = 900;
+/** Longest it waits for the picture at the top of the next page. */
+const pictureTime = 450;
+
+/** Done once the opening picture of the page can be shown, or cannot be had soon enough. */
+function pictured() {
+  const picture = document.querySelector<HTMLImageElement>("[data-cover] img");
+  return Promise.race([picture?.decode().catch(() => {}), new Promise((done) => setTimeout(done, pictureTime))]);
+}
 
 /**
  * Lays the next page over this one, like the next layer of a floor. Going back up lifts it off again.
+ * A link can ask for another way with data-turn: from the floor viewer, the model grows into the next page.
  * The browser holds a picture of both pages, so neither has to be kept alive. Where it cannot do that, or
  * for visitors who prefer less motion, the page simply changes. How it looks: "Change of page" in globals.css.
  */
@@ -35,14 +44,14 @@ export function usePageTurn() {
 
       // Next leaves a click alone that has been dealt with.
       event.preventDefault();
-      dataset.turn = location.pathname.startsWith(link.pathname) ? "lift" : "lay";
-      const turn = document.startViewTransition(
-        () =>
-          new Promise<void>((done) => {
-            arrived.current = done;
-            router.push(link.pathname + link.search + link.hash);
-          }),
-      );
+      dataset.turn = link.dataset.turn ?? (location.pathname.startsWith(link.pathname) ? "lift" : "lay");
+      const turn = document.startViewTransition(async () => {
+        await new Promise<void>((done) => {
+          arrived.current = done;
+          router.push(link.pathname + link.search + link.hash);
+        });
+        await pictured();
+      });
       current = turn;
       const late = setTimeout(() => turn.skipTransition(), patience);
       turn.updateCallbackDone.finally(() => clearTimeout(late));

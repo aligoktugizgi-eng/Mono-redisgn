@@ -38,11 +38,19 @@ Server components only mark what should move:
 
 Touch screens keep their native scrolling. With reduced motion, or without scripts, everything is simply there.
 
+`page-turn.ts` changes pages with the browser's own View Transitions: a deeper page is laid over the last one, going back
+up lifts it off. A link with `data-turn="grow"` in the floor viewer lets the model grow into the next page's picture.
+
 ## Floor systems
 
 `FloorViewer` shows Monoblok's four systems: coating, X-COAT, polishing and floor concrete. The scene loads after the
 first scroll, close to the section. It turns by mouse, touch and arrow keys, and a vertical swipe still scrolls the page.
 With reduced motion it stays interactive, but the camera does not travel. How the model is made: `assets/floor/README.md`.
+
+## Product pages
+
+Each system's page opens with the same model close up, live: `cover.ts` holds the camera shots. `film.tsx` runs these
+scenes and the hero alike, with the same rules for slow devices.
 
 ## 3D hero
 
