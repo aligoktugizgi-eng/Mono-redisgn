@@ -148,11 +148,16 @@ function Stage(props: StageProps) {
         hover(at(x, y));
         if (calm) return;
         director.rig.look(x, y);
+        director.hand.point(x, y);
         invalidate();
+      },
+      onDrag: (x, y) => {
+        if (!calm) director.hand.point(x, y);
       },
       onLeave: () => {
         hover(null);
         director.rig.look(0, 0);
+        director.hand.leave();
         invalidate();
       },
     });

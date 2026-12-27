@@ -37,6 +37,8 @@ export const studio = /* glsl */ `
   /** Strength of the lamps, and of each long light. */
   uniform float uPower;
   uniform vec4 uTubes;
+  /** A small lamp that follows the visitor's hand: where it is held, as the rig sees it, and its strength. */
+  uniform vec4 uHand;
   #if ABOVE > 0
     /** Slabs overhead: corner cut, underside, top side, how much light they stop. */
     uniform vec4 uAbove[ ABOVE ];
@@ -85,12 +87,20 @@ export const studio = /* glsl */ `
     return max( dot( n, l ), 0.0 ) * max( - dot( l, to ), 0.0 ) / d;
   }
 
+  /** The pool of light under the hand. */
+  vec3 byHand( vec3 o, vec3 n ) {
+    if ( uHand.w == 0.0 ) return vec3( 0.0 );
+    vec3 l = uHand.xyz - o;
+    float d = dot( l, l );
+    return WHITE * uHand.w * max( dot( n, l ) * inversesqrt( d ), 0.0 ) / ( 0.12 + d );
+  }
+
   /** Light arriving at an open matte point, per unit of colour. */
   vec3 lit( vec3 p, vec3 n ) {
     vec3 o = toRig( p );
     vec3 m = toRig( n );
     vec3 light = WHITE * ( 62.0 * lamp( KEY_AT - o, m, KEY_TO ) + 5.0 * lamp( KICK_AT - o, m, KICK_TO ) + 0.2 * max( n.y, 0.0 ) );
-    return ( light + COOL * ( 23.0 * lamp( RIM_AT - o, m, RIM_TO ) + 0.03 ) ) * uPower;
+    return ( light + COOL * ( 23.0 * lamp( RIM_AT - o, m, RIM_TO ) + 0.03 ) ) * uPower + byHand( o, m );
   }
 
   /** The same below other layers, with their shadows. */
@@ -124,7 +134,7 @@ export const studio = /* glsl */ `
     light += WHITE * 5.0 * lamp( KICK_AT - o, m, KICK_TO );
     light += WHITE * 0.25 * clamp( ( dot( m, vec3( 0.0, 0.707, -0.707 ) ) + 0.25 ) * 1.05, 0.0, 1.0 ) * sky;
     light += COOL * 0.035 * ( 0.6 + 0.4 * n.y ) * sky;
-    return light * uPower;
+    return light * uPower + byHand( o, m ) * mix( 0.3, 1.0, sky );
   }
 
   /** A square lamp in a mirror. */

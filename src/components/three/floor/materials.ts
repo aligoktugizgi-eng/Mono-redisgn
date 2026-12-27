@@ -20,6 +20,8 @@ export interface Shared {
   uPower: IUniform<number>;
   /** Strength of each long light, from left to right. */
   uTubes: IUniform<Vector4>;
+  /** The lamp that follows the visitor's hand: its place in the rig, and its strength. */
+  uHand: IUniform<Vector4>;
   /** 1 while resin is poured, 0 while machines work the concrete. */
   uWild: IUniform<number>;
 }

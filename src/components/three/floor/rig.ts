@@ -113,6 +113,11 @@ export class Rig {
     this.gaze.toY = y;
   }
 
+  /** How far the camera has followed the mouse sideways, from -1 to 1. */
+  get leaning() {
+    return this.gaze.x;
+  }
+
   /** Ends the slow travel and the leaning at once, so the camera stands exactly on its shot. */
   rest() {
     this.float(0);
@@ -213,6 +218,8 @@ interface Hands {
   /** A press without a drag. Coordinates run from -1 to 1. */
   onTap: (x: number, y: number) => void;
   onHover: (x: number, y: number) => void;
+  /** Where the hand is while it turns the model. */
+  onDrag?: (x: number, y: number) => void;
   onLeave: () => void;
 }
 
@@ -288,6 +295,7 @@ export function connectHands(surface: HTMLElement, rig: Rig, hands: Hands, flip 
       speed = speed * 0.6 - ((dx * rate) / Math.max(1, event.timeStamp - last)) * 0.4;
       last = event.timeStamp;
     }
+    hands.onDrag?.(...place(event));
     hands.onMove();
   };
 

@@ -26,6 +26,8 @@ const PAGE = "#050505";
 const iris = { open: 0.011, from: 7.9, growth: 0.65 };
 /** How far the light falls behind when the camera moves off its rails. Reflections glide instead of sticking. */
 const LAG = 0.5;
+/** How far the light swings with the mouse, in radians. */
+const SWING = 0.2;
 /** One pass of the levelling laser over the finished floor: when it starts and ends, and its path. */
 const laser = { start: 1.4, end: 3.6, from: -1.75, to: 1.75, off: -9 };
 /** How eagerly the film follows the scrolling, and how it goes to its last picture before a cut. */
@@ -239,7 +241,7 @@ export class Story implements Film {
       crop.height,
     );
     camera.updateMatrixWorld();
-    const light = view.az + shot.lamp - LAG * Math.sin(view.az - shot.view.az);
+    const light = view.az + shot.lamp - LAG * Math.sin(view.az - shot.view.az) - this.rig.leaning * SWING;
     floor.shared.uRig.value.set(Math.cos(light), Math.sin(light));
     floor.shared.uPower.value = MathUtils.lerp(from.power ?? 1, to.power ?? 1, smoother(t));
     optics.distance = view.dist - shot.view.dist + shot.sharp;

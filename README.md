@@ -47,6 +47,7 @@ camera comes to rest, and only new words arrive.
 
 `FloorViewer` shows Monoblok's four systems: coating, X-COAT, polishing and floor concrete. The scene loads after the
 first scroll, close to the section. It turns by mouse, touch and arrow keys, and a vertical swipe still scrolls the page.
+The studio's lights swing with the mouse, and a small lamp follows it over the layers.
 With reduced motion it stays interactive, but the camera does not travel. How the model is made: `assets/floor/README.md`.
 
 ## Films of the floor

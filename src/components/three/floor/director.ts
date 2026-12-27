@@ -1,7 +1,8 @@
 import { MathUtils, type PerspectiveCamera, type Ray } from "three";
 import { systemIds, type SystemId } from "@/lib/floor-systems";
 import { gsap } from "@/lib/gsap";
-import { fronts, HALF, type Animate, type Floor, type Part } from "./model";
+import { aim, Hand } from "./hand";
+import { fronts, HALF, type Animate, type Floor } from "./model";
 import { Rig, type View } from "./rig";
 import { casting, closeups, opening, partIds, stairs, systems, whole, wide, type PartId } from "./systems";
 
@@ -11,6 +12,8 @@ const laser = { from: -1.75, to: 1.75, off: -9 };
 const DUSK = 0.1;
 /** How far the lights fall behind when the camera turns. Reflections glide instead of sticking. */
 const LAG = 0.34;
+/** How far the lights swing with the mouse, in radians: their reflections glide over the resin along with it. */
+const SWING = 0.3;
 /** Depth of field: blur far behind the focus from the widest view, and how fast the focus travels to another layer. */
 const iris = { open: 0.011, pull: 3.2 };
 /** The long lights come on one after the other. */
@@ -33,6 +36,7 @@ const idle = { after: 2.4, reach: 0.4 };
  */
 export class Director {
   readonly rig = new Rig(wide);
+  readonly hand: Hand;
   /** What the lens is set to. Sharpness follows the picked layer. */
   readonly optics = { distance: wide.dist, aperture: iris.open };
   /** 0 with the floor assembled, 1 with the layers apart. */
@@ -62,7 +66,9 @@ export class Director {
     private readonly redraw: () => void,
     /** Everything changes at once, without travel. */
     private readonly calm: boolean,
-  ) {}
+  ) {
+    this.hand = new Hand(floor);
+  }
 
   /** Whether a layer is picked out: not in the dark, and not while the floor is being poured. */
   get shows() {
@@ -360,7 +366,7 @@ export class Director {
     camera.position.y += view.y;
     camera.position.z += view.z;
     camera.lookAt(view.x, view.y, view.z);
-    const light = view.az - LAG * Math.sin(view.az - wide.az);
+    const light = view.az - LAG * Math.sin(view.az - wide.az) - rig.leaning * SWING;
     floor.shared.uRig.value.set(Math.cos(light), Math.sin(light));
 
     // A square around the model always fits, as in the still pictures. Seen from above it needs more room.
@@ -368,6 +374,7 @@ export class Director {
     camera.zoom = Math.min(1, aspect) * (1 - 0.14 * above);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    const reaching = this.hand.step(camera, light, this.shows ? this.power : 0, seconds);
 
     // From afar the lens is set a hand in front of the middle of the layer, up close on its front edge.
     const { sharp } = this;
@@ -381,21 +388,12 @@ export class Director {
       view.dist - (sharp.height - view.y) * Math.cos(view.pol) - MathUtils.lerp(0.3, sharp.front * Math.sin(view.pol) - 0.05, near);
     // As with a real lens, the closer the camera, the shallower the focus.
     optics.aperture = iris.open * (wide.dist / view.dist) ** 1.3;
-    return Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004 || swing.reach > 0.01;
+    return reaching || Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004 || swing.reach > 0.01;
   }
 
-  /** The layer under a ray. Solved on the slabs themselves, which costs nothing. */
+  /** The layer under a ray. */
   hit(ray: Ray): PartId | null {
-    let nearest = Infinity;
-    let found: PartId | null = null;
-    for (const part of Object.values(this.floor.parts)) {
-      const distance = reach(ray, part);
-      if (distance < nearest) {
-        nearest = distance;
-        found = part.id;
-      }
-    }
-    return found;
+    return aim(this.floor, ray).part?.id ?? null;
   }
 
   dispose() {
@@ -422,24 +420,4 @@ function ahead({ az, x, z }: View, cut: number) {
   ] as const;
   // Only a side the line runs towards can stop it. The first two exist on both ends.
   return Math.min(sides[0][1] / Math.abs(dx), sides[1][1] / Math.abs(dz), sides[2][0] > 0 ? sides[2][1] / sides[2][0] : Infinity);
-}
-
-/** Distance along the ray to a layer, or Infinity. Thin layers count as a little thicker, for fingers. */
-function reach({ origin: o, direction: d }: Ray, { group, setup, cut }: Part) {
-  if (setup.shown < 0.5) return Infinity;
-  const width = group.scale.x;
-  const foot = group.position.y;
-  let enter = 0;
-  let leave = Infinity;
-  const clip = (from: number, step: number, low: number, high: number) => {
-    const a = (low - from) / step;
-    const b = (high - from) / step;
-    enter = Math.max(enter, Math.min(a, b));
-    leave = Math.min(leave, Math.max(a, b));
-  };
-  clip(o.x, d.x, -HALF.x * width, HALF.x * width);
-  clip(o.z, d.z, -HALF.z * width, HALF.z * width);
-  clip(o.y, d.y, foot - 0.015, foot + setup.tall + 0.015);
-  clip(o.x + o.z, d.x + d.z, -9, (HALF.x + HALF.z - cut) * width);
-  return enter < leave ? enter : Infinity;
 }
