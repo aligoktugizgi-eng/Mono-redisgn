@@ -35,7 +35,7 @@ export const partners: Record<PartnerId, PartnerFacts> = {
   dramix: { group: "fibre", site: "https://www.bekaert.com/", part: "concrete", expertise: "concrete", logo: [640, 142] },
   adfil: { group: "fibre", site: "https://www.adfil.com/", part: "concrete", expertise: "concrete", logo: [640, 141] },
   permaban: { group: "joint", site: "https://www.permaban.com/", part: "joint", expertise: "maintenance", logo: [640, 179] },
-  rocland: { group: "surface", site: "https://www.rocland.eu/", part: "hardener", expertise: "concrete", logo: [222, 200] },
+  rocland: { group: "surface", site: "https://www.rocland.eu/", part: "hardener", expertise: "concrete", logo: [171, 200] },
   perk: { group: "surface", part: "hardener", expertise: "concrete", logo: [640, 197] },
   "rinol-drt-polish": { group: "surface", part: "surface", expertise: "polishing", logo: [456, 200] },
   rinol: { group: "surface", part: "coating", expertise: "coating", logo: [532, 200] },

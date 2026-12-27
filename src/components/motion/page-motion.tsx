@@ -138,7 +138,8 @@ function reveal(block: HTMLElement): (() => void)[] {
     gsap.from(picture.querySelectorAll("img"), { scale: 1.3, clearProps: "transform", ...timing, duration: 2.1, ease: "power3.out" });
   });
 
-  return of("figure").map((figure, i) => roll(figure, 0.12 * i, scrollTrigger()));
+  // A figure can be a word, such as "Low-VOC". That one stands still.
+  return of("figure").flatMap((figure, i) => (/\d/.test(figure.textContent ?? "") ? [roll(figure, 0.12 * i, scrollTrigger())] : []));
 }
 
 /** Digits roll into place, like those of a measuring instrument. Returns what puts the plain text back. */
@@ -158,7 +159,7 @@ function roll(figure: HTMLElement, delay: number, scrollTrigger: ScrollTrigger.V
   const shown = make("", figure);
   shown.ariaHidden = "true";
   const strips: HTMLElement[] = [];
-  for (const piece of text.split(/(\d+)/)) {
+  for (const piece of text.split(/(\d+[#%]?)/)) {
     if (!/^\d/.test(piece)) {
       shown.append(piece);
       continue;
@@ -167,6 +168,10 @@ function roll(figure: HTMLElement, delay: number, scrollTrigger: ScrollTrigger.V
     // Digits run from left to right in every language.
     digits.dir = "ltr";
     for (const digit of piece) {
+      if (!/\d/.test(digit)) {
+        digits.append(digit);
+        continue;
+      }
       const strip = make("", make("reel", digits));
       strip.textContent = Array.from({ length: 11 + Number(digit) }, (_, n) => n % 10).join("\n");
       strips.push(strip);

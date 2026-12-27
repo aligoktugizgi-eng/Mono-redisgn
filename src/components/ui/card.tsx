@@ -57,7 +57,8 @@ export function DataSheet({ rows }: { rows: readonly (readonly [value: string, l
       {rows.map(([value, label]) => (
         <div key={label} data-reveal className="flex flex-row-reverse items-baseline justify-between gap-6 border-t border-line-strong py-4">
           <dt className="max-w-[15rem] text-end text-small text-muted">{label}</dt>
-          <dd data-reveal="figure" className="shrink-0 text-[clamp(1.375rem,1.2rem+0.8vw,1.875rem)] leading-tight font-[560] tabular-nums [font-stretch:112%]">
+          {/* A Latin unit keeps its place behind the number in Arabic. */}
+          <dd data-reveal="figure" dir={/[a-z]/i.test(value) ? "ltr" : undefined} className="shrink-0 text-[clamp(1.375rem,1.2rem+0.8vw,1.875rem)] leading-tight font-[560] tabular-nums [font-stretch:112%]">
             {value}
           </dd>
         </div>

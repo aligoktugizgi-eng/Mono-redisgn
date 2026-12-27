@@ -199,8 +199,7 @@ export class Plan implements Film {
     this.wait = new Float32Array(count);
     this.mood = Array.from({ length: count }, () => "level");
     this.next = [...this.mood];
-    for (let i = 0; i < count; i++) this.state.setXY(i, unlaid, 1);
-    this.measure();
+    this.set(true);
     if (process.env.NODE_ENV === "development") this.gl.debug.checkShaderErrors = true;
   }
 
@@ -216,21 +215,33 @@ export class Plan implements Film {
     if (this.picked) this.fresh = 0.01;
   }
 
+  /**
+   * Pictures still to come that show the finished floor before anything has been laid. They stay behind the still
+   * picture: safety.ts looks at the second one, and an empty dark hall would pass for a device that draws nothing.
+   */
+  private rehearsal = 2;
+
+  /** The whole floor lies and is lit, or none of it is. */
+  private set(finished: boolean) {
+    this.time = finished ? 60 : 0;
+    for (let i = 0; i < this.count; i++) {
+      const goal = moods[this.mood[i]!];
+      this.state.setXY(i, finished ? goal.top : unlaid, finished ? goal.light : 1);
+    }
+    this.state.needsUpdate = true;
+    this.lay();
+    this.measure();
+  }
+
   /** Lays the floor, once the section has come into view. Whoever has already seen it whole finds it finished. */
   enter(finished = false) {
     if (this.entered) return;
     this.entered = true;
-    this.time = finished ? 60 : 0;
     if (finished) {
       this.rig.cut(this.shot());
-      this.lay();
-      for (let i = 0; i < this.count; i++) {
-        this.mood[i] = this.next[i]!;
-        this.state.setXY(i, moods[this.mood[i]!].top, moods[this.mood[i]!].light);
-      }
-      this.state.needsUpdate = true;
-      this.measure();
+      this.next.forEach((mood, i) => (this.mood[i] = mood));
     } else this.shoot("intro");
+    this.set(finished);
     this.rig.float(0.34);
   }
 
@@ -339,6 +350,7 @@ export class Plan implements Film {
   step(seconds: number) {
     const { uniforms, rig } = this;
     if (this.entered) this.time += seconds;
+    else if (this.rehearsal >= 0 && this.rehearsal-- === 0) this.set(false);
     const moving = rig.step(seconds);
     const working = this.lay();
     const settling = this.settle(seconds);
@@ -372,7 +384,7 @@ export class Plan implements Film {
 
   /** The laser goes ahead, and behind it one slab after the other comes up. */
   private lay() {
-    const share = this.entered ? MathUtils.clamp(this.time / laying.lasts, 0, 1) : 0;
+    const share = MathUtils.clamp(this.time / laying.lasts, 0, 1);
     const front = MathUtils.lerp(laying.from, laying.to, MathUtils.smootherstep(share, 0, 1));
     this.uniforms.uBeam.value.set(front, MathUtils.smoothstep(share, 0, 0.12) * (1 - MathUtils.smoothstep(share, 0.86, 1)));
     this.front = share >= 1 ? 99 : front;

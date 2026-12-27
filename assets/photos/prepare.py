@@ -139,6 +139,15 @@ def grade(image, exposure, colour, shade):
     return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
 
 
+def rocland(image):
+    """The file ends in the middle of the last stroke of its wordmark, next to a scrap of another word. The scrap goes, the stroke is finished."""
+    image = image.convert("RGB").crop((318, 50, 722, 512))
+    whole = Image.new("RGB", (image.width, image.height + 7), "white")
+    whole.paste(image, (0, 0))
+    whole.paste(image.crop((0, image.height - 2, image.width, image.height - 1)).resize((image.width, 7)), (0, image.height))
+    return whole
+
+
 def mark(image):
     """Ink on white becomes soft white on nothing, cropped to the mark. A logo that is transparent already only changes colour."""
     if image.mode == "RGBA" and image.getextrema()[3][0] < 10:
@@ -168,6 +177,7 @@ if __name__ == "__main__":
             continue
         path = root / "logos" / f"{name}.webp"
         path.parent.mkdir(parents=True, exist_ok=True)
-        logo = mark(Image.open(originals / source))
+        logo = Image.open(originals / source)
+        logo = mark(rocland(logo) if name == "rocland" else logo)
         logo.thumbnail((640, 200), Image.LANCZOS)
         logo.save(path, quality=88, alpha_quality=92, method=6)
