@@ -96,7 +96,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
               aria-pressed={active}
               onClick={() => setShown({ system: id, row: stars[id] })}
               className={clsx(
-                "relative px-gutter py-4 text-start transition-colors duration-300 focus-visible:outline-offset-[-4px] lg:px-8 lg:py-6",
+                "relative px-gutter py-4 text-start transition-colors duration-300 focus-visible:outline-offset-[-4px] lg:px-8 lg:py-6 laptop:py-3.5",
                 active ? "bg-navy-1" : "bg-jet-soft hover:bg-jet-raised",
               )}
             >
@@ -119,7 +119,8 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
       <Slab className="max-lg:rounded-none lg:grid-cols-5 lg:rounded-t-none">
         <div
           data-floor-panel
-          className="@container-[size] relative h-[min(56svh,28rem)] overflow-hidden bg-jet-soft md:h-[min(58svh,38rem)] lg:col-span-3 lg:h-auto lg:min-h-[clamp(33rem,66svh,44rem)]"
+          // On a laptop the whole viewer fits below the header.
+          className="@container-[size] relative h-[min(56svh,28rem)] overflow-hidden bg-jet-soft md:h-[min(58svh,38rem)] lg:col-span-3 lg:h-auto lg:min-h-[clamp(33rem,66svh,44rem)] laptop:min-h-[calc(100svh-11rem)]"
         >
           <div
             ref={surface}
@@ -158,7 +159,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
           {/* The button stays on the left in every language: the broken corner is on the right. */}
           <div
             className={clsx(
-              "pointer-events-none absolute inset-x-0 bottom-0 flex flex-row-reverse items-center justify-between gap-4 px-gutter pb-4 transition-opacity duration-700 lg:px-8 lg:pb-7 rtl:flex-row",
+              "pointer-events-none absolute inset-x-0 bottom-0 flex flex-row-reverse items-center justify-between gap-4 px-gutter pb-4 transition-opacity duration-700 lg:px-8 lg:pb-7 laptop:pb-5 rtl:flex-row",
               live ? "opacity-100" : "invisible opacity-0",
             )}
           >
@@ -185,7 +186,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                     onClick={() => pick(index)}
                     className={clsx(
                       "relative flex flex-col items-center gap-2.5 px-1 py-4 text-center transition-colors duration-300 focus-visible:outline-offset-[-4px]",
-                      "lg:flex-row-reverse lg:justify-between lg:gap-6 lg:px-8 lg:py-5 lg:text-start",
+                      "lg:flex-row-reverse lg:justify-between lg:gap-6 lg:px-8 lg:py-5 lg:text-start laptop:py-2.5",
                       active ? "bg-navy-1" : "bg-jet-soft hover:bg-jet-raised",
                     )}
                   >
@@ -209,7 +210,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
             })}
           </ol>
 
-          <div data-reveal className="flex flex-col justify-between gap-7 bg-jet-soft px-gutter py-7 lg:px-8 lg:py-8">
+          <div data-reveal className="flex flex-col justify-between gap-7 bg-jet-soft px-gutter py-7 lg:px-8 lg:py-8 laptop:gap-4 laptop:py-5">
             {/* Every text shares one grid cell, so the height never changes. */}
             <div aria-live="polite" className="grid">
               {systemIds.flatMap((id) =>
@@ -227,7 +228,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                     >
                       <h3 className="text-h3">{layer.name}</h3>
                       <p className="mt-1 text-small text-muted lg:hidden">{layer.role}</p>
-                      <p className="mt-3 text-muted">{layer.text}</p>
+                      <p className="mt-3 text-muted laptop:mt-2">{layer.text}</p>
                     </div>
                   );
                 }),
@@ -244,7 +245,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                 </span>
                 <ArrowIcon className="shrink-0 text-muted transition-[translate,color] duration-300 group-hover/link:translate-x-1 group-hover/link:text-soft rtl:group-hover/link:-translate-x-1" />
               </Link>
-              <p className="mt-3 text-small text-muted">{text.scale}</p>
+              <p className="mt-3 text-small text-muted laptop:mt-0.5">{text.scale}</p>
             </div>
           </div>
         </div>
@@ -301,7 +302,7 @@ function Sample({ system, row }: { system: SystemId; row: number }) {
   return (
     <span
       aria-hidden="true"
-      className="size-9 shrink-0 rounded-cut border border-line-strong bg-[url(/images/floor-samples.webp)] bg-[length:400%_400%] lg:size-11"
+      className="size-9 shrink-0 rounded-cut border border-line-strong bg-[url(/images/floor-samples.webp)] bg-[length:400%_400%] lg:size-11 laptop:size-10"
       style={{
         backgroundPosition: `${(row / 3) * 100}% ${(systemIds.indexOf(system) / (length - 1)) * 100}%`,
       }}

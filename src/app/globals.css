@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Laptop windows: wide, but too short for roomy panels. */
+@custom-variant laptop (@media (min-width: 64rem) and (max-height: 56rem));
+
 /* ------------------------------------------------------------------ */
 /* Tokens                                                              */
 /* ------------------------------------------------------------------ */

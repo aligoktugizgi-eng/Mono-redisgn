@@ -11,6 +11,9 @@ const laser = { from: -1.75, to: 1.75, off: -9 };
 const DUSK = 0.1;
 /** How far the lights fall behind when the camera turns. Reflections glide instead of sticking. */
 const LAG = 0.34;
+/** Layers part with a soft start and a long settle, and come to rest on each other gently. */
+const parting = { duration: 2.1, ease: "power1.out" };
+const joining = { duration: 1.1, ease: "sine.inOut" };
 
 /**
  * Stages the model: camera, studio light, the gap between layers and the materials all move
@@ -82,7 +85,7 @@ export class Director {
       .timeline({ onUpdate: this.redraw })
       .to(this, { power: 1, duration: 2.2, ease: "power2.inOut" }, 0)
       .call(() => this.shoot(wide, "intro"), undefined, 0.3)
-      .to(this, { open: this.apart ? 1 : 0, duration: 2.4, ease: "power2.inOut" }, 0.9)
+      .to(this, { open: this.apart ? 1 : 0, ...parting, duration: 2.8 }, 0.9)
       .call(() => this.light(1.1), undefined, 1.7)
       .call(() => this.sweep(), undefined, 2.3)
       .call(() => this.float(1), undefined, 2.6);
@@ -131,15 +134,15 @@ export class Director {
     this.shoot(this.apart ? { ...wide, dist: 7 } : whole);
     this.scene = gsap
       .timeline({ onUpdate: this.redraw })
-      .to(this, { open: 0, duration: 0.8, ease: "power3.inOut" }, 0)
-      .to(this, { power: 0.22, duration: 0.6, ease: "power2.in" }, 0.1)
-      .call(() => dress(0.8), undefined, 0.6)
-      .to(this, { power: 1, duration: 1.3, ease: "power2.out" }, 1.05)
-      .to(this, { open, duration: 1.7, ease: "power3.inOut" }, 1.05)
-      .call(() => this.shoot(open ? wide : whole), undefined, 1.05)
-      .call(() => this.light(0.9), undefined, 1.5)
-      .call(() => this.sweep(), undefined, 1.9)
-      .call(() => this.float(0.8), undefined, 2.4);
+      .to(this, { open: 0, ...joining }, 0)
+      .to(this, { power: 0.22, duration: 0.8, ease: "sine.in" }, 0.15)
+      .call(() => dress(0.8), undefined, 0.8)
+      .to(this, { power: 1, duration: 1.5, ease: "power2.out" }, 1.25)
+      .to(this, { open, ...parting }, 1.25)
+      .call(() => this.shoot(open ? wide : whole), undefined, 1.2)
+      .call(() => this.light(0.9), undefined, 1.8)
+      .call(() => this.sweep(), undefined, 2.2)
+      .call(() => this.float(0.8), undefined, 2.7);
   }
 
   /** Separates or assembles the layers. */
@@ -159,7 +162,7 @@ export class Director {
     // Opening, the camera makes room first. Closing, the layers settle before it moves in.
     this.scene = gsap
       .timeline({ onUpdate: this.redraw })
-      .to(this, { open, duration: 1.7, ease: "power3.inOut" }, apart ? 0.15 : 0)
+      .to(this, { open, ...(apart ? parting : joining) }, apart ? 0.15 : 0)
       .call(() => this.shoot(view), undefined, apart ? 0 : 0.6)
       .call(() => this.float(0.8), undefined, 1);
   }
