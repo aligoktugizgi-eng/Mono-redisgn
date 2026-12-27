@@ -57,6 +57,7 @@ scenes and the hero alike, with the same rules for slow devices.
 `HeroStage` draws over the still picture in `public/images`, and only after the page has loaded. A levelling laser runs
 down the aisle and the lamps rise behind it. Scrolling then takes the camera down to the floor, into the next section.
 Visitors keep the still picture if they prefer reduced motion, save data, have little memory, lack WebGL 2 or get slow frames.
+`pace.ts` finds the sharpest picture each device can draw in time: more pixels while frames come on time, fewer when not.
 Drawing stops a while after the last movement and when the hero is off screen.
 
 How the model and the stills are made: `assets/hero/README.md`.

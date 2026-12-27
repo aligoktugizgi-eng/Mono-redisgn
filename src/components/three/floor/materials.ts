@@ -90,13 +90,15 @@ const varyings = /* glsl */ `
 
 /** The picked layer gets a fine line of light along its upper edge and one pass of the levelling laser. */
 const focus = /* glsl */ `
-  vec3 picked( vec2 at, float cut, float below, float width ) {
+  vec3 picked( vec2 at, float cut, float below, float width, float facing ) {
     // Zero in the middle of the rounded edge, growing across the top and down the side alike.
     // The pixel size is taken before the sign is dropped, or the line would break up where it crosses zero.
     float across = inset( at, cut ) - below;
     float px = max( fwidth( across ), 1e-4 );
     float rim = abs( across );
     float line = 1.0 - smoothstep( width, max( width, px * 0.4 ) + px * 1.2, rim );
+    // Along the back the edge lies on the outline, thinner than a pixel. Only its glow is left there.
+    line *= smoothstep( 0.02, 0.2, facing );
     float glow = exp( -rim * 24.0 ) * 0.055;
     float sweep = dot( at, vec2( 0.80, 0.60 ) ) - uScan;
     float beam = exp( -sweep * sweep / 0.00016 ) * 0.9 + exp( -abs( sweep ) * 15.0 ) * 0.05;
@@ -160,7 +162,7 @@ export function concreteMaterial(options: Options, colour: Texture, detail: Text
       #endif
       vec2 at = vWorld.xz / uLayer.w;
       float corner = smoothstep( 0.02, 0.10, ( HALF.x + HALF.y - uLayer.x - at.x - at.y ) * 0.70711 );
-      colour = colour * uDim + picked( at, uLayer.x, uLayer.y + uLayer.z - vWorld.y, 0.0016 ) * corner;
+      colour = colour * uDim + picked( at, uLayer.x, uLayer.y + uLayer.z - vWorld.y, 0.0016, dot( g, normalize( cameraPosition - vWorld ) ) ) * corner;
       gl_FragColor = vec4( colour, 1.0 );
       ${expose}
     }`,
@@ -449,7 +451,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         float line = behind( p.xz, uFront ) - 0.012;
         colour += vec3( 0.88, 0.94, 1.0 ) * ( 1.0 - uWild ) * ( exp( -line * line / 0.00005 ) * 0.9 + exp( -abs( line ) * 14.0 ) * 0.05 );
       }
-      colour = colour * uDim + picked( at, uShape.x, uShape.y + uShape.z - y, 0.0016 ) * max( uShape.w, 0.0 );
+      colour = colour * uDim + picked( at, uShape.x, uShape.y + uShape.z - y, 0.0016, dot( cut, v ) ) * max( uShape.w, 0.0 );
       gl_FragColor = vec4( colour, density );
       ${expose}
     }`,

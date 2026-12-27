@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CustomToneMapping } from "three";
 import type { Quality } from "@/lib/three-support";
+import { Pace } from "./pace";
 
 /** A live scene behind the opening text of a page. It starts on the still picture and takes over from it. */
 export interface Film {
@@ -43,13 +44,14 @@ export interface ReelProps extends FilmProps {
 
 const settings = {
   /**
-   * pixels: real pixels per frame, in millions. Large screens would otherwise pay for detail nobody sees.
-   * ratio: real pixels per pixel of the page, at most.
+   * pixels: real pixels per frame in millions, to start with and at most. Large screens would otherwise pay for
+   * detail nobody sees.
+   * ratio: real pixels per pixel of the page, likewise.
    * rest: how long the air keeps drifting when nobody moves, in seconds.
    */
-  low: { pixels: 0.85, ratio: 1.5, rest: 20 },
-  high: { pixels: 2.6, ratio: 1.75, rest: 60 },
-} satisfies Record<Quality, object>;
+  low: { pixels: [0.85, 1.4], ratio: [1.5, 2], rest: 20 },
+  high: { pixels: [2.6, 5.2], ratio: [1.75, 2], rest: 60 },
+} as const satisfies Record<Quality, object>;
 
 /** Runs a film: size, mouse, scrolling and frames. */
 export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled, onRatio, onAway }: ReelProps) {
@@ -57,13 +59,12 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
   const { pixels, ratio, rest } = settings[quality];
   useEffect(() => () => film.dispose(), [film]);
 
-  const now = useRef({ frames: 0, slow: 0, still: 0 });
+  const now = useRef({ frames: 0, still: 0 });
+  const million = (size.width * size.height * film.weight) / 1e6;
+  const [start, most] = [0, 1].map((i) => Math.min(window.devicePixelRatio, ratio[i]!, Math.sqrt(pixels[i]! / million))) as [number, number];
+  const [pace] = useState(() => new Pace(most / start));
   const [share, setShare] = useState(1);
-
-  useLayoutEffect(() => {
-    const fitting = Math.sqrt((pixels * 1e6) / film.weight / (size.width * size.height));
-    onRatio(Math.min(window.devicePixelRatio, ratio, fitting) * share);
-  }, [film, pixels, ratio, size, share, onRatio]);
+  useLayoutEffect(() => onRatio(Math.min(most, start * share)), [start, most, share, onRatio]);
   // A new size or resolution empties the canvas, so draw again before the browser can show that.
   useLayoutEffect(() => {
     film.resize(!window.matchMedia("(orientation: landscape)").matches, size.width, size.height, viewport.dpr);
@@ -120,15 +121,10 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
     const seconds = state.frames === 0 ? 0 : Math.min(delta, 1 / 20);
     state.frames += 1;
 
-    // Slow devices first get fewer pixels, then the still picture.
-    // 1/24 s leaves room for phones that cap at 30 frames a second in low power mode.
-    if (state.frames > 8 && delta < 0.5) {
-      state.slow = Math.max(0, state.slow + (delta > 1 / 24 ? 1 : -0.5));
-      if (state.slow > 60) onLost();
-      else if (state.slow > 24 && share === 1) {
-        state.slow = 0;
-        setShare(0.65);
-      }
+    if (state.frames > 8) {
+      const change = pace.note(delta);
+      if (change === "changed") setShare(pace.share);
+      if (change === "lost") onLost();
     }
 
     const travelling = film.step(seconds);

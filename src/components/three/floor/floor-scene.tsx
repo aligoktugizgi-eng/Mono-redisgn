@@ -7,6 +7,7 @@ import type { SystemId } from "@/lib/floor-systems";
 import { gsap, ScrollTrigger, scrollMotionOk, useGSAP } from "@/lib/gsap";
 import type { Quality } from "@/lib/three-support";
 import { Lens } from "../lens";
+import { Pace } from "../pace";
 import { Director } from "./director";
 import { Dust } from "./dust";
 import { HALF } from "./model";
@@ -15,9 +16,10 @@ import { systems } from "./systems";
 import { useFloor } from "./use-floor";
 
 const settings = {
-  low: { dpr: 1.5, taps: 30, reach: 4, dust: 70 },
-  high: { dpr: 2, taps: 40, reach: 5, dust: 150 },
-} satisfies Record<Quality, object>;
+  /** dpr: real pixels per pixel of the page, to start with and at most. */
+  low: { dpr: [1.5, 2.25], taps: 30, reach: 4, dust: 70 },
+  high: { dpr: [2, 2], taps: 40, reach: 5, dust: 150 },
+} as const satisfies Record<Quality, object>;
 
 /** How close to the side of the panel the line to the list may start, in pixels. */
 const EDGE = 56;
@@ -52,15 +54,15 @@ export interface FloorSceneProps {
 }
 
 interface StageProps extends FloorSceneProps {
-  /** Fewer pixels, after a slow start. */
-  reduced: boolean;
+  pace: Pace;
+  /** Pixels inside the lens for each pixel on the screen. */
+  extra: number;
   onCompiled: () => void;
-  /** Frames take too long: draw fewer pixels. */
-  onSlow: () => void;
+  onPace: () => void;
 }
 
 function Stage(props: StageProps) {
-  const { quality, surface, system, row, picks, exploded, entered, calm, reduced } = props;
+  const { quality, surface, system, row, picks, exploded, entered, calm, pace, extra } = props;
   const { gl, scene, size, viewport, frameloop, invalidate } = useThree();
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const floor = useFloor(quality);
@@ -88,7 +90,7 @@ function Stage(props: StageProps) {
   }, [director, entered]);
   useEffect(() => invalidate(), [frameloop, invalidate]);
 
-  const now = useRef({ time: 0, frames: 0, slow: 0, flowing: false, air: 0, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
+  const now = useRef({ time: 0, frames: 0, flowing: false, air: 0, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
   const draw = useCallback(() => {
     const { time, air } = now.current;
     lens.render(scene, camera, director.optics, time);
@@ -96,14 +98,12 @@ function Stage(props: StageProps) {
   }, [gl, lens, dust, director, scene, camera]);
   // A new size or resolution empties the canvas, so draw again before the browser can show that.
   useLayoutEffect(() => {
-    // Screens with large pixels get extra ones inside the lens, for smooth edges.
-    const extra = quality === "high" && viewport.dpr < 1.5 && !reduced ? 1.5 : 1;
     lens.setSize(Math.round(size.width * viewport.dpr * extra), Math.round(size.height * viewport.dpr * extra));
     if (now.current.frames < 4) return;
     director.frame(camera, size.width / size.height);
     draw();
     invalidate();
-  }, [director, lens, draw, quality, reduced, camera, size, viewport.dpr, invalidate]);
+  }, [director, lens, draw, extra, camera, size, viewport.dpr, invalidate]);
 
   useEffect(() => {
     let current = true;
@@ -182,16 +182,10 @@ function Stage(props: StageProps) {
     state.frames += 1;
     state.time += seconds;
 
-    // Slow devices first get fewer pixels, then the still picture.
-    if (state.flowing && state.frames > 8 && delta < 0.5) {
-      state.slow = Math.max(0, state.slow + (delta > 1 / 22 ? 1 : -0.5));
-      if (state.slow > 60) {
-        state.slow = 0;
-        props.onLost();
-      } else if (state.slow > 24 && !reduced) {
-        state.slow = 0;
-        props.onSlow();
-      }
+    if (state.flowing && state.frames > 8) {
+      const change = pace.note(delta);
+      if (change === "changed") props.onPace();
+      if (change === "lost") props.onLost();
     }
 
     const { rig } = director;
@@ -199,7 +193,7 @@ function Stage(props: StageProps) {
     const travelling = rig.step(seconds) && !calm;
     const focusing = director.frame(camera, size.width / size.height, calm ? Infinity : seconds);
     // Dust shows only while the camera travels, so the last picture does not freeze it in the air.
-    const windy = travelling && entered && !reduced;
+    const windy = travelling && entered && pace.share > 0.75;
     state.air = MathUtils.damp(state.air, windy ? 1 : 0, windy ? 0.7 : 1.4, seconds);
     if (state.air < 0.01 && !windy) state.air = 0;
     draw();
@@ -259,10 +253,15 @@ function Stage(props: StageProps) {
 
 export default function FloorScene(props: FloorSceneProps) {
   const { surface, quality, onReady, onLost } = props;
-  const { dpr } = settings[quality];
+  // Screens with large pixels get extra ones inside the lens, for smooth edges.
+  const real = window.devicePixelRatio;
+  const fine = quality === "high" && real < 1.5 ? real * 1.5 : real;
+  const [start, most] = settings[quality].dpr;
+  const [pace] = useState(() => new Pace(Math.min(fine, most) / Math.min(fine, start)));
+  const [share, setShare] = useState(1);
+  const sharp = Math.min(fine, start) * share;
   const [phase, setPhase] = useState<"compiling" | "warming" | "ready">("compiling");
   const [onScreen, setOnScreen] = useState(true);
-  const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
     const element = surface.current;
@@ -275,7 +274,7 @@ export default function FloorScene(props: FloorSceneProps) {
   }, [surface]);
 
   const compiled = useCallback(() => setPhase((now) => (now === "compiling" ? "warming" : now)), []);
-  const slow = useCallback(() => setReduced(true), []);
+  const paced = useCallback(() => setShare(pace.share), [pace]);
   const ready = useCallback(() => {
     setPhase("ready");
     onReady();
@@ -286,7 +285,7 @@ export default function FloorScene(props: FloorSceneProps) {
   return (
     <Canvas
       frameloop={drawing ? "demand" : "never"}
-      dpr={reduced ? Math.min(window.devicePixelRatio, dpr) * 0.65 : [1, dpr]}
+      dpr={Math.min(real, sharp)}
       resize={{ scroll: false }}
       // Pointer input is handled on the surrounding element, so page scrolling keeps working.
       style={{ pointerEvents: "none" }}
@@ -299,7 +298,7 @@ export default function FloorScene(props: FloorSceneProps) {
         gl.domElement.addEventListener("webglcontextlost", onLost, { once: true });
       }}
     >
-      <Stage {...props} reduced={reduced} onReady={ready} onCompiled={compiled} onSlow={slow} />
+      <Stage {...props} pace={pace} extra={Math.max(1, sharp / real)} onReady={ready} onCompiled={compiled} onPace={paced} />
     </Canvas>
   );
 }
