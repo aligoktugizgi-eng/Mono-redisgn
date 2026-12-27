@@ -108,11 +108,12 @@ function reveal(block: HTMLElement): (() => void)[] {
   const rising = of("", "true");
   if (rising.length) {
     gsap.from(rising, {
-      autoAlpha: 0,
+      // Not hidden, only clear: the Tab key has to find the links in here.
+      opacity: 0,
       y: 28,
       delay: headings.length ? 0.18 : 0,
       stagger: 0.085,
-      clearProps: "transform,opacity,visibility",
+      clearProps: "transform,opacity",
       scrollTrigger: scrollTrigger(),
     });
   }

@@ -63,6 +63,8 @@ const hallFragment = /* glsl */ `
   uniform float uLamps;
   /** Radius of the blur while a slab passes in front, in window heights. */
   uniform float uBlur;
+  /** Exposure of the photograph. */
+  uniform float uLight;
   /** 1 where words start on the left, -1 on the right. */
   uniform float uSide;
   varying float vFoot;
@@ -70,7 +72,7 @@ const hallFragment = /* glsl */ `
   vec4 grad;
 
   vec3 photo( vec2 at ) {
-    return textureGrad( uPhoto, ( at - 0.5 ) * uCrop + 0.5, grad.xy, grad.zw ).rgb;
+    return textureGrad( uPhoto, ( at - 0.5 ) * uCrop + 0.5, grad.xy, grad.zw ).rgb * uLight;
   }
 
   /** Out of focus, or a touch sharper than the file. */
@@ -151,7 +153,9 @@ const hallFragment = /* glsl */ `
       float more = clamp( ( mirrors( below * eye ) - was ) / ( 1.0 - was ), 0.0, 1.0 ) * 0.86;
       if ( more > 0.004 ) {
         float away = at.y - stands;
-        vec2 wave = textureLod( uWaves, vec2( at.x * aspect * 1.4, 0.35 / max( below, 0.02 ) ), 1.0 ).rg - 0.5;
+        // The faint swell of the seal, which evens out with distance.
+        float deep = 0.30 / max( below, 0.01 );
+        vec2 wave = textureLod( uWaves, vec2( at.x * aspect * 1.4, deep ), max( log2( 512.0 * px * deep / max( below * eye, 0.004 ) ), 0.0 ) ).rg - 0.5;
         vec2 to = vec2( at.x + wave.x * away * 0.10, stands - away * ( 1.0 + wave.y * 0.5 ) - lift );
         float soft = uBlur + away * 0.10 + 0.0015;
         vec3 image = standing( to, foot, vec2( soft * 0.35 / aspect, soft ) );
@@ -220,8 +224,8 @@ const slabFragment = /* glsl */ `
     vec3 h = normalize( l + to );
     float nh = max( dot( n, h ), 0.0 );
     float gloss = rough * rough / pow( nh * nh * ( rough * rough - 1.0 ) + 1.0, 2.0 );
-    vec3 colour = pow( stone, vec3( 1.22 ) ) * ( max( dot( n, l ), 0.0 ) * falls * 1.15 + 0.010 + 0.020 * uLamps * smoothstep( 0.55, 0.0, down ) );
-    colour += vec3( 0.93, 0.97, 1.0 ) * min( gloss, 6.0 ) * falls * 0.016;
+    vec3 colour = pow( stone, vec3( 1.22 ) ) * ( max( dot( n, l ), 0.0 ) * falls * 1.05 + 0.010 + 0.020 * uLamps * smoothstep( 0.55, 0.0, down ) );
+    colour += vec3( 0.93, 0.97, 1.0 ) * min( gloss, 6.0 ) * falls * 0.028;
 
     // Clear seal on top of the wearing layer. Its rounded edge gathers the light of the hall.
     float thin = max( 0.0011, 0.9 * px );
@@ -284,19 +288,20 @@ export class Storeys {
           uOpening: { value: new Vector2(0, 1) },
           uHorizon: { value: hall.horizon },
           uFar: { value: 0.02 },
+          uLight: { value: hall.light },
           uLamps: { value: 0 },
           uBlur: { value: 0 },
         },
         vertexShader: hallVertex,
         fragmentShader: hallFragment,
       });
-      const mesh = new Mesh(strip(hall), material);
+      const mesh = new Mesh(strip(hall.foot), material);
       mesh.frustumCulled = false;
       mesh.renderOrder = i;
       this.scene.add(mesh);
       return { mesh, photo, hall };
     });
-    const plane = strip({ horizon: 0, foot: [[0, 0], [1, 0]] });
+    const plane = strip([[0, 0], [1, 0]]);
     this.slabs = Array.from({ length: halls.length + 1 }, (_, i) => {
       const material = new ShaderMaterial({
         ...plain,
@@ -419,7 +424,7 @@ export class Storeys {
 }
 
 /** A band across the window with a corner wherever the line on the floor bends. */
-function strip({ foot }: Hall) {
+function strip(foot: Hall["foot"]) {
   const index: number[] = [];
   for (let i = 0; i < foot.length - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   return new BufferGeometry()
