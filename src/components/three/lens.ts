@@ -178,11 +178,11 @@ export class Lens {
       vec2 way = travel( depths.x, uTexel );
       bool moving = dot( way, way ) > 1.0;
       int count = moving ? 12 : 4;
-      // Four pixels become one. What is sharp stays out of it next to something blurred, or it would smudge what lies behind.
+      // Four pixels become one, and one disc. What has another disc stays out of it, or its light would spread as wide as what lies behind.
       vec4 discs = vec4( defocus( depths.x ), defocus( depths.y ), defocus( depths.z ), defocus( depths.w ) );
       vec2 rows = vec2( abs( discs.x ) > abs( discs.y ) ? discs.x : discs.y, abs( discs.z ) > abs( discs.w ) ? discs.z : discs.w );
       float disc = abs( rows.x ) > abs( rows.y ) ? rows.x : rows.y;
-      vec4 same = 1.0 - 0.98 * smoothstep( 0.5, 1.5, abs( discs - disc ) ) * ( 1.0 - smoothstep( 0.35, 1.3, 2.0 * abs( discs ) ) );
+      vec4 same = 1.0 - 0.98 * smoothstep( 0.5, 1.5, abs( discs - disc ) );
       float dither = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
       // Lamps are held back a little, so single bright pixels cannot flicker.
       vec4 sum = vec4( 0.0 );
@@ -196,24 +196,29 @@ export class Lens {
     { uShot: { value: null }, uTexel: { value: new Vector2() }, ...this.shutter, ...this.focus },
   );
 
-  /** Half the resolution once more, for wide discs. Blurred places count more than sharp ones, which would bleed into them. */
+  /** Half the resolution once more, for wide discs. Again each pixel stands for one disc, the widest it holds. */
   private readonly gather = pass(
     /* glsl */ `
     varying vec2 vUv;
     uniform sampler2D uHalf;
-    uniform vec2 uTexel;
     void main() {
+      ivec2 from = ivec2( gl_FragCoord.xy ) * 2;
+      vec4 four[ 4 ];
+      vec4 widest = vec4( 0.0 );
+      for ( int i = 0; i < 4; i ++ ) {
+        four[ i ] = texelFetch( uHalf, min( from + ivec2( i & 1, i >> 1 ), textureSize( uHalf, 0 ) - 1 ), 0 );
+        if ( abs( four[ i ].a ) >= abs( widest.a ) ) widest = four[ i ];
+      }
       vec4 sum = vec4( 0.0 );
       float weight = 0.0;
       for ( int i = 0; i < 4; i ++ ) {
-        vec4 s = texture2D( uHalf, vUv + ( vec2( i & 1, i >> 1 ) * 2.0 - 1.0 ) * uTexel );
-        float w = 0.02 + abs( s.a );
-        sum += s * w;
-        weight += w;
+        float same = 1.0 - 0.98 * smoothstep( 0.5, 2.0, abs( four[ i ].a - widest.a ) );
+        sum += four[ i ] * same;
+        weight += same;
       }
       gl_FragColor = sum / weight;
     }`,
-    { uHalf: { value: null }, uTexel: { value: new Vector2() } },
+    { uHalf: { value: null } },
   );
 
   private readonly blur: ShaderMaterial;
@@ -223,11 +228,11 @@ export class Lens {
     varying vec2 vUv;
     uniform sampler2D uFrom;
     uniform vec2 uTexel;
-    /** Alpha carries the widest blur found nearby, for the disc pass to know how far to look. */
-    float widest = 0.0;
+    /** Alpha carries the widest blur nearby of anything in front of the focus, for the disc pass to know how far to look. */
+    float ahead = 0.0;
     vec3 s( float x, float y ) {
       vec4 c = texture2D( uFrom, vUv + vec2( x, y ) * uTexel );
-      widest = max( widest, abs( c.a ) );
+      ahead = min( ahead, c.a );
       return c.rgb;
     }
     void main() {
@@ -235,7 +240,7 @@ export class Lens {
       c += ( s( -2.0, -2.0 ) + s( 2.0, -2.0 ) + s( -2.0, 2.0 ) + s( 2.0, 2.0 ) ) * 0.03125;
       c += ( s( 0.0, -2.0 ) + s( -2.0, 0.0 ) + s( 2.0, 0.0 ) + s( 0.0, 2.0 ) ) * 0.0625;
       c += ( s( -1.0, -1.0 ) + s( 1.0, -1.0 ) + s( -1.0, 1.0 ) + s( 1.0, 1.0 ) ) * 0.125;
-      gl_FragColor = vec4( c, widest );
+      gl_FragColor = vec4( c, ahead );
     }`,
     { uFrom: { value: null }, uTexel: { value: new Vector2() } },
   );
@@ -295,10 +300,10 @@ export class Lens {
           weight += w;
         }
         float open = smoothstep( 0.35, 1.3, soft.a / weight );
-        // Right next to the outline of something sharp, the sharp picture already holds a fine mix of both sides.
+        // Right next to the outline of something sharp, or nearly so, the sharp picture already holds a fine mix of both sides.
         if ( open > 0.0 && disc > 0.35 ) {
           float next = min( min( discAt( 1.0, 0.0 ), discAt( -1.0, 0.0 ) ), min( discAt( 0.0, 1.0 ), discAt( 0.0, -1.0 ) ) );
-          if ( next < disc - 0.5 ) open *= smoothstep( 0.35, 1.3, 2.0 * abs( next ) );
+          if ( next < disc - 0.5 ) open *= smoothstep( 1.0, 3.0, abs( next ) );
         }
         colour = mix( colour, soft.rgb / weight, open );
       }
@@ -347,8 +352,9 @@ export class Lens {
     const { r, g, b } = page.clone().convertLinearToSRGB();
     this.develop.uniforms.uPage!.value.set(r, g, b);
     this.develop.uniforms.uFall!.value.set(...fall);
-    // Discs of light, gathered along a sunflower spiral as wide as the widest blur nearby. Sharp areas
-    // cost nothing. A sharp thing in front keeps its outline: what lies behind it may not spill over.
+    // Discs of light, gathered along a sunflower spiral. A pixel takes in all that its own disc covers of what lies
+    // as deep or deeper. Things in front of it reach over with discs of their own, each spread thin over its area.
+    // Both sides of an outline so meet at half and half. What is sharp keeps to itself and costs nothing.
     this.blur = pass(
       /* glsl */ `
       varying vec2 vUv;
@@ -357,35 +363,46 @@ export class Lens {
       uniform sampler2D uNear;
       uniform sampler2D uDepth;
       uniform vec2 uTexel;
+      ${stretch}
       ${travel}
       void main() {
         vec4 centre = texture2D( uHalf, vUv );
-        float reach = min( texture2D( uNear, vUv ).a * 1.08, 16.0 );
+        float own = abs( centre.a );
+        float reach = min( max( own, - texture2D( uNear, vUv ).a ) * 1.08, 16.0 );
         // What the camera sweeps past is smeared already. A slow move keeps most of its sharpness.
         float smear = uOpen > 0.0 ? 0.45 * length( travel( texture2D( uDepth, vUv ).r, uTexel ) ) : 0.0;
         if ( reach < 0.4 ) { gl_FragColor = vec4( centre.rgb, smear ); return; }
-        float own = abs( centre.a );
-        vec3 sum = centre.rgb;
-        float count = 1.0;
+        vec4 behind = vec4( centre.rgb, 1.0 );
+        vec4 front = vec4( 0.0 );
         float widest = own;
         // Each pixel turns the spiral differently, in a pattern that evens out over 3 x 3 pixels.
         float dither = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
         float turn = 6.2831853 * dither;
-        // Wide discs leave gaps between their samples, so each sample covers more.
-        bool wide = reach > 4.5 + dither * 2.0;
         for ( int i = 0; i < TAPS; i ++ ) {
-          float radius = reach * sqrt( ( float( i ) + 0.5 ) / float( TAPS ) );
+          // Closer together near the middle, where small discs have to be found, and each worth the area it stands for.
+          float area = sqrt( ( float( i ) + 0.5 ) / float( TAPS ) );
+          float radius = reach * area * sqrt( area );
           turn += 2.39996323;
-          vec2 at = vUv + vec2( cos( turn ), sin( turn ) ) * radius * uTexel;
-          vec4 s = wide ? texture2D( uCoarse, at ) : texture2D( uHalf, at );
+          vec2 at = gl_FragCoord.xy + vec2( cos( turn ), sin( turn ) ) * radius;
+          // Whole pixels only. Anything read between two of them would have a disc that nothing in the picture has.
+          // Further out the samples leave gaps, so each of them covers more.
+          vec4 s = radius > 4.0 + dither * 2.0
+            ? texelFetch( uCoarse, clamp( ivec2( at * 0.5 ), ivec2( 0 ), textureSize( uCoarse, 0 ) - 1 ), 0 )
+            : texelFetch( uHalf, clamp( ivec2( at ), ivec2( 0 ), textureSize( uHalf, 0 ) - 1 ), 0 );
           float size = abs( s.a );
-          if ( s.a > centre.a ) size = min( size, own * 2.0 );
-          float in_ = smoothstep( radius - 0.75, radius + 0.75, size );
-          sum += mix( sum / count, s.rgb, in_ );
-          count += 1.0;
-          widest = max( widest, size * in_ );
+          float nearer = smoothstep( 0.5, 1.5, centre.a - s.a );
+          float over = nearer * smoothstep( radius - 0.75, radius + 0.75, size ) * smoothstep( 1.5, 3.5, size );
+          front += vec4( s.rgb, 1.0 ) * over * area / max( size * size, 1.0 );
+          behind += vec4( s.rgb, 1.0 ) * ( 1.0 - nearer ) * smoothstep( radius - 0.75, radius + 0.75, own ) * area;
+          widest = max( widest, size * over );
         }
-        gl_FragColor = vec4( sum / count, max( widest, smear ) );
+        float cover = min( front.a * 1.5 * reach * reach / float( TAPS ), 1.0 );
+        // Mixed as the eye weighs them, or the end of a lamp would fray where a few samples decide between black and white.
+        vec3 back = behind.rgb / behind.a;
+        vec3 ahead = front.rgb / max( front.a, 1e-5 );
+        back /= 1.0 + max( back.r, max( back.g, back.b ) );
+        ahead /= 1.0 + max( ahead.r, max( ahead.g, ahead.b ) );
+        gl_FragColor = vec4( stretch( mix( back, ahead, cover ) ), max( widest, smear ) );
       }`,
       { uHalf: { value: null }, uCoarse: { value: null }, uNear: { value: null }, uDepth: this.focus.uDepth, uTexel: { value: new Vector2() }, ...this.shutter },
       { TAPS: taps },
@@ -471,7 +488,6 @@ export class Lens {
     const blurred = spread > 0.3;
     if (blurred) {
       gather.uniforms.uHalf!.value = half.texture;
-      gather.uniforms.uTexel!.value.set(1 / half.width, 1 / half.height);
       paint(gl, gather, coarse);
       blur.uniforms.uHalf!.value = half.texture;
       blur.uniforms.uCoarse!.value = coarse.texture;
