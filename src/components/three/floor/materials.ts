@@ -37,6 +37,8 @@ export interface Focus {
 const vertex = /* glsl */ `
   centroid varying vec3 vWorld;
   centroid varying vec3 vNormal;
+  /** The same normal, sampled in the middle of the pixel. Only its rate of change is used. */
+  varying vec3 vBend;
   #ifdef USE_UV
     varying vec2 vUv;
   #endif
@@ -71,6 +73,7 @@ const vertex = /* glsl */ `
     // Layers change thickness, so normals need the inverse scale.
     mat3 m = mat3( modelMatrix );
     vNormal = normalize( m * ( facing / vec3( dot( m[ 0 ], m[ 0 ] ), dot( m[ 1 ], m[ 1 ] ), dot( m[ 2 ], m[ 2 ] ) ) ) );
+    vBend = vNormal;
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
@@ -78,6 +81,7 @@ const vertex = /* glsl */ `
 const varyings = /* glsl */ `
   centroid varying vec3 vWorld;
   centroid varying vec3 vNormal;
+  varying vec3 vBend;
   uniform vec4 uLayer;
   uniform float uDim;
   uniform float uGlow;
@@ -254,34 +258,15 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
     }
 
     /**
-     * The cut edge of a clear sheet is a window through its whole length. Light entering here is
-     * trapped between top and underside and leaves at the far side, so the ray is followed in plan
-     * and its height folded back into the sheet.
+     * The cut edge of a clear sheet is a window through its whole length. Light is trapped between top
+     * and underside and leaves at the far side much as it came in, turned up or down by the last bounce.
+     * A saw leaves the edge satin, which mixes the two.
      */
-    vec3 carried( vec3 p, vec3 v, vec3 n ) {
-      vec3 d = refract( -v, n, 0.6667 );
-      vec2 at = p.xz / uLayer.w;
-      float y = p.y - uLayer.y - uShape.y;
-      float keep = 1.0 - fresnel( 0.04, max( dot( n, v ), 0.0 ) );
-      for ( int i = 0; i < 3; i ++ ) {
-        vec2 to = ( sign( d.xz ) * HALF - at ) / ( d.xz + sign( d.xz ) * 1e-4 + 1e-6 );
-        float slant = d.x + d.z;
-        float toCut = slant > 1e-4 ? ( HALF.x + HALF.y - uShape.x - at.x - at.y ) / slant : 1e4;
-        float t = max( min( min( to.x, to.y ), toCut ), 0.0 );
-        vec3 m = toCut < min( to.x, to.y ) ? vec3( 0.70711, 0.0, 0.70711 ) : to.x < to.y ? vec3( sign( d.x ), 0.0, 0.0 ) : vec3( 0.0, 0.0, sign( d.z ) );
-        at += d.xz * t;
-        y += d.y * t;
-        keep *= exp( -0.35 * t );
-        float c = dot( d, m );
-        float bend = 1.0 - 2.25 * ( 1.0 - c * c );
-        if ( bend > 0.0 ) {
-          vec3 e = 1.5 * d + m * ( sqrt( bend ) - 1.5 * c );
-          if ( mod( floor( y / uShape.z ), 2.0 ) > 0.5 ) e.y = -e.y;
-          return seen( vec3( at.x, p.y, at.y ), e, 0.05, 1.0 ) * keep;
-        }
-        d -= 2.0 * c * m;
-      }
-      return vec3( 0.0 );
+    vec3 carried( vec3 p, vec3 v, vec3 n, float rough ) {
+      vec3 through = normalize( vec3( -v.x, 0.35 * v.y, -v.z ) + ( n - vec3( 0.0, n.y, 0.0 ) ) * 0.12 );
+      vec3 up = seen( p, through, rough, 1.0 );
+      vec3 down = seen( p, vec3( through.x, 0.02 - 1.6 * through.y, through.z ), rough, 1.0 );
+      return mix( up, down, 0.35 ) * ( 1.0 - fresnel( 0.04, max( dot( n, v ), 0.0 ) ) );
     }
 
     /**
@@ -382,7 +367,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       }
       vec3 n = normalize( g + vec3( slope.x, 0.0, slope.y ) * ( 0.35 + 0.65 * face ) );
       // Rounded edges thinner than a pixel would sparkle, so they count as rougher.
-      vec3 bx = dFdx( g ), by = dFdy( g );
+      vec3 bx = dFdx( vBend ), by = dFdy( vBend );
       float soft = max( min( ( dot( bx, bx ) + dot( by, by ) ) * 0.5, 0.2 ), poured.z );
       float rough = uRough * ( 0.82 + 0.36 * broad.b );
 
@@ -414,7 +399,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       vec3 layers = texture2D( uLayers, vec2( run, 1.0 - y / 0.15 ) ).rgb * 0.72;
       body = mix( body, layers, uStrata * ( 1.0 - face ) );
       // A saw leaves it satin.
-      rough = mix( rough, 0.42, uStrata * ( 1.0 - smoothstep( 0.0, 0.35, cut.y ) ) );
+      rough = mix( rough, mix( 0.24, 0.42, uStrata ), ( 1.0 - uMineral ) * ( 1.0 - smoothstep( 0.0, 0.35, cut.y ) ) );
       // Fresh resin is a mirror, and concrete is ground wet. Both dry to their own finish.
       rough = mix( rough, min( rough, mix( 0.2, 0.05, uWild ) ), fresh );
       body *= 1.0 - 0.35 * fresh * uMineral;
@@ -446,9 +431,11 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         vec3 edge = vec3( 0.0 );
         if ( face < 1.0 ) {
           float tall = clamp( ( y - uShape.y ) / uShape.z, 0.0, 1.0 );
-          float pipe = ( 0.35 + 0.65 * smoothstep( 0.45, 1.0, tall ) + 0.30 * smoothstep( 0.22, 0.0, tall ) ) * ( 0.8 + 0.4 * texture2D( uResin, vec2( run * 2.7, 0.2 ) ).b );
+          // Brightest along both rims, darker between them, with faint marks of the saw.
+          float pipe = 0.16 + 0.84 * smoothstep( 0.5, 1.0, tall ) + 0.40 * smoothstep( 0.30, 0.0, tall );
+          pipe *= 0.72 + 0.3 * texture2D( uResin, vec2( run * 2.7, 0.2 ) ).b + 0.26 * texture2D( uResin, vec2( run * 19.0, y * 1.3 ) ).g;
           edge = vec3( 0.30, 0.335, 0.38 ) * uEdge * pipe * light * mix( 0.15, 0.7, smoked );
-          if ( smoked < 1.0 ) edge += carried( p, v, n ) * ( 1.0 - smoked );
+          if ( smoked < 1.0 ) edge += carried( p, v, n, sqrt( 0.05 + soft ) ) * pipe * ( 1.0 - smoked );
         }
         colour = mix( mix( edge, resin, face ), colour, solid );
         float veil = mix( 1.0 - passes * ( 1.0 - shine ) * ( 1.0 - shine ), 1.0, smoked );

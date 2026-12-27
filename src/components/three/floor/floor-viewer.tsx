@@ -32,7 +32,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
   const [entered, setEntered] = useState(false);
   const [touched, setTouched] = useState(false);
   const [exploded, setExploded] = useState(true);
-  const [{ system, row }, setShown] = useState<{ system: SystemId; row: number }>({ system: "coating", row: stars.coating });
+  const [{ system, row, picks }, setShown] = useState({ system: "coating" as SystemId, row: stars.coating, picks: 0 });
   const { frame, line, onOutline } = useConnector(row, calm);
 
   // Load shortly before the section is reached. Start the entrance once it is in view.
@@ -79,7 +79,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
     setTimeout(() => setQuality(null), 1000);
   }, []);
   const onGrab = useCallback(() => setTouched(true), []);
-  const pick = useCallback((next: number) => setShown((now) => ({ ...now, row: next })), []);
+  const pick = useCallback((next: number) => setShown((now) => ({ ...now, row: next, picks: now.picks + 1 })), []);
   const live = view === "live";
   const { layers } = text.systems[system];
 
@@ -94,7 +94,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
               type="button"
               data-reveal
               aria-pressed={active}
-              onClick={() => setShown({ system: id, row: stars[id] })}
+              onClick={() => setShown((now) => ({ ...now, system: id, row: stars[id] }))}
               className={clsx(
                 "relative px-gutter py-4 text-start transition-colors duration-300 focus-visible:outline-offset-[-4px] lg:px-8 lg:py-6 laptop:py-3.5",
                 active ? "bg-navy-1" : "bg-jet-soft hover:bg-jet-raised",
@@ -143,6 +143,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                     surface={surface}
                     system={system}
                     row={row}
+                    picks={picks}
                     exploded={exploded}
                     entered={live && entered}
                     calm={calm}
@@ -160,7 +161,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
           {/* The button stays on the left in every language: the broken corner is on the right. */}
           <div
             className={clsx(
-              "pointer-events-none absolute inset-x-0 bottom-0 flex flex-row-reverse items-center justify-between gap-4 px-gutter pb-4 transition-opacity duration-700 lg:px-8 lg:pb-7 laptop:pb-5 rtl:flex-row",
+              "pointer-events-none absolute inset-x-0 bottom-0 flex flex-row-reverse items-center justify-between gap-4 bg-linear-to-t from-jet-soft/80 to-transparent px-gutter pt-12 pb-4 transition-opacity duration-700 lg:px-8 lg:pb-7 laptop:pb-5 rtl:flex-row",
               live ? "opacity-100" : "invisible opacity-0",
             )}
           >

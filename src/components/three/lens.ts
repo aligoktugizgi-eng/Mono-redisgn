@@ -105,6 +105,7 @@ export class Lens {
   /** The scene before the lens: linear light, squeezed by `expose`. */
   readonly shot: WebGLRenderTarget;
   private readonly half = buffer();
+  private readonly coarse = buffer();
   private readonly soft = buffer();
   private readonly glow: WebGLRenderTarget[];
   /** Side of the square in the middle that every shape of picture shows in full. Blur and corners are measured against it. */
@@ -132,6 +133,26 @@ export class Lens {
       gl_FragColor = vec4( sum.rgb / sum.a, clamp( uOptics.w * ( z - uOptics.z ) / z, -16.0, 16.0 ) );
     }`,
     { uShot: { value: null }, uDepth: { value: null }, uTexel: { value: new Vector2() }, uOptics: { value: [0, 0, 0, 0] } },
+  );
+
+  /** Half the resolution once more, for wide discs. Blurred places count more than sharp ones, which would bleed into them. */
+  private readonly gather = pass(
+    /* glsl */ `
+    varying vec2 vUv;
+    uniform sampler2D uHalf;
+    uniform vec2 uTexel;
+    void main() {
+      vec4 sum = vec4( 0.0 );
+      float weight = 0.0;
+      for ( int i = 0; i < 4; i ++ ) {
+        vec4 s = texture2D( uHalf, vUv + ( vec2( i & 1, i >> 1 ) * 2.0 - 1.0 ) * uTexel );
+        float w = 0.02 + abs( s.a );
+        sum += s * w;
+        weight += w;
+      }
+      gl_FragColor = sum / weight;
+    }`,
+    { uHalf: { value: null }, uTexel: { value: new Vector2() } },
   );
 
   private readonly blur: ShaderMaterial;
@@ -252,6 +273,7 @@ export class Lens {
       /* glsl */ `
       varying vec2 vUv;
       uniform sampler2D uHalf;
+      uniform sampler2D uCoarse;
       uniform sampler2D uNear;
       uniform vec2 uTexel;
       void main() {
@@ -263,11 +285,15 @@ export class Lens {
         float count = 1.0;
         float widest = own;
         // Each pixel turns the spiral differently, in a pattern that evens out over 3 x 3 pixels.
-        float turn = 6.2831853 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+        float dither = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+        float turn = 6.2831853 * dither;
+        // Wide discs leave gaps between their samples, so each sample covers more.
+        bool wide = reach > 4.5 + dither * 2.0;
         for ( int i = 0; i < TAPS; i ++ ) {
           float radius = reach * sqrt( ( float( i ) + 0.5 ) / float( TAPS ) );
           turn += 2.39996323;
-          vec4 s = texture2D( uHalf, vUv + vec2( cos( turn ), sin( turn ) ) * radius * uTexel );
+          vec2 at = vUv + vec2( cos( turn ), sin( turn ) ) * radius * uTexel;
+          vec4 s = wide ? texture2D( uCoarse, at ) : texture2D( uHalf, at );
           float size = abs( s.a );
           if ( s.a > centre.a ) size = min( size, own * 2.0 );
           float in_ = smoothstep( radius - 0.75, radius + 0.75, size );
@@ -277,7 +303,7 @@ export class Lens {
         }
         gl_FragColor = vec4( sum / count, widest );
       }`,
-      { uHalf: { value: null }, uNear: { value: null }, uTexel: { value: new Vector2() } },
+      { uHalf: { value: null }, uCoarse: { value: null }, uNear: { value: null }, uTexel: { value: new Vector2() } },
       { TAPS: taps },
     );
     this.grow.blending = NormalBlending;
@@ -295,6 +321,7 @@ export class Lens {
     let h = Math.max(2, height >> 1);
     this.half.setSize(w, h);
     this.soft.setSize(w, h);
+    this.coarse.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1));
     for (const level of this.glow) {
       w = Math.max(2, w >> 1);
       h = Math.max(2, h >> 1);
@@ -312,13 +339,12 @@ export class Lens {
     const { gl } = this;
     gl.setRenderTarget(this.shot);
     const scenes = gl.compileAsync(scene, camera);
-    const passes = [this.prepare, this.blur, this.shrink, this.grow].map((material) => compilePass(gl, material, this.half));
+    const passes = [this.prepare, this.gather, this.blur, this.shrink, this.grow].map((material) => compilePass(gl, material, this.half));
     await Promise.all([scenes, ...passes, compilePass(gl, this.develop, null)]);
   }
 
-
   render(scene: Scene, camera: PerspectiveCamera, focus: Optics, seconds: number) {
-    const { gl, shot, half, soft, glow, prepare, blur, shrink, grow, develop } = this;
+    const { gl, shot, half, coarse, soft, glow, prepare, gather, blur, shrink, grow, develop } = this;
     gl.setRenderTarget(shot);
     gl.render(scene, camera);
 
@@ -341,7 +367,11 @@ export class Lens {
 
     const blurred = spread > 0.3;
     if (blurred) {
+      gather.uniforms.uHalf!.value = half.texture;
+      gather.uniforms.uTexel!.value.set(1 / half.width, 1 / half.height);
+      paint(gl, gather, coarse);
       blur.uniforms.uHalf!.value = half.texture;
+      blur.uniforms.uCoarse!.value = coarse.texture;
       blur.uniforms.uNear!.value = glow[2]!.texture;
       blur.uniforms.uTexel!.value.set(1 / half.width, 1 / half.height);
       paint(gl, blur, soft);
@@ -364,8 +394,8 @@ export class Lens {
   }
 
   dispose() {
-    for (const target of [this.shot, this.half, this.soft, ...this.glow]) target.dispose();
+    for (const target of [this.shot, this.half, this.coarse, this.soft, ...this.glow]) target.dispose();
     this.shot.depthTexture?.dispose();
-    for (const material of [this.prepare, this.blur, this.shrink, this.grow, this.develop]) material.dispose();
+    for (const material of [this.prepare, this.gather, this.blur, this.shrink, this.grow, this.develop]) material.dispose();
   }
 }

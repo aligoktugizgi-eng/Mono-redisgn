@@ -16,11 +16,14 @@ const framing = ["dist", "x", "y", "z"] as const;
 const axes = [...turning, ...framing] as const;
 const TURN = Math.PI * 2;
 const POLAR = [Math.PI / 6, Math.PI / 2.1] as const;
-const DISTANCE = [4.4, 8.6] as const;
+const DISTANCE = [4.2, 8.6] as const;
 
 /** Stiffness of the crane, per kind of move. Lower is slower and heavier. */
 const paces = { intro: 1.55, shot: 2.5, coast: 4.5, hand: 17 };
 export type Pace = keyof typeof paces;
+
+/** How far the camera leans towards the mouse, in radians, and how eagerly. */
+const lure = { az: 0.075, pol: 0.032, pace: 2.6 };
 
 /** The slow travel while nobody touches the model: reach in radians, and how long it lasts in seconds. */
 const drift = { reach: 0.32, tilt: 0.022, rate: 0.17, lasts: 60 };
@@ -42,6 +45,8 @@ export class Rig {
   private swayGoal = 0;
   private swayLeft = 0;
   private clock = 0;
+  /** Where the mouse is over the picture, from -1 to 1, and how far the camera has followed. */
+  private readonly gaze = { x: 0, y: 0, toX: 0, toY: 0 };
   /** -1 to 1 while the section scrolls past. Tips the camera a little. */
   lean = 0;
 
@@ -78,6 +83,12 @@ export class Rig {
   float(reach: number) {
     this.swayGoal = reach;
     this.swayLeft = drift.lasts;
+  }
+
+  /** The camera leans to where the mouse is. */
+  look(x: number, y: number) {
+    this.gaze.toX = x;
+    this.gaze.toY = y;
   }
 
   /** A hand takes over from exactly what is on screen. */
@@ -128,6 +139,10 @@ export class Rig {
         moving = Math.max(moving, Math.abs(away), Math.abs(this.speed[axis]));
       }
     }
+    const { gaze } = this;
+    gaze.x = MathUtils.damp(gaze.x, gaze.toX, lure.pace, seconds);
+    gaze.y = MathUtils.damp(gaze.y, gaze.toY, lure.pace, seconds);
+    moving = Math.max(moving, (Math.abs(gaze.x - gaze.toX) + Math.abs(gaze.y - gaze.toY)) * 0.04);
     this.swayLeft -= seconds;
     if (this.swayLeft < 0) this.swayGoal = 0;
     this.sway = MathUtils.damp(this.sway, this.swayGoal, 0.8, seconds);
@@ -143,12 +158,12 @@ export class Rig {
   }
 
   view(): View {
-    const { at, lean } = this;
+    const { at, lean, gaze } = this;
     const away = this.drift();
     return {
       ...at,
-      az: at.az + away.az,
-      pol: MathUtils.clamp(at.pol + away.pol + lean * 0.075, POLAR[0], 1.53),
+      az: at.az + away.az + gaze.x * lure.az,
+      pol: MathUtils.clamp(at.pol + away.pol + lean * 0.075 - gaze.y * lure.pol, POLAR[0], 1.53),
       dist: at.dist * (1 + Math.abs(lean) * 0.035),
     };
   }

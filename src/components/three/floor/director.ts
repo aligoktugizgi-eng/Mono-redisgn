@@ -3,7 +3,7 @@ import { systemIds, type SystemId } from "@/lib/floor-systems";
 import { gsap } from "@/lib/gsap";
 import { fronts, HALF, type Animate, type Floor, type Part } from "./model";
 import { Rig, type View } from "./rig";
-import { casting, opening, shots, systems, whole, wide, type PartId } from "./systems";
+import { casting, closeups, opening, stairs, systems, whole, wide, type PartId } from "./systems";
 
 /** Path of the levelling laser across a layer, and its resting place out of sight. */
 const laser = { from: -1.75, to: 1.75, off: -9 };
@@ -35,10 +35,13 @@ export class Director {
   power = 1;
   private system: SystemId | undefined;
   private row = 0;
+  /** Counts the visitor's picks. The same layer picked again leads back out of its close-up. */
+  private picks = 0;
+  private close = false;
   private apart = true;
   private hovered: PartId | null = null;
-  /** Height that is in focus. */
-  private sharp = 0;
+  /** What is in focus: a height, and how far towards the camera the layer reaches there. */
+  private readonly sharp = { height: 0, front: 0 };
   /** False until the entrance has begun, so nothing is picked out in the dark. */
   private lit = true;
   /** Nothing is picked out while layers are being poured either. */
@@ -80,9 +83,12 @@ export class Director {
     this.redraw();
   }
 
-  /** Called when a visitor starts turning the model by hand. */
+  /** Called when a visitor starts turning the model by hand. From a close-up the camera makes room for all of it. */
   grab() {
     this.held = true;
+    if (!this.close) return;
+    this.close = false;
+    this.rig.reframe(this.apart ? wide : whole);
   }
 
   /** Lights down, camera low by the broken corner of the bare slab: how the section waits to be scrolled to. */
@@ -144,34 +150,44 @@ export class Director {
   }
 
   /** Puts a system and one of its layers on show. */
-  show(system: SystemId, row: number) {
+  show(system: SystemId, row: number, picks = 0) {
     const before = this.system;
     const same = row === this.row;
+    const picked = picks !== this.picks;
     this.system = system;
     this.row = row;
+    this.picks = picks;
     if (before === undefined) {
       this.floor.dress(system, (target, values) => Object.assign(target, values));
       this.light(0);
     } else if (before !== system) this.change();
-    else if (!same) this.focus();
+    else if (picked) this.focus(!same || !this.close);
     this.redraw();
   }
 
-  private focus() {
+  /** Dives to the picked layer, or back out to the whole model. */
+  private focus(close: boolean) {
     if (!this.lit) return;
     this.held = false;
+    this.close = close;
     this.finish();
     this.light(0.8);
-    this.sweep();
-    this.shoot(this.apart ? shots[this.picked] : whole);
-    this.float(0.5);
+    if (close) this.sweep();
+    this.shoot(close ? this.closeup() : this.apart ? wide : whole);
+    this.float(close ? 0.5 : 0.8);
+  }
+
+  private closeup(): View {
+    const { setup } = this.floor.parts[this.picked];
+    const shot = this.apart ? closeups[this.picked] : stairs;
+    return { ...shot, y: shot.y + setup.rest + (this.apart ? setup.lift : 0) + setup.tall / 2 };
   }
 
   /** From one floor to the next: the layers close, the hall goes dark, and the new floor is poured on the bare slab. */
   private change() {
     const { system, floor } = this;
     if (!system) return;
-    this.held = false;
+    this.held = this.close = false;
     this.scene?.kill();
     const dress = () => {
       floor.dress(system, (target, values) => {
@@ -225,7 +241,7 @@ export class Director {
     if (apart === this.apart) return;
     this.apart = apart;
     if (!this.lit) return;
-    this.held = false;
+    this.held = this.close = false;
     this.finish();
     const open = apart ? 1 : 0;
     const view = apart ? wide : { ...whole, az: wide.az };
@@ -321,14 +337,19 @@ export class Director {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
-    const { group, setup } = floor.parts[this.picked];
-    const goal = group.position.y + setup.tall;
-    this.sharp = MathUtils.damp(this.sharp, goal, iris.pull, seconds);
-    // Along the line of sight, a hand in front of the middle of the layer.
-    optics.distance = view.dist - (this.sharp - view.y) * Math.cos(view.pol) - 0.3;
+    // From afar the lens is set a hand in front of the middle of the layer, up close on its front edge.
+    const { sharp } = this;
+    const { group, setup, cut } = floor.parts[this.picked];
+    const height = group.position.y + setup.tall;
+    const front = ahead(view, cut);
+    sharp.height = MathUtils.damp(sharp.height, height, iris.pull, seconds);
+    sharp.front = MathUtils.damp(sharp.front, front, iris.pull, seconds);
+    const near = MathUtils.smoothstep(wide.dist - view.dist, 0.8, 3);
+    optics.distance =
+      view.dist - (sharp.height - view.y) * Math.cos(view.pol) - MathUtils.lerp(0.3, sharp.front * Math.sin(view.pol) - 0.05, near);
     // As with a real lens, the closer the camera, the shallower the focus.
     optics.aperture = iris.open * (wide.dist / view.dist) ** 1.3;
-    return Math.abs(this.sharp - goal) > 0.004;
+    return Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004;
   }
 
   /** The layer under a ray. Solved on the slabs themselves, which costs nothing. */
@@ -355,6 +376,19 @@ export class Director {
       }
     }
   }
+}
+
+/** How far a layer reaches from the middle of the picture towards the camera, in metres. */
+function ahead({ az, x, z }: View, cut: number) {
+  const dx = Math.sin(az);
+  const dz = Math.cos(az);
+  const sides = [
+    [dx, HALF.x - Math.sign(dx) * x],
+    [dz, HALF.z - Math.sign(dz) * z],
+    [dx + dz, HALF.x + HALF.z - cut - x - z],
+  ] as const;
+  // Only a side the line runs towards can stop it. The first two exist on both ends.
+  return Math.min(sides[0][1] / Math.abs(dx), sides[1][1] / Math.abs(dz), sides[2][0] > 0 ? sides[2][1] / sides[2][0] : Infinity);
 }
 
 /** Distance along the ray to a layer, or Infinity. Thin layers count as a little thicker, for fingers. */

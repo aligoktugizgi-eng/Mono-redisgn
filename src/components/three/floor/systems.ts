@@ -36,14 +36,19 @@ export const whole: Partial<View> = { pol: 1.15, dist: 7.3, x: 0, y: 0.3, z: 0 }
 export const opening: View = { az: 1.42, pol: 1.4, dist: 4.5, x: 0.3, y: 0.3, z: 0 };
 /** Close over the slab, with the pour coming towards the camera. */
 export const casting: View = { az: 1.0, pol: 1.17, dist: 5.7, x: 0.06, y: 0.42, z: 0.02 };
-/** Each part from its best side. The whole model stays in the panel, slow travel included. */
-export const shots: Record<PartId, Partial<View>> = {
-  topcoat: { az: 0.36, pol: 0.96, dist: 7.65, x: 0, y: 0.94, z: 0 },
-  coating: { az: 0.8, pol: 1.17, dist: 7.6, x: 0.02, y: 0.8, z: -0.03 },
-  primer: { az: 0.46, pol: 1.0, dist: 7.65, x: 0, y: 0.84, z: 0 },
-  base: { az: 0.95, pol: 1.22, dist: 7.3, x: 0.05, y: 0.7, z: -0.07 },
-  underlay: { az: 0.44, pol: 1.26, dist: 7.35, x: 0, y: 0.62, z: 0 },
+/**
+ * Close-ups: the camera dives to the front edge of one layer, between its neighbours.
+ * Heights count from the middle of the layer, so one shot serves every system.
+ */
+export const closeups: Record<PartId, View> = {
+  topcoat: { az: 0.5, pol: 1.265, dist: 4.6, x: 0.35, y: -0.26, z: 0.3 },
+  coating: { az: 0.62, pol: 1.24, dist: 4.4, x: 0.48, y: -0.08, z: 0.4 },
+  primer: { az: 0.5, pol: 1.17, dist: 4.6, x: 0.4, y: 0, z: 0.35 },
+  base: { az: 0.9, pol: 1.27, dist: 4.3, x: 0.58, y: 0.06, z: 0.36 },
+  underlay: { az: 0.7, pol: 1.22, dist: 4.4, x: 0.45, y: 0.2, z: 0.35 },
 };
+/** The same with the layers together: every one of them shows as a step at the cut corner. */
+export const stairs: View = { az: 0.79, pol: 1.16, dist: 4.4, x: 0.42, y: 0, z: 0.32 };
 
 const look = (values: Partial<SheetLook> & Pick<SheetLook, "body">): SheetLook => ({
   density: 1,
