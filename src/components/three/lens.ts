@@ -31,6 +31,8 @@ export interface LensOptions {
   reach: number;
   /** Where the fall-off into the page starts and ends, counted in squares from the middle. */
   fall?: readonly [number, number];
+  /** Whether what the camera sweeps past smears. Not where it jumps from place to place and the picture then stands still. */
+  smears?: boolean;
 }
 
 export interface Optics {
@@ -159,6 +161,7 @@ export class Lens {
 
   private readonly shutter = { uBefore: { value: new Matrix4() }, uOpen: { value: 0 } };
   private readonly focus = { uDepth: { value: null as DepthTexture | null }, uOptics: { value: new Vector4() } };
+  private readonly smears: boolean;
   /** The camera of the last frame, and when that was. */
   private readonly before = new Matrix4();
   private seen = 0;
@@ -366,8 +369,9 @@ export class Lens {
 
   constructor(
     private readonly gl: WebGLRenderer,
-    { page, taps, reach, fall = [0.3, 0.86] }: LensOptions,
+    { page, taps, reach, fall = [0.3, 0.86], smears = true }: LensOptions,
   ) {
+    this.smears = smears;
     this.shot = new WebGLRenderTarget(4, 4, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter, samples: 4 });
     this.shot.depthTexture = this.focus.uDepth.value = new DepthTexture(4, 4);
     this.glow = Array.from({ length: reach }, buffer);
@@ -479,7 +483,7 @@ export class Lens {
       way = Math.max(way, Math.hypot(probe.x - x, probe.y - y) / 2);
     }
     const passed = seconds - this.seen;
-    const open = passed > 0 && way < CUT ? Math.min(SHUTTER / passed, 2) : 0;
+    const open = this.smears && passed > 0 && way < CUT ? Math.min(SHUTTER / passed, 2) : 0;
     uOpen.value = way * open * this.shot.width > 1 ? open : 0;
     this.before.copy(now);
     this.seen = seconds;

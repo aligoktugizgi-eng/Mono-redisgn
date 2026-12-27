@@ -80,7 +80,7 @@ function Stage(props: StageProps) {
   const floor = useFloor(quality);
   const director = useMemo(() => new Director(floor, invalidate, calm), [floor, invalidate, calm]);
   useEffect(() => () => director.dispose(), [director]);
-  const lens = useMemo(() => new Lens(gl, { ...settings[quality], page: new Color(PANEL) }), [gl, quality]);
+  const lens = useMemo(() => new Lens(gl, { ...settings[quality], page: new Color(PANEL), smears: !calm }), [gl, quality, calm]);
   useEffect(() => () => lens.dispose(), [lens]);
   const dust = useMemo(() => new Dust(floor.shared, settings[quality].dust), [floor, quality]);
   useEffect(() => () => dust.dispose(), [dust]);
