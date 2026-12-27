@@ -31,7 +31,7 @@ export interface System {
 }
 
 /** The whole model, layers apart. */
-export const wide: View = { az: 0.62, pol: 1.1, dist: 7.9, x: 0, y: 0.77, z: 0 };
+export const wide: View = { az: 0.62, pol: 1, dist: 7.9, x: 0, y: 0.82, z: 0 };
 /** The finished floor, layers together. */
 export const whole: Partial<View> = { pol: 1.15, dist: 7.3, x: 0, y: 0.3, z: 0 };
 /** Low and close, with the broken corner in the left third. The entrance starts here. */
@@ -65,7 +65,7 @@ const look = (values: Partial<SheetLook> & Pick<SheetLook, "body">): SheetLook =
 });
 
 const clear = look({ body: new Color(0.016, 0.018, 0.022), density: 0.06, rough: 0.022, peel: new Vector2(0.0034, 0.0005), edge: 1.25 });
-const smoked = look({ body: new Color(0.0085, 0.0105, 0.0145), density: 0.4, rough: 0.19, peel: new Vector2(0.009, 0.0026), edge: 0.5 });
+const smoked = look({ body: new Color(0.0085, 0.0105, 0.0145), density: 0.36, rough: 0.075, peel: new Vector2(0.008, 0.011), edge: 0.5 });
 const slab: Setup = { rest: 0, lift: 0, tall: 0.44, stops: 1, joined: 0 };
 
 export const systems: Record<SystemId, System> = {
@@ -76,9 +76,9 @@ export const systems: Record<SystemId, System> = {
     rows: ["topcoat", "coating", "primer", "base"],
     parts: {
       base: slab,
-      primer: { rest: 0.44, lift: 0.39, tall: 0.03, stops: 0.72, joined: 0 },
-      coating: { rest: 0.47, lift: 0.82, tall: 0.15, stops: 1, joined: 0 },
-      topcoat: { rest: 0.62, lift: 1.3, tall: 0.045, stops: 0.1, joined: 0 },
+      primer: { rest: 0.44, lift: 0.39, tall: 0.034, stops: 0.72, joined: 0 },
+      coating: { rest: 0.474, lift: 0.82, tall: 0.2, stops: 1, joined: 0 },
+      topcoat: { rest: 0.674, lift: 1.2, tall: 0.06, stops: 0.1, joined: 0 },
     },
     looks: {
       primer: smoked,

@@ -10,11 +10,16 @@ import {
   Vector4,
   type IUniform,
   type Object3D,
+  type PerspectiveCamera,
+  type Scene,
   type ShaderMaterial,
+  type WebGLRenderer,
 } from "three";
 import type { SystemId } from "@/lib/floor-systems";
 import { Drops } from "./drops";
+import { Glass } from "./glass";
 import {
+  coat,
   concreteMaterial,
   groundMaterial,
   quartzMaterial,
@@ -23,6 +28,7 @@ import {
   type Focus,
   type Overhead,
   type Shared,
+  type SheetKind,
   type SheetMaterial,
   type Surfaces,
 } from "./materials";
@@ -44,19 +50,20 @@ export const surfaceFiles = (size: string) => ({
   top: `/textures/floor-top${size}.webp`,
   topDetail: `/textures/floor-top-n${size}.webp`,
   polished: `/textures/floor-polished${size}.webp`,
-  strata: "/textures/floor-strata.webp",
+  strata: `/textures/floor-strata${size}.webp`,
+  quartz: `/textures/floor-quartz${size}.webp`,
   resin: "/textures/floor-resin.webp",
 });
 
 /** How much of the front corner is cut away, so every layer shows a step. Matches assets/floor/model.py. */
 export const cuts: Record<PartId, number> = { topcoat: 1.5, coating: 1, primer: 0.8, base: 0.5, underlay: 0.22 };
 /** Heights the parts were built at. Systems stretch them. */
-const talls: Record<PartId, number> = { topcoat: 0.045, coating: 0.15, primer: 0.03, base: 0.44, underlay: 0.014 };
+const talls: Record<PartId, number> = { topcoat: 0.06, coating: coat.tall, primer: 0.034, base: 0.44, underlay: 0.014 };
 /** The three pours of the coating: corner cut, foot, height. Then the top: -1 is open quartz, 1 takes the highlight. */
 export const pours = [
-  [1, 0, 0.036, 0],
-  [1.14, 0.034, 0.042, -1],
-  [1.28, 0.074, 0.076, 1],
+  [1, 0, 0.04, 0],
+  [1.14, 0.038, 0.052, -1],
+  [1.28, 0.086, 0.114, 1],
 ] as const;
 
 /** Pixel layout of the side picture, as written by assets/floor/textures.py. */
@@ -97,6 +104,8 @@ export interface Floor {
   slab: IUniform<number>;
   /** Water that beads on the sealed surface. */
   drops: Drops;
+  /** Draws what the clear top coat lets through, ahead of the picture itself. Where it is blended instead, this does nothing. */
+  ahead: (gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, width: number, height: number) => void;
   /** Turns the model into another system. The caller decides how the values travel. */
   dress: (system: SystemId, animate: Animate) => void;
   /** Places every part for an opening between 0 and 1. */
@@ -112,13 +121,14 @@ const smooth = (from: number, to: number, x: number) => {
 /** Cut edges as other layers mirror them: light caught in resin, or bare concrete. */
 const brinks = { resin: new Vector4(0.075, 0.085, 0.1), stone: new Vector4(0.15, 0.148, 0.143) };
 
-export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: number): Floor {
+/** With `clear`, the top coat is a real plate of glass, which takes a second look at the scene. */
+export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: number, clear: boolean): Floor {
   for (const texture of Object.values(surfaces)) {
     texture.flipY = false;
     texture.anisotropy = anisotropy;
   }
   for (const name of ["sides", "top", "polished", "strata"] as const) surfaces[name].colorSpace = SRGBColorSpace;
-  for (const name of ["strata", "resin"] as const) surfaces[name].wrapS = surfaces[name].wrapT = RepeatWrapping;
+  for (const name of ["strata", "quartz", "resin"] as const) surfaces[name].wrapS = surfaces[name].wrapT = RepeatWrapping;
   // The floor of the hall is paved with it.
   surfaces.polished.wrapS = surfaces.polished.wrapT = MirroredRepeatWrapping;
 
@@ -179,17 +189,21 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     shared: id === "base" || id === "underlay" ? { ...shared, uWild: own[id] } : shared,
     focus: parts[id].focus,
   });
+  const rim = HALF.x + HALF.z - cuts.topcoat;
+  const outline = [[-HALF.x, -HALF.z], [HALF.x, -HALF.z], [HALF.x, rim - HALF.x], [rim - HALF.z, HALF.z], [-HALF.x, HALF.z]] as const;
+  const glass = clear ? new Glass(parts.topcoat.group, outline, () => drops.group) : undefined;
   const plain = systems.coating.looks;
-  const sheet = (id: PartId, name: string, above: Overhead[], order: number, holder?: Group) => {
+  const sheet = (id: PartId, name: string, above: Overhead[], order: number, holder?: Group, kind: SheetKind = "plain") => {
     const start = plain[id] ?? systems.concrete.looks[id]!;
-    const material = sheetMaterial(on(id, above), surfaces, start, new Vector4(cuts[id], 0, talls[id], 1), id === "topcoat");
+    const shape = new Vector4(cuts[id], 0, talls[id], 1);
+    const material = sheetMaterial(on(id, above), surfaces, start, shape, kind, kind === "clear" ? glass : undefined);
     parts[id].sheets.push(material);
     place(id, name, material, order, holder);
     return material;
   };
 
   const { topcoat, coating, primer, base } = blocks;
-  // Drawn from the top down, so upper layers hide the lower ones before those are shaded. The clear top coat comes last.
+  // Drawn from the top down, so upper layers hide the lower ones before those are shaded. A top coat that is blended comes last.
   const slab = on("base", [topcoat, coating, primer]);
   const holders = pours.map(() => {
     const group = new Group();
@@ -200,16 +214,16 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
   const poured = [
     sheet("coating", "coat-0", [topcoat, third, second], 2, holders[0]),
     sheet("coating", "coat-1", [topcoat, third], 1, holders[1]),
-    sheet("coating", "coat-2", [topcoat], 0, holders[2]),
+    sheet("coating", "coat-2", [topcoat], 0, holders[2], "deep"),
   ];
-  const rain = quartzMaterial(on("coating", [topcoat, third]), 0.076);
+  const rain = quartzMaterial(on("coating", [topcoat, third]), coat.bed);
   const quartz = place("coating", "grain", rain, 1);
   const primed = sheet("primer", "primer", [topcoat, coating], 3);
   place("base", "sides", concreteMaterial(slab, surfaces, true, cast), 4);
   place("base", "top", concreteMaterial(slab, surfaces, false, cast), 4);
   place("base", "fibres", steelMaterial(slab, cast), 4);
   const rolled = sheet("underlay", "underlay", [base], 5);
-  const sealed = sheet("topcoat", "topcoat", [], 7);
+  const sealed = sheet("topcoat", "topcoat", [], glass ? -1 : 7, undefined, "clear");
 
   const ground = focusOf(cuts.base);
   const lying = { above: [base], shared, focus: focusOf(cuts.underlay) };
@@ -316,6 +330,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     }
     ground.uLayer.value.set(cuts.base, blocks.base.slab.y, parts.base.setup.tall, 1);
     for (const { uniforms } of parts.primer.sheets) uniforms.uBelow.value.set(cuts.base, blocks.base.slab.z);
+    glass?.uniforms.uNext.value.set(parts.coating.setup.joined < 0.5 ? pours[2][0] : parts.coating.cut, blocks.coating.slab.z);
     drops.lie(cuts.topcoat, blocks.topcoat.slab.z, parts.topcoat.group.scale.x);
     // They broke off the corner of a slab that was there before, and go with it.
     for (const mesh of crumbs) mesh.visible = parts.underlay.setup.shown < 0.5 && cast.value > CORNER;
@@ -335,9 +350,14 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     drops,
     dress,
     arrange,
+    ahead: (gl, scene, camera, width, height) => {
+      const { uMineral, uDensity } = sealed.uniforms;
+      glass?.draw(gl, scene, camera, width, height, parts.topcoat.setup.tall, uMineral.value > 0 || uDensity.value > 0.99);
+    },
     dispose: () => {
       made.forEach((item) => item.dispose());
       drops.dispose();
+      glass?.dispose();
       floor.geometry.dispose();
     },
   };

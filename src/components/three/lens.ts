@@ -115,7 +115,8 @@ export const expose = /* glsl */ `
   float peak_ = 1.0 + max( gl_FragColor.r, max( gl_FragColor.g, gl_FragColor.b ) );
   gl_FragColor = vec4( gl_FragColor.rgb / peak_, 1.0 - ( 1.0 - gl_FragColor.a ) / peak_ );
 `;
-const stretch = /* glsl */ `
+/** The way back from there to linear light. */
+export const stretch = /* glsl */ `
   vec3 stretch( vec3 c ) { return c / max( 1.0 - max( c.r, max( c.g, c.b ) ), 0.01 ); }
 `;
 

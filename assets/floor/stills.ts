@@ -26,7 +26,7 @@ const [model, ...pictures] = await Promise.all([
   ...files.map(([, file]) => loader.loadAsync(file)),
 ]);
 const surfaces = Object.fromEntries(files.map(([name], i) => [name, pictures[i] as Texture])) as unknown as Surfaces;
-const floor = buildFloor(model.scene, surfaces, 8);
+const floor = buildFloor(model.scene, surfaces, 8, true);
 const lens = new Lens(gl, { page: panel, taps: 32, reach: 5 });
 const square = Math.min(innerWidth, innerHeight) * devicePixelRatio;
 const scene = new Scene();
@@ -42,6 +42,7 @@ function still(system: SystemId) {
   camera.zoom *= 0.8;
   camera.updateProjectionMatrix();
   lens.setSize(innerWidth * devicePixelRatio, innerHeight * devicePixelRatio, square * 0.8);
+  floor.ahead(gl, scene, camera, lens.shot.width, lens.shot.height);
   lens.render(scene, camera, director.optics, 0);
   director.dispose();
 }
@@ -73,6 +74,7 @@ function apart(name: SheetName) {
   camera.updateProjectionMatrix();
   const open = new Lens(gl, { page: new Color("#050505"), taps: 40, reach: 5, fall: [0.95, 2] });
   open.setSize(innerWidth * devicePixelRatio, innerHeight * devicePixelRatio);
+  floor.ahead(gl, scene, camera, open.shot.width, open.shot.height);
   open.render(scene, camera, { distance: dist - 0.75, aperture: 0.006 }, 0);
   open.dispose();
 }
@@ -121,6 +123,7 @@ function sample(system: SystemId, row: number) {
   camera.updateProjectionMatrix();
   floor.shared.uRig.value.set(Math.cos(0.62), Math.sin(0.62));
   lens.setSize(innerWidth * devicePixelRatio, innerHeight * devicePixelRatio, square * 1.4);
+  floor.ahead(gl, scene, camera, lens.shot.width, lens.shot.height);
   lens.render(scene, camera, { distance: 1.3, aperture: 0 }, 0);
 }
 

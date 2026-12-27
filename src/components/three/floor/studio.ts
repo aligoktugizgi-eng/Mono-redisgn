@@ -77,6 +77,12 @@ export const studio = /* glsl */ `
     return s.x * s.y * s.z * s.w * past( e, e < 0.0 ? far : near );
   }
 
+  /** Distance from the outline of a slab, positive inside. */
+  float inset( vec2 p, float cut ) {
+    vec2 d = HALF - abs( p );
+    return min( min( d.x, d.y ), ( HALF.x + HALF.y - cut - p.x - p.y ) * 0.70711 );
+  }
+
   /** Share of a pour that has arrived, seen with a blur. */
   float arrived( vec2 p, float front, float blur ) { return front > 8.0 ? 1.0 : smoothstep( - blur, blur, behind( p, front ) ); }
 
@@ -122,7 +128,13 @@ export const studio = /* glsl */ `
         float far = max( slab.z - p.y, 0.0 );
         float mid = 0.5 * ( near + far );
         float stops = slab.w * arrived( p.xz, uBrink[ i ].w, 0.05 );
-        key *= 1.0 - stops * onSlab( p.xz + alongKey * mid, slab.x, near * 0.13, far * 0.13 );
+        vec2 q = p.xz + alongKey * mid;
+        key *= 1.0 - stops * onSlab( q, slab.x, near * 0.13, far * 0.13 );
+        if ( slab.w < 0.5 ) {
+          // The rounded rim of a clear slab gathers light and lays it down as a line beside its shadow.
+          float e = inset( q, slab.x ) / ( 0.018 + mid * 0.075 );
+          key *= 1.0 + 2.2 * stops * exp( - e * e );
+        }
         rim *= 1.0 - stops * onSlab( p.xz + alongRim * mid, slab.x, near * 0.5, far * 0.5 );
         sky *= 1.0 - stops * onSlab( p.xz + alongSky * mid, slab.x, near * 0.8, far * 0.8 );
       }
@@ -226,10 +238,4 @@ export const studio = /* glsl */ `
   }
 
   float fresnel( float f0, float facing ) { return f0 + ( 1.0 - f0 ) * pow( 1.0 - facing, 5.0 ); }
-
-  /** Distance from the outline of a slab, positive inside. */
-  float inset( vec2 p, float cut ) {
-    vec2 d = HALF - abs( p );
-    return min( min( d.x, d.y ), ( HALF.x + HALF.y - cut - p.x - p.y ) * 0.70711 );
-  }
 `;

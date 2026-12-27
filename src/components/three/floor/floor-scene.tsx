@@ -12,7 +12,7 @@ import { shows, watch } from "../safety";
 import { Director } from "./director";
 import { Dust } from "./dust";
 import { HALF } from "./model";
-import { connectHands } from "./rig";
+import { connectHands, LENS } from "./rig";
 import { systems } from "./systems";
 import { useFloor } from "./use-floor";
 
@@ -96,9 +96,10 @@ function Stage(props: StageProps) {
   const now = useRef({ time: 0, frames: 0, flowing: false, air: 0, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
   const draw = useCallback(() => {
     const { time, air } = now.current;
+    floor.ahead(gl, scene, camera, lens.shot.width, lens.shot.height);
     lens.render(scene, camera, director.optics, time);
     dust.render(gl, camera, director.optics, lens.shot.depthTexture, lens.side, time, air);
-  }, [gl, lens, dust, director, scene, camera]);
+  }, [gl, floor, lens, dust, director, scene, camera]);
   // A new size or resolution empties the canvas, so draw again before the browser can show that.
   useLayoutEffect(() => {
     lens.setSize(Math.round(size.width * viewport.dpr * extra), Math.round(size.height * viewport.dpr * extra));
@@ -304,7 +305,7 @@ export default function FloorScene(props: FloorSceneProps) {
       resize={{ scroll: false }}
       // Pointer input is handled on the surrounding element, so page scrolling keeps working.
       style={{ pointerEvents: "none" }}
-      camera={{ fov: 26, near: 0.5, far: 40 }}
+      camera={{ fov: LENS, near: 0.3, far: 40 }}
       // The lens smooths edges itself, before it blurs and grades.
       gl={{ antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" }}
       onCreated={({ gl, scene }) => {

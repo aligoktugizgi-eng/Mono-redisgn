@@ -13,8 +13,8 @@ UP = np.array([0, 1.0, 0]); OUT = np.array([1, 0, 1]) / R2; ALONG = np.array([1,
 F = np.load(HERE / "fracture.npz"); SIZE = int(F["size"]); L = layout(SIZE); PPU = L["ppu"]
 rng = np.random.default_rng(11)
 
-# Sheets above the slab: corner cut, thickness, edge radius. Matches slabs in model.ts.
-SHEETS = {"underlay": (0.22, 0.014, 0.004), "primer": (0.80, 0.030, 0.007), "coat-0": (1.00, 0.036, 0.004), "coat-1": (1.14, 0.042, 0.003), "coat-2": (1.28, 0.076, 0.011), "topcoat": (1.50, 0.045, 0.011)}
+# Sheets above the slab: corner cut, thickness, edge radius. Matches cuts, talls and pours in model.ts.
+SHEETS = {"underlay": (0.22, 0.014, 0.004), "primer": (0.80, 0.034, 0.010), "coat-0": (1.00, 0.040, 0.006), "coat-1": (1.14, 0.052, 0.004), "coat-2": (1.28, 0.114, 0.020), "topcoat": (1.50, 0.060, 0.018)}
 
 # ---------------------------------------------------------------- helpers
 class Mesh:
@@ -169,7 +169,7 @@ def sheet(cut, tall, r, round_=0.014):
         n0, n1 = np.array([e[1], -e[0]]), np.array([f[1], -f[0]]); half = np.arccos(np.clip(n0 @ n1, -1, 1)) / 2; mid = (n0 + n1) / np.linalg.norm(n0 + n1); centre = b - mid * round_ / np.cos(half)
         for w in np.linspace(0, 1, 5): d = n0 * (1 - w) + n1 * w; hub.append(centre); way.append(d / np.linalg.norm(d))
     hub, way = np.array(hub), np.array(way); hub = np.concatenate([hub, hub[:1]]); way = np.concatenate([way, way[:1]]); foot = min(r * 0.5, 0.003)
-    rings = [(foot * (1 - np.sin(a)), foot * (1 - np.cos(a)), -np.pi / 2 + a) for a in (np.pi / 4, np.pi / 2)] + [(0, tall - r, 0)] + [(r * (1 - np.cos(a)), tall - r + r * np.sin(a), a) for a in np.linspace(0, np.pi / 2, 5)[1:]]
+    rings = [(foot * (1 - np.sin(a)), foot * (1 - np.cos(a)), -np.pi / 2 + a) for a in (np.pi / 4, np.pi / 2)] + [(0, tall - r, 0)] + [(r * (1 - np.cos(a)), tall - r + r * np.sin(a), a) for a in np.linspace(0, np.pi / 2, 8)[1:]]
     m = Mesh(); P = [np.stack([*(hub + way * (round_ - o)).T], -1) for o, _, _ in rings]
     m.add(np.concatenate([np.stack([q[:, 0], np.full(len(q), y), q[:, 1]], -1) for q, (_, y, _) in zip(P, rings)]), np.concatenate([np.stack([way[:, 0] * np.cos(a), np.full(len(way), np.sin(a)), way[:, 1] * np.cos(a)], -1) for _, _, a in rings]), None, grid(len(rings), len(way)))
     q = P[-1][:-1]; m.add(np.stack([q[:, 0], np.full(len(q), tall), q[:, 1]], -1), UP, None, [[0, k, k + 1] for k in range(1, len(q) - 1)]); return m
@@ -188,7 +188,7 @@ def scatter(cut0, cut1, y, count, r0, r1, gap, sink):
         if any(np.hypot(*(q - o[:2])) < g + gap * o[3] for dx in (-1, 0, 1) for dz in (-1, 0, 1) for o in cells.get((key[0] + dx, key[1] + dz), [])): continue
         o = (q[0], q[1], y + r * sink, r); cells.setdefault(key, []).append(o); found.append(o)
     return found
-grains = scatter(1.145, 1.29, 0.076, 1250, 0.0044, 0.0088, 0.86, 0.30) + scatter(1.16, 1.285, 0.0845, 260, 0.0040, 0.0068, 1.6, 0.35) + scatter(1.03, 1.138, 0.036, 42, 0.0032, 0.0056, 1.4, 0.55)
+grains = scatter(1.145, 1.29, 0.090, 1250, 0.0044, 0.0088, 0.86, 0.30) + scatter(1.16, 1.285, 0.0985, 260, 0.0040, 0.0068, 1.6, 0.35) + scatter(1.03, 1.138, 0.040, 42, 0.0032, 0.0056, 1.4, 0.55)
 
 # ---------------------------------------------------------------- glb
 doc = dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[], accessors=[], bufferViews=[], buffers=[{}]); blob = bytearray()

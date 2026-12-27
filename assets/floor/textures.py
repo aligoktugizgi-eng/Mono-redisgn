@@ -6,6 +6,7 @@ Stones therefore continue around each corner, as they do in a real sawn sample.
 
     python textures.py          writes public/textures/floor-*.webp and fracture.npz (for model.py)
     python textures.py 0.33     quick look at a third of the size
+    python textures.py 0.75 <folder> coating    only the pictures of the coating
 """
 import sys, time
 from pathlib import Path
@@ -312,29 +313,55 @@ def resin(n=512):
         cloud += 0.5 * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / r ** 2)
     return np.stack([0.5 + gx / scale / 2, 0.5 + gy / scale / 2, cloud], -1)
 
-STRATA = 0.15  # height of the coating; the tile is one unit long
-def strata(w=1024, h=160):
+# Heights in the coating, as in model.py: base coat, quartz broadcast, deep gloss finish. The cut picture is one unit long.
+STRATA, BASE, BED = 0.2, 0.040, 0.090
+def strata(w=2048):
     """Cut edge of the coating: base coat, quartz broadcast, deep gloss finish."""
-    rng = np.random.default_rng(401); x = (np.arange(w) + 0.5) / w; y = STRATA * (1 - (np.arange(h) + 0.5) / h); xx, yy = np.meshgrid(x, y)
+    h = round(w * STRATA); rng = np.random.default_rng(401); x = (np.arange(w) + 0.5) / w; y = STRATA * (1 - (np.arange(h) + 0.5) / h); xx, yy = np.meshgrid(x, y)
     ring = np.stack([np.cos(2 * np.pi * xx) / (2 * np.pi), np.sin(2 * np.pi * xx) / (2 * np.pi), yy], -1)  # wraps without a seam
     rgb = np.array([0.0105, 0.0135, 0.0190]) * (1 + 0.25 * fbm(ring, 60, 4, 0.6, 402))[..., None]
     gloss = np.array([0.0042, 0.0060, 0.0098]) * (1 + 0.35 * fbm(ring, 9, 3, 0.5, 403))[..., None]
-    level = 0.0745 + 0.0016 * fbm(ring, 22, 3, 0.6, 404)
+    level = BED - 0.0015 + 0.0016 * fbm(ring, 22, 3, 0.6, 404)
     rgb = np.where((yy > level)[..., None], gloss, rgb)
     def grains(n, lo, hi, r0, r1, tones, cover):
         cx, cy, r = rng.random(n), rng.uniform(lo, hi, n), rng.uniform(r0, r1, n); tone = rng.choice(tones, n) * rng.uniform(0.7, 1.25, n); hue = rng.normal(0, 1, n)
         for k in range(n):
-            dx = (xx - cx[k] + 0.5) % 1 - 0.5; near = (abs(dx) < r[k] * 1.4) & (abs(yy - cy[k]) < r[k] * 1.4)
-            if not near.any(): continue
-            a = np.arctan2(yy[near] - cy[k], dx[near]); edge = r[k] * (0.86 + 0.10 * np.cos(2 * a + k) + 0.07 * np.cos(3 * a + 2.1 * k) + 0.05 * np.cos(5 * a + 0.7 * k))
-            d = np.hypot(dx[near], yy[near] - cy[k]) - edge; m = smooth(0.0007, -0.0007, d) * cover; rim = 1 - 0.45 * np.exp(-((d / 0.0011) ** 2))
-            shade = 1 + 0.32 * fbm(ring[near] + k, 190, 3, 0.6, 405)
-            rgb[near] = rgb[near] * (rim * (1 - m))[:, None] + (tone[k] * shade * m)[:, None] * (1 + hue[k] * np.array([0.035, 0.0, -0.03]))
-    grains(900, 0.002, 0.034, 0.0008, 0.0022, [0.02, 0.035, 0.06, 0.10], 0.8)
-    quartz = [0.035, 0.06, 0.11, 0.17, 0.26, 0.38, 0.52]
-    grains(620, 0.0385, 0.073, 0.0028, 0.0048, quartz, 1.0); grains(300, 0.041, 0.071, 0.0048, 0.0072, quartz, 1.0)
-    grains(90, 0.078, 0.108, 0.0007, 0.0014, [0.02, 0.04, 0.07], 0.55)
+            # Only the part of the picture around it. It wraps from the right to the left.
+            i = np.arange(int((cx[k] - r[k] * 1.4) * w), int((cx[k] + r[k] * 1.4) * w) + 2); j = np.arange(max(0, int((STRATA - cy[k] - r[k] * 1.4) * w)), min(h, int((STRATA - cy[k] + r[k] * 1.4) * w) + 2))
+            if not len(j): continue
+            at = np.ix_(j, i % w); dx = ((i + 0.5) / w - cx[k])[None, :]; dy = yy[j, 0][:, None] - cy[k]
+            # A crushed grain, sawn through: straight sides, no two alike.
+            turn, off = rng.uniform(0, 2 * np.pi) + np.arange(6) * np.pi / 3 + rng.uniform(-0.45, 0.45, 6), r[k] * rng.uniform(0.62, 1.0, 6)
+            d = (np.cos(turn) * dx[..., None] + np.sin(turn) * dy[..., None] - off).max(-1); m = smooth(0.0005, -0.0005, d) * cover; rim = 1 - 0.45 * np.exp(-((d / 0.0010) ** 2))
+            # A crystal is clear in one place and milky in another.
+            shade = 1 + 0.32 * fbm(ring[at] + k, 190, 3, 0.6, 405) + 0.22 * np.sign(np.cos(turn[0]) * dx + np.sin(turn[0]) * dy)
+            rgb[at] = rgb[at] * (rim * (1 - m))[..., None] + (tone[k] * shade * m)[..., None] * (1 + hue[k] * np.array([0.035, 0.0, -0.03]))
+    grains(900, 0.002, BASE - 0.003, 0.0008, 0.0022, [0.02, 0.035, 0.06, 0.10], 0.8)
+    crystals = [0.035, 0.06, 0.11, 0.17, 0.26, 0.38, 0.52]
+    grains(780, BASE + 0.0015, BED - 0.004, 0.0026, 0.0048, crystals, 1.0); grains(430, BASE + 0.004, BED - 0.005, 0.0048, 0.0076, crystals, 1.0); grains(420, BASE + 0.002, BED - 0.003, 0.0016, 0.0030, crystals, 1.0)
     return rgb
+
+QUARTZ = 0.6  # metres across one tile
+def quartz(n=768):
+    """
+    Quartz thrown into wet resin until it takes no more, seen from above. Crushed grains have flat faces, so each
+    face holds one slope and flashes as a whole. RG is that slope, B the root of the tone, darker in the gaps.
+    """
+    rng = np.random.default_rng(411); px = QUARTZ / n; height = np.full((n, n), -9.0); slope = np.zeros((n, n, 2)); tone = np.full((n, n), 0.02)
+    count = 8200; size = (0.0030 + 0.0046 * rng.random(count) ** 1.7) / px; rest = rng.uniform(0, 0.0075, count) / px
+    shades = rng.choice([0.035, 0.06, 0.10, 0.17, 0.28, 0.45, 0.70], count, p=[0.16, 0.20, 0.21, 0.17, 0.13, 0.09, 0.04]) * rng.uniform(0.8, 1.2, count)
+    for r, z0, shade, (cx, cy) in zip(size, rest, shades, rng.uniform(0, n, (count, 2))):
+        turn = rng.uniform(0, 2 * np.pi, 10); lean = np.concatenate([rng.uniform(0.02, 0.35, 2), rng.uniform(0.45, 0.8, 3), rng.uniform(0.92, 0.995, 5)]); off = r * rng.uniform(0.62, 1.0, 10)
+        nx, ny, nz = lean * np.cos(turn), lean * np.sin(turn), np.sqrt(1 - lean ** 2)
+        i = np.arange(int(cx - r * 1.5), int(cx + r * 1.5) + 2); j = np.arange(int(cy - r * 1.5), int(cy + r * 1.5) + 2)
+        dx, dy = (i + 0.5 - cx)[None, :, None], (j + 0.5 - cy)[:, None, None]
+        planes = (off - nx * dx - ny * dy) / nz; which = planes.argmin(-1); z = np.take_along_axis(planes, which[..., None], -1)[..., 0]
+        at = np.ix_(j % n, i % n); on = (z > -0.4 * r) & (z + z0 > height[at])
+        height[at] = np.where(on, z + z0, height[at]); slope[at] = np.where(on[..., None], np.stack([nx[which], ny[which]], -1), slope[at])
+        tone[at] = np.where(on, shade * (1 + 0.5 * (nz[which] - 0.6)), tone[at])
+    level = height.clip(-0.006 / px, None); deep = level - ndi.gaussian_filter(level, 0.006 / px, mode="wrap"); fine = level - ndi.gaussian_filter(level, 0.0016 / px, mode="wrap")
+    tone = tone * np.clip(0.80 + deep * px * 95 + fine * px * 120, 0.10, 1.35)
+    return np.stack([slope[..., 0] * 0.5 + 0.5, slope[..., 1] * 0.5 + 0.5, np.sqrt(tone.clip(0, 1))], -1)
 
 # ---------------------------------------------------------------- atlas
 def normal_map(height, px, strength=1.0):
@@ -381,8 +408,11 @@ def main():
     save("floor-sides", to_srgb(colour), 80); save("floor-sides-n", detail, 86)
     save("floor-top", to_srgb(top[0]), 80); save("floor-top-n", pack_detail(top[2], top[3], top[1], 0.9), 86)
     save("floor-polished", to_srgb(faces["polished"][0]), 80)
-    save("floor-strata", to_srgb(strata()), 88, small=False); save("floor-resin", resin(), 94, small=False)
+    coating(); save("floor-resin", resin(), 94, small=False)
     print("done %.1fs" % (time.time() - t))
+
+def coating():
+    save("floor-strata", to_srgb(strata()), 86); save("floor-quartz", quartz(), 86)
 
 def pack_detail(height, px, rough, strength=1.0):
     """Red and green hold the surface slope, blue the roughness."""
@@ -391,9 +421,9 @@ def pack_detail(height, px, rough, strength=1.0):
 
 def save(name, a, quality, small=True):
     image = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)); OUT.mkdir(parents=True, exist_ok=True)
-    image.save(OUT / f"{name}.webp", quality=quality, method=6)
+    image.save(OUT / f"{name}.webp", quality=quality, method=6, use_sharp_yuv=True)
     if small:  # phones
-        image.resize((image.width // 2, image.height // 2), Image.Resampling.LANCZOS).save(OUT / f"{name}-sm.webp", quality=quality - 4, method=6)
+        image.resize((image.width // 2, image.height // 2), Image.Resampling.LANCZOS).save(OUT / f"{name}-sm.webp", quality=quality - 4, method=6, use_sharp_yuv=True)
 
 if __name__ == "__main__":
-    main()
+    coating() if "coating" in sys.argv else main()

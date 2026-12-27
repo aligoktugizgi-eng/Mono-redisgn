@@ -1,6 +1,12 @@
 import { CustomBlending, DstAlphaFactor, ShaderMaterial, SrcAlphaFactor, Vector2, Vector4, type Color, type IUniform, type Texture } from "three";
-import { expose } from "../lens";
+import { expose, stretch } from "../lens";
+import type { Glass } from "./glass";
 import { course, studio } from "./studio";
+
+/** Heights in the coating, in metres: all of it, and the top of its quartz. As in assets/floor/textures.py. */
+export const coat = { tall: 0.2, bed: 0.09 };
+/** Metres across one tile of the quartz picture. */
+const TILE = 0.6;
 
 export interface Surfaces {
   sides: Texture;
@@ -10,6 +16,8 @@ export interface Surfaces {
   /** The same concrete ground right through the paste, so every stone shows. */
   polished: Texture;
   strata: Texture;
+  /** A bed of broadcast quartz from above: red and green hold the slope of each face, blue the root of its tone. */
+  quartz: Texture;
   resin: Texture;
 }
 
@@ -360,11 +368,14 @@ export type SheetMaterial = ShaderMaterial & {
 };
 
 /**
- * One poured layer: clear film, pigmented epoxy or a slice of polished concrete, by its values alone.
- * Only a sheet that may turn crystal clear needs blending. The others work out themselves what shows
- * through them, so they are drawn as solids and hide what lies behind before it costs anything.
+ * `plain` sheets work out themselves what shows through them, so they are drawn as solids and hide what lies behind
+ * before it costs anything. So does a `deep` one: clear resin over a bed of quartz, which the eye looks into. A `clear`
+ * one bends the picture of all that lies behind it, if there is one, see Glass. Otherwise it is blended with it.
  */
-export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetLook, shape: Vector4, blend: boolean) {
+export type SheetKind = "plain" | "deep" | "clear";
+
+/** One poured layer: clear film, pigmented epoxy or a slice of polished concrete, by its values alone. */
+export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetLook, shape: Vector4, kind: SheetKind, glass?: Glass) {
   const uniforms: SheetUniforms = {
     uBody: { value: look.body.clone() },
     uDensity: { value: look.density },
@@ -394,6 +405,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
     /** The slab under it: corner cut and height of its top. */
     uniform vec2 uBelow;
     uniform sampler2D uLayers;
+    uniform sampler2D uQuartz;
     uniform sampler2D uSkin;
     uniform sampler2D uOpen;
 
@@ -402,19 +414,101 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       return stone * ( 0.62 + 0.55 * stone.g );
     }
 
-    /**
-     * The cut edge of a clear sheet is a window through its whole length. Light is trapped between top
-     * and underside and leaves at the far side much as it came in, turned up or down by the last bounce.
-     * A saw leaves the edge satin, which mixes the two.
-     */
-    vec3 carried( vec3 p, vec3 v, vec3 n, float rough ) {
-      vec3 through = normalize( vec3( -v.x, 0.35 * v.y, -v.z ) + ( n - vec3( 0.0, n.y, 0.0 ) ) * 0.12 );
-      vec3 up = seen( p, through, rough, 1.0 );
-      vec3 down = seen( p, vec3( through.x, 0.02 - 1.6 * through.y, through.z ), rough, 1.0 );
-      return mix( up, down, 0.35 ) * ( 1.0 - fresnel( 0.04, max( dot( n, v ), 0.0 ) ) );
-    }
-
     ${trowel}
+
+    #ifdef DEEP
+      /** How much of red, green and blue a metre of the resin swallows. Little by little everything turns to dark navy. */
+      const vec3 SMOKE = vec3( 5.0, 4.3, 3.6 );
+      /**
+       * The look into clear resin, along a ray that already runs inside: it ends on quartz. Each face of a grain takes
+       * the light its own way, and those of clear crystals flash when they turn a lamp towards the eye.
+       */
+      vec3 inside( vec3 p, vec3 d, float foot, float crown, float blur, vec3 light ) {
+        float way = max( p.y - foot, 0.0 ) / max( - d.y, 0.1 );
+        vec2 q = p.xz + d.xz * way;
+        // The walls throw the look back, as the sides of an aquarium do.
+        q -= 2.0 * sign( q ) * max( abs( q ) - HALF * uLayer.w, 0.0 );
+        q -= max( q.x + q.y - ( HALF.x + HALF.y - uShape.x ) * uLayer.w, 0.0 );
+        vec3 grain = texture2D( uQuartz, q / ${TILE}, blur ).rgb;
+        vec2 lean = grain.rg * 2.0 - 1.0;
+        vec3 m = vec3( lean.x, sqrt( max( 1.0 - dot( lean, lean ), 0.04 ) ), lean.y );
+        // Most of it is dark. A few pale crystals stand out.
+        float tone = 1.1 * grain.b * grain.b * grain.b;
+        vec3 at = vec3( q.x, foot, q.y );
+        // Light runs steeper inside than outside, so the faces differ less.
+        vec3 bed = tone * received( at, normalize( vec3( m.x * 0.667, m.y, m.z * 0.667 ) ) );
+        vec3 r = reflect( d, m );
+        vec2 out_ = r.xz * 1.5;
+        float flat_ = dot( out_, out_ );
+        if ( r.y > 0.0 && flat_ < 0.96 ) bed += lamps( at, vec3( out_.x, sqrt( 1.0 - flat_ ), out_.y ), 0.2 ) * 0.05 * smoothstep( 0.03, 0.3, tone );
+        vec3 veil = exp( - SMOKE * ( way + 1.12 * ( crown - foot ) ) );
+        return bed * veil + uBody * light * ( 1.0 - veil );
+      }
+    #endif
+
+    #ifdef GLASS
+      uniform sampler2D uThrough;
+      uniform mat4 uEye;
+      uniform vec2 uNext;
+      ${stretch}
+    #endif
+
+    #ifdef CLEAR
+      /** Where a ray ends that has left the plate: in the picture of what lies behind, or in the lights of the hall. */
+      vec3 beyond( vec3 p, vec3 d ) {
+        #ifndef GLASS
+          return seen( p, d, 0.12, 1.0 );
+        #else
+        if ( d.y > -0.04 ) return seen( p, d, 0.12, 1.0 );
+        vec3 q = p + d * min( max( p.y - uNext.y, 0.0 ) / - d.y, 4.0 );
+        if ( inset( q.xz, uNext.x ) < 0.0 ) q = p + d * min( p.y / - d.y, 7.0 );
+        vec4 c = uEye * vec4( q, 1.0 );
+        return stretch( texture2D( uThrough, clamp( c.xy / c.w * 0.5 + 0.5, 0.002, 0.998 ) ).rgb );
+        #endif
+      }
+
+      /**
+       * The way of a ray through a clear plate. What enters through the top leaves through the underside, a little
+       * aside. What enters through an edge is trapped between both and bounces on until a far edge lets it out.
+       */
+      vec3 plate( vec3 p, vec3 d, float foot, float tall, float apart ) {
+        vec3 centre = vec3( 0.0, foot + 0.5 * tall, 0.0 );
+        vec3 o = p - centre;
+        vec3 half_ = vec3( HALF.x, 0.5 * tall / uLayer.w, HALF.y ) * uLayer.w;
+        float corner = ( HALF.x + HALF.y - uShape.x ) * 0.70711 * uLayer.w;
+        float way = 0.0;
+        vec3 light = vec3( 0.0 );
+        for ( int i = 0; i < 3; i ++ ) {
+          vec3 s = vec3( d.x < 0.0 ? -1.0 : 1.0, d.y < 0.0 ? -1.0 : 1.0, d.z < 0.0 ? -1.0 : 1.0 );
+          vec3 t = max( ( s * half_ - o ) / ( d + s * 1e-5 ), 0.0 );
+          float lean = ( d.x + d.z ) * 0.70711;
+          float cut = lean > 1e-4 ? max( ( corner - ( o.x + o.z ) * 0.70711 ) / lean, 0.0 ) : 1e4;
+          float wall = min( min( t.x, t.z ), cut );
+          vec3 m = wall == cut ? vec3( 0.70711, 0.0, 0.70711 ) : wall == t.x ? vec3( s.x, 0.0, 0.0 ) : vec3( 0.0, 0.0, s.z );
+          bool steep = abs( d.y ) > 0.745;
+          if ( steep && t.y <= wall ) { wall = t.y; m = vec3( 0.0, s.y, 0.0 ); }
+          way += wall;
+          o.xz += d.xz * wall;
+          if ( steep ) o.y += d.y * wall;
+          else {
+            // Up and down between top and underside, folded into one step.
+            float u = ( o.y + d.y * wall ) / tall + 0.5;
+            float k = floor( u );
+            u -= k;
+            if ( mod( k, 2.0 ) > 0.5 ) { u = 1.0 - u; d.y = - d.y; }
+            o.y = ( u - 0.5 ) * tall;
+          }
+          vec3 out_ = refract( d, - m, 1.5 );
+          if ( dot( out_, out_ ) > 0.0 ) {
+            // Where it lies on the next resin there is no surface to bend at.
+            light = beyond( o + centre, m.y == 0.0 ? out_ : normalize( mix( d, out_, apart ) ) );
+            break;
+          }
+          d = reflect( d, m );
+        }
+        return light * exp( - way * vec3( 0.95, 0.74, 0.60 ) );
+      }
+    #endif
 
     /** What shows through a smoked sheet: the slab below, softer the further away it is. */
     vec3 below( vec3 p, vec3 v, float haze ) {
@@ -452,6 +546,12 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         marks = vec3( vec2( COURSE.y, -COURSE.x ) * lines.r, lines.b * 0.5 ) * -uTrowel * face;
         slope += marks.xy * 0.16;
       }
+      if ( uMineral < 0.99 ) {
+        // Poured resin draws itself together at its rim, so lights bend there long before the edge.
+        vec4 room = exp( - vec4( HALF - at, HALF + at ) * 30.0 );
+        float corner = exp( - ( HALF.x + HALF.y - uShape.x - at.x - at.y ) * 0.70711 * 30.0 );
+        slope += ( room.xy - room.zw + corner * 0.70711 ) * 0.07 * face * ( 1.0 - uMineral );
+      }
       vec3 n = normalize( g + vec3( slope.x, 0.0, slope.y ) * ( 0.35 + 0.65 * face ) );
       // A rounded edge can bend by a lot within one pixel. It then mirrors everything on its way, as a
       // rougher one does. Without this, thin edges would break into pearls.
@@ -476,20 +576,26 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       // Where the blades pressed harder, the skin is darker and closer to a mirror.
       body *= 1.0 - 0.95 * marks.z;
       rough *= 1.0 - 0.7 * marks.z;
-      // Open quartz does not mirror the lights. The cut picture has a band of it, laid out here in rows.
-      float bed = uStrata * max( -uShape.w, 0.0 );
+      // Open quartz does not mirror the lights. Each of its faces has its own slope.
+      float bed = uStrata * max( -uShape.w, 0.0 ) * face;
       if ( bed > 0.0 ) {
-        float row = floor( at.y / 0.032 );
-        vec2 grains = vec2( at.x + fract( sin( row * 12.99 ) * 43758.5 ) * 7.0, 0.040 + 0.032 * fract( at.y / 0.032 ) );
-        body = mix( body, texture2D( uLayers, vec2( grains.x, 1.0 - grains.y / 0.15 ) ).rgb * 0.72, bed );
-        rough = mix( rough, 0.6, bed );
+        vec3 grain = texture2D( uQuartz, at / ${TILE} ).rgb;
+        vec2 lean = grain.rg * 2.0 - 1.0;
+        n = normalize( mix( n, vec3( lean.x, sqrt( max( 1.0 - dot( lean, lean ), 0.04 ) ), lean.y ), bed * 0.8 ) );
+        body = mix( body, vec3( grain.b * grain.b * grain.b * 0.9 ), bed );
+        rough = mix( rough, 0.5, bed );
       }
 
       // Cut edge of the coating: its build-up.
-      vec3 layers = texture2D( uLayers, vec2( run, 1.0 - y / 0.15 ) ).rgb * 0.72;
+      vec3 layers = texture2D( uLayers, vec2( run, 1.0 - y / ${coat.tall} ) ).rgb * 0.72;
       body = mix( body, layers, uStrata * ( 1.0 - face ) );
       // A saw leaves it satin.
-      rough = mix( rough, mix( 0.24, 0.42, uStrata ), ( 1.0 - uMineral ) * ( 1.0 - smoothstep( 0.0, 0.35, cut.y ) ) );
+      #ifdef DEEP
+        const float SAWN = 0.14;
+      #else
+        const float SAWN = 0.42;
+      #endif
+      rough = mix( rough, mix( 0.24, SAWN, uStrata ), ( 1.0 - uMineral ) * ( 1.0 - smoothstep( 0.0, 0.35, cut.y ) ) );
       // Cut edge of a deep body of resin: the blade leaves fine arcs, which scatter some light, and opens a bubble here and there.
       float sawn = ( 1.0 - uMineral ) * ( 1.0 - uStrata ) * step( 0.99, uDensity ) * ( 1.0 - smoothstep( 0.0, 0.35, abs( cut.y ) ) );
       // Around a corner there is no straight line to follow.
@@ -523,7 +629,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       float facing = max( dot( n, v ), 0.0 );
       float shine = fresnel( 0.043, facing ) * ( 1.0 - rough * 0.5 );
       // Shadows are lost on dark resin.
-      vec3 light = uMineral > 0.01 ? received( p, n ) : lit( p, n );
+      vec3 light = uMineral > 0.01 || bed > 0.0 ? received( p, n ) : lit( p, n );
       vec4 over = between( p, r, rough );
       vec3 mirror = hall( p, r, rough, facing );
       if ( g.y < 0.995 || soft > 1e-6 ) mirror += lamps( p, r, rough );
@@ -532,6 +638,26 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       float solid = max( uMineral, smoothstep( 0.8, 1.0, uDensity ) );
       vec3 colour = body * light * solid;
       float density = 1.0;
+      #ifdef DEEP
+        if ( uStrata > 0.0 ) {
+          float foot = uLayer.y + ${coat.bed};
+          vec3 inner = inside( p, refract( -v, n, 0.667 ), foot, uLayer.y + uShape.y + uShape.z, mix( 1.2, 0.0, face ), light );
+          colour = mix( colour, inner * ( 1.0 - shine ), uStrata * smoothstep( ${coat.bed - 0.003}, ${coat.bed + 0.002}, y ) );
+        }
+      #endif
+      #ifdef GLASS
+      if ( solid < 0.999 ) {
+        // The plate has two faces, and each of them mirrors the lights: the far one a little aside.
+        float apart = smoothstep( 0.004, 0.09, uLayer.y - uNext.y );
+        vec3 d = refract( -v, n, 0.667 );
+        vec3 through = plate( p, d, uLayer.y, uShape.z, apart );
+        // A rounded edge far away is thinner than a pixel. What it bends would come and go in dots, so there the look goes straight on.
+        if ( soft > 0.004 ) through = mix( through, beyond( p, -v ), smoothstep( 0.004, 0.08, soft ) );
+        through *= ( 1.0 - shine ) * ( 1.0 - 0.06 * apart );
+        if ( face > 0.0 ) through += hall( p + vec3( d.x, 0.0, d.z ) * 2.0 * uShape.z / max( - d.y, 0.5 ), r, rough + 0.02, facing ) * shine * 0.8 * apart * face * ( 1.0 - shine );
+        colour = mix( through + uBody * light * uDensity, colour, solid );
+      }
+      #else
       if ( solid < 0.999 ) {
         // Looking along a film means looking through more of it.
         float passes = pow( 1.0 - min( uDensity, 0.999 ), 1.0 / max( facing, 0.22 ) );
@@ -548,13 +674,16 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
           // Brightest along both rims, darker between them, with faint marks of the saw.
           float pipe = 0.16 + 0.84 * smoothstep( 0.5, 1.0, tall ) + 0.40 * smoothstep( 0.30, 0.0, tall );
           pipe *= 0.78 + 0.3 * texture2D( uResin, vec2( run * 2.7, 0.2 ) ).b + 0.14 * texture2D( uResin, vec2( run * 19.0, y * 1.3 ) ).g;
-          edge = vec3( 0.30, 0.335, 0.38 ) * uEdge * pipe * light * mix( 0.15, 0.7, smoked );
-          if ( smoked < 1.0 ) edge += carried( p, v, n, sqrt( sqrt( 0.0025 + soft ) + poured.z ) ) * pipe * ( 1.0 - smoked );
+          edge = vec3( 0.30, 0.335, 0.38 ) * uEdge * pipe * light * 0.7 * smoked;
+          #ifdef CLEAR
+            if ( smoked < 1.0 ) edge += plate( p, refract( -v, n, 0.667 ), uLayer.y, uShape.z, 1.0 ) * ( 1.0 - shine ) * ( 1.0 - smoked );
+          #endif
         }
         colour = mix( mix( edge, resin, face ), colour, solid );
         float veil = mix( 1.0 - passes * ( 1.0 - shine ) * ( 1.0 - shine ), 1.0, smoked );
         density = mix( mix( 1.0, veil, face ), 1.0, solid );
       }
+      #endif
 
       colour += mirror * shine;
       // Machines carry a line of light along the front.
@@ -574,10 +703,12 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       uBelow: { value: new Vector2( 0.5, 0.44 ) },
       uResin: { value: surfaces.resin },
       uLayers: { value: surfaces.strata },
+      uQuartz: { value: surfaces.quartz },
       uSkin: { value: surfaces.top },
       uOpen: { value: surfaces.polished },
+      ...glass?.uniforms,
     },
-    { blend },
+    { blend: kind === "clear" && !glass, defines: { ...(kind !== "plain" && { [kind.toUpperCase()]: "" }), ...(glass && { GLASS: "" }) } },
   );
   return made as SheetMaterial;
 }
@@ -648,7 +779,8 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
       vec3 pool = WHITE * 62.0 * lamp( KEY_AT - o, up_, KEY_TO ) + COOL * 23.0 * lamp( RIM_AT - o, up_, RIM_TO );
       vec3 colour = vec3( 0.0054, 0.0063, 0.0083 ) * ( 0.2 + 0.4 * drift.b + 2.6 * stones ) * pool * uPower;
       vec4 over = between( p, r, rough );
-      vec3 mirror = hall( p, r, rough, facing ) * vec3( 0.80, 0.90, 1.06 ) * over.x + over.yzw;
+      // The model stands in its own light. The lamps of the hall lie on the floor only as a faint trace.
+      vec3 mirror = hall( p, r, rough, facing ) * vec3( 0.42, 0.47, 0.55 ) * over.x + over.yzw;
 
       // Where does the reflected ray meet the slab?
       vec3 s = vec3( p.xz, ( HALF.x + HALF.y - uLayer.x - p.x - p.z ) * 0.70711 );
@@ -694,7 +826,7 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
       }
       colour += mirror * shine;
       // The hall falls away into the dark.
-      colour *= exp( -max( away - 1.9, 0.0 ) * 0.27 );
+      colour *= exp( -max( away - 1.7, 0.0 ) * 0.32 );
       gl_FragColor = vec4( colour * uDim, 1.0 );
       ${expose}
       gl_FragColor.a = shine;

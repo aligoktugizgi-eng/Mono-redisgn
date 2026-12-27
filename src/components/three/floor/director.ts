@@ -3,7 +3,7 @@ import { systemIds, type SystemId } from "@/lib/floor-systems";
 import { gsap } from "@/lib/gsap";
 import { aim, Hand } from "./hand";
 import { fronts, HALF, type Animate, type Floor } from "./model";
-import { Rig, type View } from "./rig";
+import { CLOSER, LENS, Rig, stand, type View } from "./rig";
 import { casting, closeups, opening, partIds, stairs, systems, whole, wide, type PartId } from "./systems";
 
 /** Path of the levelling laser across a layer, and its resting place out of sight. */
@@ -15,7 +15,7 @@ const LAG = 0.34;
 /** How far the lights swing with the mouse, in radians: their reflections glide over the resin along with it. */
 const SWING = 0.3;
 /** Depth of field: blur far behind the focus from the widest view, and how fast the focus travels to another layer. */
-const iris = { open: 0.011, pull: 3.2 };
+const iris = { open: 0.0085, pull: 3.2 };
 /** The long lights come on one after the other. */
 const tubes = ["x", "y", "z", "w"] as const;
 const strike = { duration: 0.7, gap: 0.16, ease: "power2.out" };
@@ -38,7 +38,7 @@ export class Director {
   readonly rig = new Rig(wide);
   readonly hand: Hand;
   /** What the lens is set to. Sharpness follows the picked layer. */
-  readonly optics = { distance: wide.dist, aperture: iris.open };
+  readonly optics = { distance: wide.dist * CLOSER, aperture: iris.open };
   /** 0 with the floor assembled, 1 with the layers apart. */
   open = 1;
   power = 1;
@@ -372,16 +372,13 @@ export class Director {
     floor.shared.uPower.value = this.power;
 
     const view = rig.view();
-    camera.position.setFromSphericalCoords(view.dist, view.pol, view.az);
-    camera.position.x += view.x;
-    camera.position.y += view.y;
-    camera.position.z += view.z;
-    camera.lookAt(view.x, view.y, view.z);
+    stand(camera, view);
     const light = view.az - LAG * Math.sin(view.az - wide.az) - rig.leaning * SWING;
     floor.shared.uRig.value.set(Math.cos(light), Math.sin(light));
 
     // A square around the model always fits, as in the still pictures. Seen from above it needs more room.
-    const above = MathUtils.smoothstep(wide.pol - view.pol, 0.05, 0.53);
+    const above = MathUtils.smoothstep(1.1 - view.pol, 0.05, 0.53);
+    camera.fov = LENS;
     camera.zoom = Math.min(1, aspect) * (1 - 0.14 * above);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -397,7 +394,7 @@ export class Director {
     sharp.front = MathUtils.damp(sharp.front, front, iris.pull, seconds);
     const near = MathUtils.smoothstep(wide.dist - view.dist, 0.8, 3);
     optics.distance =
-      view.dist - (sharp.height - view.y) * Math.cos(view.pol) - MathUtils.lerp(0.3, sharp.front * Math.sin(view.pol) - 0.05, near);
+      view.dist * CLOSER - (sharp.height - view.y) * Math.cos(view.pol) - MathUtils.lerp(0.3, sharp.front * Math.sin(view.pol) - 0.05, near);
     // As with a real lens, the closer the camera, the shallower the focus.
     optics.aperture = iris.open * (wide.dist / view.dist) ** 1.3;
     return reaching || wet || Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004 || swing.reach > 0.01;

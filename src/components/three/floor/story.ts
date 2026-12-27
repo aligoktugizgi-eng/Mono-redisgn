@@ -6,7 +6,7 @@ import { Lens, type Optics } from "../lens";
 import { Dust } from "./dust";
 import { fronts, type Floor } from "./model";
 import { share, type Plot, type Shot, type Work } from "./plots";
-import { connectHands, Rig, type View } from "./rig";
+import { CLOSER, connectHands, LENS, Rig, stand, type View } from "./rig";
 import { systems } from "./systems";
 
 /** The still pictures: their size, and `object-position` in PageHero. The live camera crops the same way. */
@@ -41,7 +41,7 @@ const smoother = (x: number) => MathUtils.smootherstep(x, 0, 1);
 export class Story implements Film {
   readonly weight = 1.7;
   calm = 0;
-  private readonly camera = new PerspectiveCamera(26, 1, 0.3, 40);
+  private readonly camera = new PerspectiveCamera(LENS, 1, 0.3, 40);
   private readonly optics: Optics = { distance: 2, aperture: iris.open };
   private readonly scene = new Scene();
   private readonly rig: Rig;
@@ -242,11 +242,7 @@ export class Story implements Film {
 
     const shot = this.shot();
     const view = this.rig.view();
-    camera.position.setFromSphericalCoords(view.dist, view.pol, view.az);
-    camera.position.x += view.x;
-    camera.position.y += view.y;
-    camera.position.z += view.z;
-    camera.lookAt(view.x, view.y, view.z);
+    stand(camera, view);
     const frame = crop.upright ? frames.tall : frames.wide;
     camera.setViewOffset(
       frame.width,
@@ -260,12 +256,13 @@ export class Story implements Film {
     const light = view.az + shot.lamp - LAG * Math.sin(view.az - shot.view.az) - this.rig.leaning * SWING;
     floor.shared.uRig.value.set(Math.cos(light), Math.sin(light));
     floor.shared.uPower.value = MathUtils.lerp(from.power ?? 1, to.power ?? 1, smoother(t));
-    optics.distance = view.dist - shot.view.dist + shot.sharp;
+    optics.distance = view.dist * CLOSER - shot.view.dist + shot.sharp;
     optics.aperture = iris.open * (iris.from / view.dist) ** iris.growth;
   }
 
   draw() {
-    const { gl, scene, camera, optics, lens, dust, time, air } = this;
+    const { gl, floor, scene, camera, optics, lens, dust, time, air } = this;
+    floor.ahead(gl, scene, camera, lens.shot.width, lens.shot.height);
     lens.render(scene, camera, optics, time);
     dust.render(gl, camera, optics, lens.shot.depthTexture, lens.side, time, air);
   }

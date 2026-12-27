@@ -1,4 +1,4 @@
-import { MathUtils } from "three";
+import { MathUtils, type PerspectiveCamera } from "three";
 
 /** Where the camera stands: turn, angle from straight above and distance, around a point. Radians and metres. */
 export interface View {
@@ -8,6 +8,22 @@ export interface View {
   x: number;
   y: number;
   z: number;
+}
+
+/**
+ * The camera has a wide lens and stands close, which is what gives the layers their depth. Shots are written down for a
+ * lens of 26 degrees, with the distance from which that one would show as much. `CLOSER` is the way from there.
+ */
+export const LENS = 36;
+export const CLOSER = Math.tan(MathUtils.degToRad(13)) / Math.tan(MathUtils.degToRad(LENS / 2));
+
+/** Puts the camera where a view says. */
+export function stand(camera: PerspectiveCamera, { az, pol, dist, x, y, z }: View) {
+  camera.position.setFromSphericalCoords(dist * CLOSER, pol, az);
+  camera.position.x += x;
+  camera.position.y += y;
+  camera.position.z += z;
+  camera.lookAt(x, y, z);
 }
 
 /** A hand steers the first two. The camera keeps framing with the others. */
