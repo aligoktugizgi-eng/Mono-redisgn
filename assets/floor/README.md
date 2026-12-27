@@ -9,6 +9,9 @@ python model.py        # raw.glb
 npx gltfpack -i raw.glb -o ../../public/models/floor.glb -cc -mi -km -kv -vp 14 -vtf -vn 10
 ```
 
+`python textures.py 0.75 ../../public/textures coating` draws only the pictures of the coating: its cut edge and the quartz
+that lies under the clear resin.
+
 Do not add `-kn` to gltfpack: named nodes switch off the instancing that quartz, fibres and crumbs need.
 
 `render-stills.mjs` then renders the still pictures, the material samples and the scenes of the product pages from the
@@ -32,8 +35,10 @@ materials and lights are measured against.
 | `systems.ts` | The four systems: layers, heights, materials, camera shots |
 | `model.ts` | Builds the model and changes it from one system to another |
 | `materials.ts`, `studio.ts` | Materials, the polished floor under the model, and the hall and lamps they all reflect |
-| `../lens.ts` | What a camera adds: focus, glow, film tones, grain |
-| `rig.ts` | The camera, and turning it by hand |
+| `glass.ts` | What lies behind the clear top coat, drawn first so that the plate can bend it |
+| `../lens.ts` | What a camera adds: focus, glow, a shutter, film tones, grain |
+| `rig.ts` | The camera, and what hands do to it: turn, zoom, pick up |
+| `lift.ts` | Layers in the hand: how they follow, push each other, swing back and drop |
 | `hand.ts` | A small lamp that follows the mouse or finger over the model, and what a ray hits |
 | `drops.ts` | Water that beads on a sealed surface, with its mirror image in the coat |
 | `director.ts` | GSAP timelines in the viewer: entrance, layer picks, system changes |
@@ -41,3 +46,7 @@ materials and lights are measured against.
 | `plots.ts` | What happens in the films, those of the product pages and the one of all systems: camera shots, and what is laid when |
 
 Texts are in `src/lib/floor-systems.ts`. Facts in them come from monoblok.com.tr.
+
+The epoxy layer is clear resin on a bed of quartz. `materials.ts` follows the view into the resin, down to the grains, so they
+shift against the surface when the model turns. The top coat is glass: rays enter, bounce off its walls and leave again.
+Weak devices get the same look without the second picture that `glass.ts` needs.

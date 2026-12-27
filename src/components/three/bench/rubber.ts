@@ -1,6 +1,6 @@
 import { Vector3, type Matrix4 } from "three";
 
-/** Slices around the ring, and points around each slice. Between them runs a smooth spline, see ring.ts. */
+/** Slices around the ring, and points around each slice. Between them runs a smooth spline, see materials.ts. */
 export const SLICES = 28;
 export const POINTS = 8;
 /** Each slice has one more in its middle. */

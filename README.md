@@ -33,6 +33,8 @@ npm run build && npm start
 | `src/components/layout/logo.tsx` | The official white logo |
 | `src/components/three/hero` | Live 3D hero |
 | `src/components/three/floor` | Interactive floor systems |
+| `src/components/three/bench` | Ring, ball and cube to pick up, stretch and drop |
+| `src/components/three/cutaway` | The cut-open building on the home page |
 | `src/components/three/plan` | The floor plan of all projects |
 
 ## Content
@@ -115,7 +117,24 @@ camera comes to rest, and only new words arrive.
 first scroll, close to the section. It turns by mouse, touch and arrow keys, and a vertical swipe still scrolls the page.
 The studio's lights swing with the mouse, and a small lamp follows it over the layers.
 Picking a sealed top layer lets a few drops of water fall on it, which stand there in beads.
+Held for a moment, a layer comes along with the hand. Heavy ones follow more slowly, and neighbours give way (`lift.ts`). Let
+go, it swings back to its place, or drops if the floor is assembled. Pinching, two buttons and the keys + and - zoom.
 With reduced motion it stays interactive, but the camera does not travel. How the model is made: `assets/floor/README.md`.
+
+## Things to pick up
+
+On the home page an elastic ring, a steel ball and a concrete cube lie on a polished floor. Fingers or the mouse pick them
+up, stretch the ring and throw them, and buttons do the same for the keyboard. One of the four systems is the floor.
+The physics is our own (`world.ts`, `rubber.ts`, `solid.ts`). The ring is built from small tetrahedra that resist stretching a
+little and losing volume a lot, so whatever is pulled long gets thin. Beside the things, a finger scrolls the page. The still picture comes from
+`node assets/bench/render-stills.mjs`.
+
+## The cut-open building
+
+The four kinds of site on the home page are storeys of one building. Scrolling moves the window down through it, past the
+sawn edges of the floors between them. `halls.ts` holds where the horizon and the floor are in each photograph. With that
+one picture is enough to look into the hall from any height (`storeys.ts`). Photographs are never stretched, and nothing here
+reacts to the hand. Without 3D the same page shows the plain photographs. `assets/cutaway/cut.py` makes the sawn edge.
 
 ## Films of the floor
 
@@ -150,3 +169,13 @@ All 3D pictures go through one lens, `lens.ts`: focus, glow, grain, and a shutte
 Drawing stops a while after the last movement and when the hero is off screen.
 
 How the model and the stills are made: `assets/hero/README.md`.
+
+## Tools for Claude Code
+
+All of them are free, and none needs an account.
+
+- `.claude/skills/threejs-*`: how-to notes for three.js, from [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills) (MIT).
+- `.claude/skills/gsap-*`: the official notes for GSAP.
+- `.claude/skills/graphify`: a map of the code, see `CLAUDE.md`.
+- `.mcp.json`: Google's Chrome DevTools server, which opens the site in a browser, clicks, takes pictures and measures speed.
+  Its reports to Google are off. It expects Chrome where cloud sessions have it. Elsewhere set `CHROME_PATH` to your own.
