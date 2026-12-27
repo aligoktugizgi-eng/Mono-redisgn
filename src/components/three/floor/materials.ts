@@ -485,6 +485,30 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       body = mix( body, layers, uStrata * ( 1.0 - face ) );
       // A saw leaves it satin.
       rough = mix( rough, mix( 0.24, 0.42, uStrata ), ( 1.0 - uMineral ) * ( 1.0 - smoothstep( 0.0, 0.35, cut.y ) ) );
+      // Cut edge of a deep body of resin: the blade leaves fine arcs, which scatter some light, and opens a bubble here and there.
+      float sawn = ( 1.0 - uMineral ) * ( 1.0 - uStrata ) * step( 0.99, uDensity ) * ( 1.0 - smoothstep( 0.0, 0.35, abs( cut.y ) ) );
+      // Around a corner there is no straight line to follow.
+      sawn *= 1.0 - smoothstep( 1e-5, 2e-4, soft );
+      if ( sawn > 0.0 ) {
+        vec3 along = vec3( flat_.y, 0.0, -flat_.x );
+        float up = y - uShape.y;
+        float swing = run + up * ( 0.3 + 1.4 * up );
+        // Two sets of teeth, so the marks never repeat at even steps.
+        vec3 arcs = mix( texture2D( uResin, vec2( swing * 11.0, 0.37 + up * 0.4 ) ).rgb, texture2D( uResin, vec2( swing * 29.0, 0.71 + up * 0.7 ) ).rgb, 0.55 );
+        body = mix( body, body * 1.6 + vec3( 0.0080, 0.0088, 0.0104 ) * ( 0.25 + 0.5 * arcs.b + 0.5 * broad.g ), sawn );
+        n = normalize( n + along * ( arcs.r - 0.5 ) * ( 0.12 + 0.22 * broad.r ) * sawn );
+        vec2 spot = vec2( run, up ) * 24.0;
+        vec2 cell = floor( spot );
+        vec3 dice = fract( sin( vec3( dot( cell, vec2( 127.1, 311.7 ) ), dot( cell, vec2( 269.5, 183.3 ) ), dot( cell, vec2( 419.2, 371.9 ) ) ) ) * 43758.5453 );
+        vec2 from = fract( spot ) - 0.3 - 0.4 * dice.xy;
+        float size = 0.05 + 0.13 * dice.z * dice.z * dice.z;
+        float px = fwidth( spot.x );
+        float hole = sawn * step( 0.6, fract( dice.x * 7.3 + dice.y * 3.1 ) ) * smoothstep( 0.8, 0.3, px / size ) * ( 1.0 - smoothstep( size * 0.75, size + px * 0.7, length( from ) ) );
+        // Inside it is as smooth as the resin was cast, and its lower rim looks up at the lamps.
+        n = normalize( n - ( along * from.x + vec3( 0.0, 1.0, 0.0 ) * from.y ) / size * hole );
+        body *= 1.0 - 0.75 * hole;
+        rough = mix( rough, 0.17, hole );
+      }
       // Fresh resin is a mirror, and concrete is ground wet. Both dry to their own finish.
       rough = mix( rough, min( rough, mix( 0.2, 0.05, uWild ) ), fresh );
       body *= 1.0 - 0.35 * fresh * uMineral;

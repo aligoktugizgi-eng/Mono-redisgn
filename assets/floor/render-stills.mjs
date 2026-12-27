@@ -9,7 +9,7 @@
  *   public/images/hall-floor-wide.webp  the empty floor behind the call to action, 2400 x 760, and -tall, 900 x 1000
  *
  *   npm install --no-save esbuild playwright
- *   node assets/floor/render-stills.mjs [viewer|film|hall] [one scene of the films, 0 to 5]
+ *   node assets/floor/render-stills.mjs [viewer|film|hall] [one scene of the films, 0 to 5, or all] [one system]
  */
 import { join } from "node:path";
 import sharp from "sharp";
@@ -19,11 +19,12 @@ const systems = ["coating", "xcoat", "polishing", "concrete"]; // the order in s
 const SAMPLE = 96;
 
 const { open, close } = await openStage(join(import.meta.dirname, "stills.ts"));
-const [, , only, one] = process.argv;
+const [, , only, one = "all", system_] = process.argv;
+const drawn = (system) => !system_ || system === system_;
 
 async function viewer() {
   const wide = await open(1200, 1000);
-  for (const system of systems) {
+  for (const system of systems.filter(drawn)) {
     await wide.evaluate((id) => window.still(id), system);
     const picture = sharp(await wide.screenshot()).resize(1800, 1500);
     await picture.webp({ quality: 84, effort: 6 }).toFile(join(root, `public/images/floor-${system}.webp`));
@@ -47,9 +48,9 @@ async function viewer() {
 /** The same frames as in src/components/three/floor/story.ts. */
 async function film(crop, width, height) {
   const page = await open(width, height);
-  for (const system of [...systems, "range"]) {
+  for (const system of [...systems, "range"].filter(drawn)) {
     for (let scene = 0; scene <= (system === "range" ? 0 : 5); scene++) {
-      if (one && scene !== Number(one)) continue;
+      if (one !== "all" && scene !== Number(one)) continue;
       await page.evaluate(([id, at]) => window.film(id, at), [system, scene]);
       const picture = sharp(await page.screenshot());
       if (scene) picture.resize(Math.round(width * 1.333));
