@@ -310,6 +310,30 @@ export function steelMaterial(options: Options, front: IUniform<number>) {
   );
 }
 
+/** The marks of a power trowel. Needs the texture `uResin`. */
+export const trowel = /* glsl */ `
+  /**
+   * One pass of a power trowel. Its blades turn while the machine drives along a lane, so each of
+   * them leaves an arc behind, and the arcs lie on each other like scales. Returns the slope of the
+   * fine grooves and how hard the place was burnished.
+   */
+  vec3 trowelled( vec2 at, vec2 drive, float shift ) {
+    const float R = 0.40;
+    vec2 q = vec2( at.x * drive.y - at.y * drive.x, dot( at, drive ) );
+    float lane = floor( q.x / 0.62 + shift );
+    float x = ( fract( q.x / 0.62 + shift ) - 0.5 ) * 0.62;
+    // There and back again.
+    float way = mod( lane, 2.0 ) < 0.5 ? 1.0 : -1.0;
+    float lift = sqrt( R * R - x * x );
+    float arc = q.y * way + lift;
+    vec3 fine = texture2D( uResin, vec2( arc * 3.1, lane * 0.37 + shift + x * 0.10 ) ).rgb;
+    vec3 broad = texture2D( uResin, vec2( arc * 0.71 + 0.4, lane * 0.23 + shift + x * 0.16 ) ).rgb;
+    vec2 out_ = vec2( x, lift * way ) / R;
+    float slope = ( fine.r - 0.5 ) * 0.7 + ( broad.g - 0.5 ) * 0.5;
+    return vec3( ( vec2( drive.y, -drive.x ) * out_.x + drive * out_.y ) * slope, ( fine.b - 0.5 ) * 0.45 + ( broad.b - 0.5 ) * 0.9 );
+  }
+`;
+
 export interface SheetLook {
   /** Colour of the resin itself, linear. */
   body: Color;
@@ -390,26 +414,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       return mix( up, down, 0.35 ) * ( 1.0 - fresnel( 0.04, max( dot( n, v ), 0.0 ) ) );
     }
 
-    /**
-     * One pass of a power trowel. Its blades turn while the machine drives along a lane, so each of
-     * them leaves an arc behind, and the arcs lie on each other like scales. Returns the slope of the
-     * fine grooves and how hard the place was burnished.
-     */
-    vec3 trowelled( vec2 at, vec2 drive, float shift ) {
-      const float R = 0.40;
-      vec2 q = vec2( at.x * drive.y - at.y * drive.x, dot( at, drive ) );
-      float lane = floor( q.x / 0.62 + shift );
-      float x = ( fract( q.x / 0.62 + shift ) - 0.5 ) * 0.62;
-      // There and back again.
-      float way = mod( lane, 2.0 ) < 0.5 ? 1.0 : -1.0;
-      float lift = sqrt( R * R - x * x );
-      float arc = q.y * way + lift;
-      vec3 fine = texture2D( uResin, vec2( arc * 3.1, lane * 0.37 + shift + x * 0.10 ) ).rgb;
-      vec3 broad = texture2D( uResin, vec2( arc * 0.71 + 0.4, lane * 0.23 + shift + x * 0.16 ) ).rgb;
-      vec2 out_ = vec2( x, lift * way ) / R;
-      float slope = ( fine.r - 0.5 ) * 0.7 + ( broad.g - 0.5 ) * 0.5;
-      return vec3( ( vec2( drive.y, -drive.x ) * out_.x + drive * out_.y ) * slope, ( fine.b - 0.5 ) * 0.45 + ( broad.b - 0.5 ) * 0.9 );
-    }
+    ${trowel}
 
     /** What shows through a smoked sheet: the slab below, softer the further away it is. */
     vec3 below( vec3 p, vec3 v, float haze ) {
