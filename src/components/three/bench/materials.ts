@@ -20,7 +20,6 @@ export interface Things {
 
 export interface Pictures {
   skin: Texture;
-  skinDetail: Texture;
   open: Texture;
   resin: Texture;
 }

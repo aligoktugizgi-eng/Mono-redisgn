@@ -28,7 +28,6 @@ interface BenchSceneProps extends FilmProps {
 
 const files = (size: string) => ({
   skin: `/textures/floor-top${size}.webp`,
-  skinDetail: `/textures/floor-top-n${size}.webp`,
   open: `/textures/floor-polished${size}.webp`,
   resin: "/textures/floor-resin.webp",
 });

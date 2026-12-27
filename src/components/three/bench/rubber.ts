@@ -277,39 +277,7 @@ export class Rubber {
     }
   }
 
-  /** A place on the surface, now or before the step. */
-  surface(place: number, to: Vector3, before = false) {
-    const { around, share } = this;
-    const from = before ? this.was : this.at;
-    let x = 0, y = 0, z = 0;
-    for (let k = 0; k < 9; k++) {
-      const n = around[place * 9 + k]! * 3;
-      const part = share[k]!;
-      x += from[n]! * part;
-      y += from[n + 1]! * part;
-      z += from[n + 2]! * part;
-    }
-    return to.set(x, y, z);
-  }
-
-  /** How easily a push moves a place on the surface. */
-  yields(place: number) {
-    return this.ease[place]!;
-  }
-
-  /** Pushes a place on the surface, and with it the points that shape it. */
-  shift(place: number, x: number, y: number, z: number) {
-    const { at, light, around, share } = this;
-    for (let k = 0; k < 9; k++) {
-      const id = around[place * 9 + k]!;
-      const part = share[k]! * light[id]!;
-      at[id * 3]! += x * part;
-      at[id * 3 + 1]! += y * part;
-      at[id * 3 + 2]! += z * part;
-    }
-  }
-
-  /** The same for a whole slice. */
+  /** Pushes a whole slice. */
   shiftSlice(slice: number, x: number, y: number, z: number) {
     const { at, light } = this;
     const by = 1 / COLUMNS;

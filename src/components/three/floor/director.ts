@@ -3,7 +3,7 @@ import { systemIds, type SystemId } from "@/lib/floor-systems";
 import { gsap } from "@/lib/gsap";
 import { aim, Hand } from "./hand";
 import { Lift } from "./lift";
-import { fronts, HALF, type Animate, type Floor } from "./model";
+import { fronts, HALF, type Floor } from "./model";
 import { CLOSER, LENS, Rig, stand, type View } from "./rig";
 import { casting, closeups, opening, partIds, stairs, systems, whole, wide, type PartId } from "./systems";
 

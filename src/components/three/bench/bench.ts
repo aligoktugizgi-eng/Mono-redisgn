@@ -151,7 +151,7 @@ export class Bench implements Film {
     this.set = settings[quality];
     const { set, shared, things, scene, cageTexture } = this;
     // Other scenes on the page use the same pictures, each in its own way.
-    pictures = { skin: pictures.skin.clone(), skinDetail: pictures.skinDetail.clone(), open: pictures.open.clone(), resin: pictures.resin.clone() };
+    pictures = { skin: pictures.skin.clone(), open: pictures.open.clone(), resin: pictures.resin.clone() };
     this.pictures = Object.values(pictures);
     for (const [name, texture] of Object.entries(pictures) as [keyof Pictures, Texture][]) {
       texture.wrapS = texture.wrapT = RepeatWrapping;

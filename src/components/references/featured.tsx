@@ -7,7 +7,6 @@ import { Facts } from "@/components/ui/facts";
 import { ArrowIcon } from "@/components/ui/icons";
 import { Photo } from "@/components/ui/photo";
 import { Container } from "@/components/ui/section";
-import type { ReferencesText } from "@/content/references";
 import { formatArea } from "@/lib/numbers";
 import { placeOf, projects } from "@/lib/projects";
 import type { Locale } from "@/lib/routes";

@@ -9,13 +9,13 @@ gl.setSize(innerWidth, innerHeight);
 gl.toneMapping = CustomToneMapping;
 document.body.append(gl.domElement);
 
-const [skin, skinDetail, open, resin] = await Promise.all(
-  ["floor-top", "floor-top-n", "floor-polished", "floor-resin"].map((name) => new TextureLoader().loadAsync(`/textures/${name}.webp`)),
+const [skin, open, resin] = await Promise.all(
+  ["floor-top", "floor-polished", "floor-resin"].map((name) => new TextureLoader().loadAsync(`/textures/${name}.webp`)),
 );
 
 /** As the live scene begins for whoever is there before it is ready: everything lies in its place. */
 function still() {
-  const film = new Bench(gl, { skin: skin!, skinDetail: skinDetail!, open: open!, resin: resin! }, "high", "polishing");
+  const film = new Bench(gl, { skin: skin!, open: open!, resin: resin! }, "high", "polishing");
   film.resize(innerHeight > innerWidth, innerWidth, innerHeight, devicePixelRatio);
   film.enter(true);
   for (let i = 0; i < 30; i++) film.step(1 / 60);
