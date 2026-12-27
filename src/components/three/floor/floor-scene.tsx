@@ -8,6 +8,7 @@ import { gsap, ScrollTrigger, scrollMotionOk, useGSAP } from "@/lib/gsap";
 import type { Quality } from "@/lib/three-support";
 import { Lens } from "../lens";
 import { Pace } from "../pace";
+import { shows, watch } from "../safety";
 import { Director } from "./director";
 import { Dust } from "./dust";
 import { HALF } from "./model";
@@ -87,11 +88,6 @@ function Stage(props: StageProps) {
   useEffect(() => director.part(exploded), [director, exploded]);
   useEffect(() => director.hover(systems[system].rows[hovered] ?? null), [director, system, hovered]);
   useEffect(() => director.reset(), [director, resets]);
-  useEffect(() => {
-    // Already on screen: take over from the still picture exactly as it is. Otherwise wait in the dark.
-    const box = surface.current?.getBoundingClientRect();
-    if (box && (box.top > window.innerHeight * 0.75 || box.bottom < 0)) director.hide();
-  }, [director, surface]);
   useEffect(() => {
     if (entered) director.enter();
   }, [director, entered]);
@@ -252,7 +248,13 @@ function Stage(props: StageProps) {
     props.onOutline(state.left, state.right, seconds, director.shows);
 
     state.flowing = travelling || sliding || focusing || state.air > 0;
-    if (state.frames === 3) props.onReady();
+    if (state.frames === 3) {
+      if (!shows(gl)) return props.onLost();
+      // Already on screen: take over from the still picture exactly as it is. Otherwise wait in the dark.
+      const box = surface.current?.getBoundingClientRect();
+      if (box && (box.top > window.innerHeight * 0.75 || box.bottom < 0)) director.hide();
+      props.onReady();
+    }
     if (state.flowing || state.frames < 4) invalidate();
   }, 1);
 
@@ -303,7 +305,7 @@ export default function FloorScene(props: FloorSceneProps) {
       onCreated={({ gl, scene }) => {
         gl.toneMapping = CustomToneMapping;
         scene.background = new Color(0, 0, 0);
-        gl.domElement.addEventListener("webglcontextlost", onLost, { once: true });
+        watch(gl, onLost);
       }}
     >
       <Stage {...props} pace={pace} extra={Math.max(1, sharp / real)} onReady={ready} onCompiled={compiled} onPace={paced} />

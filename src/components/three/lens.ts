@@ -67,7 +67,7 @@ const travel = /* glsl */ `
     if ( uOpen <= 0.0 ) return vec2( 0.0 );
     vec3 now = vec3( vUv, depth ) * 2.0 - 1.0;
     vec4 was = uBefore * vec4( now, 1.0 );
-    vec2 way = ( now.xy - was.xy / was.w ) * 0.5 * uOpen / texel;
+    vec2 way = ( now.xy - was.xy / max( was.w, 0.1 ) ) * 0.5 * uOpen / texel;
     return way * min( 1.0, 16.0 / max( length( way ), 0.001 ) );
   }
 `;
@@ -107,8 +107,11 @@ export function compilePass(gl: WebGLRenderer, material: ShaderMaterial, to: Web
  * sample on a lamp would drown all others and leave dotted outlines. Squeezed below 1, samples weigh
  * about as much as the eye gives them. The lens then stretches the light back to full strength.
  * Squeezed light cannot simply be added up, so a bright film also holds back what lies behind it.
+ * Where the sums of a phone end in no number at all, the pixel goes dark here. Left alone, it would spread through the
+ * glow as a black square. Told by its bits, because chips differ in how they compare such values.
  */
 export const expose = /* glsl */ `
+  if ( any( equal( floatBitsToUint( gl_FragColor ) & 0x7f800000u, uvec4( 0x7f800000u ) ) ) ) gl_FragColor = vec4( 0.0, 0.0, 0.0, 1.0 );
   float peak_ = 1.0 + max( gl_FragColor.r, max( gl_FragColor.g, gl_FragColor.b ) );
   gl_FragColor = vec4( gl_FragColor.rgb / peak_, 1.0 - ( 1.0 - gl_FragColor.a ) / peak_ );
 `;

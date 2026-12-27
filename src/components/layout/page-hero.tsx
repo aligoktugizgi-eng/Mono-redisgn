@@ -63,10 +63,13 @@ export function PageHero({ title, lead, actions, picture = "aisle", stage, size 
         >
           <Container className={clsx(full || film ? "pt-40 pb-14 lg:pb-20" : "pt-36 pb-12 lg:pb-16", above && "portrait:pt-76 portrait:md:pt-104")}>
             <Drift by={-34} to={0} className="max-w-2xl">
-              {/* On narrow screens the light on the floor runs behind the text, so a shade travels with it. */}
+              {/* On narrow screens the light on the floor runs behind the text, so a shade travels with it. Where the screen is wider, it fades out sideways. */}
               <div
                 style={text}
-                className="relative max-lg:before:absolute max-lg:before:-inset-x-gutter max-lg:before:-inset-y-16 max-lg:before:-z-10 max-lg:before:bg-linear-to-b max-lg:before:from-transparent max-lg:before:via-jet/75 max-lg:before:via-30% max-lg:before:to-transparent"
+                className={clsx(
+                  "relative max-lg:before:absolute max-lg:before:-inset-x-gutter max-lg:before:-inset-y-16 max-lg:before:-z-10 max-lg:before:bg-linear-to-b max-lg:before:from-transparent max-lg:before:via-jet/75 max-lg:before:via-30% max-lg:before:to-transparent",
+                  "sm:max-lg:before:-end-32 sm:max-lg:before:mask-[linear-gradient(to_right,black_70%,transparent)] sm:max-lg:rtl:before:mask-[linear-gradient(to_left,black_70%,transparent)]",
+                )}
               >
                 <h1 className={`animate-focus ${full ? "text-display" : "text-h1"}`}>{title}</h1>
                 {lead && <p className="mt-6 max-w-xl animate-focus text-lead text-soft/85 [animation-delay:140ms]">{lead}</p>}

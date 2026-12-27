@@ -6,6 +6,7 @@ import { CustomToneMapping } from "three";
 import type { Quality } from "@/lib/three-support";
 import { follow } from "./follow";
 import { Pace } from "./pace";
+import { shows, watch } from "./safety";
 
 /** A live scene behind the opening text of a page. It starts on the still picture and takes over from it. */
 export interface Film {
@@ -151,7 +152,7 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
     film.calm = state.still / rest;
     film.draw();
     onAway(film.away);
-    if (state.frames === 2) latest.current.onReady();
+    if (state.frames === 2) latest.current[shows(gl) ? "onReady" : "onLost"]();
     if (state.still < rest) invalidate();
   }, 1);
 }
@@ -201,7 +202,7 @@ export function FilmCanvas({ exposure = 1, children, ...props }: FilmCanvasProps
         onCreated={({ gl }) => {
           gl.toneMapping = CustomToneMapping;
           gl.toneMappingExposure = exposure;
-          gl.domElement.addEventListener("webglcontextlost", props.onLost, { once: true });
+          watch(gl, props.onLost);
         }}
       >
         {children({ ...props, onCompiled, onRatio: setRatio, onAway })}
