@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { Lamp, Reveal } from "@/components/motion/marks";
+import { Reveal } from "@/components/motion/marks";
+import { Cutaway } from "@/components/three/cutaway/cutaway";
 import { ArrowIcon } from "@/components/ui/icons";
-import { Pile } from "@/components/three/sheets/pile";
 import { Photo } from "@/components/ui/photo";
 import { Container } from "@/components/ui/section";
 import { homeText } from "@/content/home";
 import { routes, type Locale } from "@/lib/routes";
 
-/** Four kinds of site, each as wide as the window and laid over the last like the layers of a floor, see Pile. */
+/** Four kinds of site, each a storey of one building that is cut open, see Cutaway. */
 export function Areas({ locale }: { locale: Locale }) {
   const { title, projects, items } = homeText[locale].areas;
   return (
@@ -19,41 +19,51 @@ export function Areas({ locale }: { locale: Locale }) {
           </h2>
         </Reveal>
       </Container>
-      <Pile slabs={items.length}>
+      <Cutaway>
         <ul>
           {items.map(({ field, title: name, text, photo, category }) => (
-            <li key={photo} data-slab className="sticky top-0 h-lvh overflow-clip bg-jet motion-reduce:relative motion-reduce:h-[70svh]">
-              <div data-lamp-ground className="relative isolate flex h-full origin-top items-end">
-                <div data-picture className="absolute inset-0 -z-10">
-                  <Photo name={photo} sizes="(orientation: portrait) 200vw, 100vw" />
-                  <Lamp />
-                  <div className="absolute inset-0 bg-linear-to-t from-jet via-jet/45 via-42% to-jet/25" />
-                </div>
-                <Container className="grid gap-x-16 gap-y-5 pb-[max(6rem,14svh)] lg:grid-cols-[1.3fr_1fr] lg:items-end lg:pb-24">
+            <li key={photo} data-storey={photo}>
+              <Slab />
+              <div data-still>
+                <Photo name={photo} sizes="(orientation: portrait) 200vw, 100vw" />
+                <div className="absolute inset-0 bg-linear-to-t from-jet/85 via-jet/20 via-50% to-transparent" />
+              </div>
+              <Container className="pb-[max(5rem,12svh)] lg:pb-20">
+                <Reveal className="grid gap-x-16 gap-y-5 lg:grid-cols-[1.3fr_1fr] lg:items-end">
                   <div>
-                    <p data-printed className="mb-2 text-lead text-soft/75">
+                    <p data-reveal className="mb-2 text-lead text-soft/75">
                       {field}
                     </p>
-                    <h3 data-printed="words" className="text-h1">
+                    <h3 data-reveal="lines" className="text-h1">
                       {name}
                     </h3>
                   </div>
                   <div>
-                    <p data-printed className="max-w-md text-lead text-soft/85">
+                    <p data-reveal className="max-w-md text-lead text-soft/85">
                       {text}
                     </p>
-                    <Link data-printed href={`${routes.references[locale]}?kind=${category}#list`} className="mt-3 inline-flex min-h-11 items-center gap-3 font-medium">
+                    <Link data-reveal href={`${routes.references[locale]}?kind=${category}#list`} className="mt-3 inline-flex min-h-11 items-center gap-3 font-medium">
                       <span className="link-line">{projects}</span>
                       <span className="sr-only">: {field}</span>
                       <ArrowIcon className="text-muted" />
                     </Link>
                   </div>
-                </Container>
-              </div>
+                </Reveal>
+              </Container>
             </li>
           ))}
         </ul>
-      </Pile>
+        <Slab />
+      </Cutaway>
     </section>
+  );
+}
+
+/** The sawn edge of a floor, from assets/cutaway/cut.py. */
+function Slab() {
+  return (
+    <div data-slab aria-hidden="true">
+      <img src="/textures/slab-cut-sm.webp" alt="" loading="lazy" decoding="async" width={1536} height={160} />
+    </div>
   );
 }

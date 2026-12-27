@@ -328,38 +328,74 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
   display: none;
 }
 
-/* Photographs laid over one another on the home page. Live, their slabs hold still in one place, the canvas draws
-   the pictures behind their words, and the way to scroll is as long as before. See components/three/sheets. */
-.pile > canvas {
-  display: none;
-}
-.pile[data-live] {
-  &,
-  & > ul {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    height: calc(var(--slabs) * 100lvh);
+/* A building cut open on the home page: halls as high as the window, and between them the edges of the floors.
+   Live, the canvas stands still in the window and draws both behind the words, see components/three/cutaway. It
+   reaches one window beyond the building either way, so that it already stands still when the first edge comes up. */
+.cutaway {
+  --hall: 100lvh;
+  --slab: 14lvh;
+  position: relative;
+  @media (prefers-reduced-motion: reduce) {
+    --hall: 70svh;
+    --slab: 9svh;
   }
-  & > *,
-  [data-slab] {
-    grid-area: 1 / 1;
+  & > div:first-child {
+    display: none;
+    position: absolute;
+    inset: -100lvh 0;
+    pointer-events: none;
   }
-  & > canvas {
+  canvas {
     display: block;
     position: sticky;
     top: 0;
     width: 100%;
     height: 100lvh;
   }
+  & > ul {
+    position: relative;
+  }
+  [data-storey] {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    height: calc(var(--hall) + var(--slab));
+    overflow: clip;
+    isolation: isolate;
+  }
+  [data-still] {
+    position: absolute;
+    inset: var(--slab) 0 0;
+    z-index: -1;
+  }
   [data-slab] {
-    background: none;
-    pointer-events: none;
+    height: var(--slab);
+    border-top: 1px solid rgb(232 236 241 / 0.5);
+    background: #0a0a0a;
+    & > img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: left top;
+      opacity: 0.55;
+    }
   }
-  [data-top] :is(p, h3, a) {
-    pointer-events: auto;
+  [data-storey] > [data-slab] {
+    position: absolute;
+    inset: 0 0 auto;
   }
-  [data-picture] {
-    display: none;
+  &[data-live] {
+    & > div:first-child {
+      display: block;
+    }
+    [data-still],
+    [data-slab] {
+      visibility: hidden;
+      opacity: 0;
+      transition:
+        opacity 0.5s,
+        visibility 0s 0.5s;
+    }
   }
 }
 
