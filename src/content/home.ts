@@ -1,4 +1,3 @@
-import type { Thing } from "@/components/three/bench/world";
 import type { Category } from "@/lib/projects";
 import type { Locale } from "@/lib/routes";
 
@@ -10,7 +9,6 @@ export interface HomeText {
     surface: string;
     hint: string;
     lift: string;
-    things: Record<Thing, string>;
     floors: string;
     note: string;
   };
@@ -37,11 +35,10 @@ export const homeText: Record<Locale, HomeText> = {
   tr: {
     bench: {
       title: "Kaldırın. Esnetin. Bırakın.",
-      text: "Elastik bir halka, çelik bir bilye ve bir beton küp. Hepsi aynı zemine düşüyor.",
-      surface: "Zemin üzerinde elastik halka, çelik bilye ve beton küp bulunan 3D sahne. Bakış açısını ok tuşlarıyla, yakınlığı artı ve eksi tuşlarıyla değiştirin.",
-      hint: "Birini tutup kaldırın. Çevresine bakmak için boşluktan sürükleyin.",
+      text: "Elastik bir halka, seçtiğiniz zeminin üzerinde.",
+      surface: "Zemin üzerinde elastik bir halka bulunan 3D sahne. Bakış açısını ok tuşlarıyla, yakınlığı artı ve eksi tuşlarıyla değiştirin.",
+      hint: "Halkayı tutup kaldırın. Çevresine bakmak için boşluktan sürükleyin.",
       lift: "Kaldırıp bırakın",
-      things: { ring: "Halka", ball: "Çelik bilye", cube: "Beton küp" },
       floors: "Zemin sistemi",
       note: "Sahne bir canlandırmadır, test sonucu değildir.",
     },
@@ -69,11 +66,10 @@ export const homeText: Record<Locale, HomeText> = {
   en: {
     bench: {
       title: "Lift it. Stretch it. Let it go.",
-      text: "An elastic ring, a steel ball and a concrete cube. They all land on the same floor.",
-      surface: "3D scene with an elastic ring, a steel ball and a concrete cube on a floor. Look around with the arrow keys, move closer with plus and minus.",
-      hint: "Pick one up. Drag beside it to look around.",
+      text: "An elastic ring, on the floor you choose.",
+      surface: "3D scene with an elastic ring on a floor. Look around with the arrow keys, move closer with plus and minus.",
+      hint: "Pick the ring up. Drag beside it to look around.",
       lift: "Lift and drop",
-      things: { ring: "Ring", ball: "Steel ball", cube: "Concrete cube" },
       floors: "Floor system",
       note: "The scene is an illustration, not a test result.",
     },
@@ -100,12 +96,11 @@ export const homeText: Record<Locale, HomeText> = {
   },
   ar: {
     bench: {
-      title: "ارفعه. مدّه. أفلته.",
-      text: "حلقة مرنة وكرة فولاذية ومكعب خرساني، تسقط كلها على الأرضية نفسها.",
-      surface: "مشهد ثلاثي الأبعاد فيه حلقة مرنة وكرة فولاذية ومكعب خرساني على أرضية. غيّر زاوية النظر بمفاتيح الأسهم والقرب بمفتاحي زائد وناقص.",
-      hint: "التقط أحدها. واسحب بجانبه لتغيير زاوية النظر.",
+      title: "ارفعها. مدّها. أفلتها.",
+      text: "حلقة مرنة على الأرضية التي تختارها.",
+      surface: "مشهد ثلاثي الأبعاد فيه حلقة مرنة على أرضية. غيّر زاوية النظر بمفاتيح الأسهم والقرب بمفتاحي زائد وناقص.",
+      hint: "التقط الحلقة. واسحب بجانبها لتغيير زاوية النظر.",
       lift: "ارفع وأفلت",
-      things: { ring: "الحلقة", ball: "الكرة الفولاذية", cube: "المكعب الخرساني" },
       floors: "نظام الأرضية",
       note: "المشهد توضيحي وليس نتيجة اختبار.",
     },

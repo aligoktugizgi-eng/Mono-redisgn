@@ -33,7 +33,7 @@ npm run build && npm start
 | `src/components/layout/logo.tsx` | The official white logo |
 | `src/components/three/hero` | Live 3D hero |
 | `src/components/three/floor` | Interactive floor systems |
-| `src/components/three/bench` | Ring, ball and cube to pick up, stretch and drop |
+| `src/components/three/bench` | Elastic ring to pick up, stretch and drop |
 | `src/components/three/cutaway` | The cut-open building on the home page |
 | `src/components/three/plan` | The floor plan of all projects |
 
@@ -123,10 +123,9 @@ With reduced motion it stays interactive, but the camera does not travel. How th
 
 ## Things to pick up
 
-On the home page an elastic ring, a steel ball and a concrete cube lie on a polished floor. Fingers or the mouse pick them
-up, stretch the ring and throw them, and buttons do the same for the keyboard. One of the four systems is the floor.
-The physics is our own (`world.ts`, `rubber.ts`, `solid.ts`). The ring is built from small tetrahedra that resist stretching a
-little and losing volume a lot, so whatever is pulled long gets thin. Beside the things, a finger scrolls the page. The still picture comes from
+On the home page an elastic ring lies on a floor. Fingers or the mouse pick it up, stretch and throw it, and a button does
+the same for the keyboard. One of the four systems is the floor. The physics is our own (`world.ts`, `rubber.ts`). The ring is built from small tetrahedra that resist stretching a
+little and losing volume a lot, so whatever is pulled long gets thin. Beside the ring, a finger scrolls the page. The still picture comes from
 `node assets/bench/render-stills.mjs`.
 
 ## The cut-open building

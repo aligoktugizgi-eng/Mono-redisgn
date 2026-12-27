@@ -14,14 +14,12 @@ import type { FilmProps } from "../film";
 import { FilmStage } from "../film-stage";
 import { Sample } from "../floor/sample";
 import type { BenchHandle } from "./bench-scene";
-import type { Thing } from "./world";
 
 const BenchScene = dynamic(() => import("./bench-scene"), { ssr: false });
 
-const things = ["ring", "ball", "cube"] as const satisfies readonly Thing[];
 /** The floor in the still picture, and the first one live. */
 const FIRST: SystemId = "polishing";
-/** How much of the stage has to be in view before things drop onto it. */
+/** How much of the stage has to be in view before the ring drops onto it. */
 const SHARE = 0.45;
 
 const still = benchPicture();
@@ -118,15 +116,11 @@ export function BenchStage({ text, systems }: BenchStageProps) {
         )}
       >
         <Container className="grid gap-x-10 gap-y-5 md:grid-cols-[1fr_auto] md:items-end">
-          <div role="group" aria-label={text.lift}>
+          <div>
             <p className={clsx("mb-3 text-small text-soft/80 transition-opacity duration-500", touched && "opacity-0")}>{text.hint}</p>
-            <div className="pointer-events-auto grid w-fit grid-cols-[repeat(3,auto)] gap-2">
-              {things.map((thing) => (
-                <Button key={thing} variant="secondary" className="bg-jet/70 px-4 backdrop-blur-sm sm:px-5" onClick={() => handle.current?.lift(thing)}>
-                  {text.things[thing]}
-                </Button>
-              ))}
-            </div>
+            <Button variant="secondary" className="pointer-events-auto bg-jet/70 backdrop-blur-sm" onClick={() => handle.current?.lift("ring")}>
+              {text.lift}
+            </Button>
           </div>
           <div role="group" aria-label={text.floors} className="flex items-center gap-4 md:flex-col md:items-end md:gap-3">
             <p aria-live="polite" className="order-last text-small text-soft/80 md:order-none">

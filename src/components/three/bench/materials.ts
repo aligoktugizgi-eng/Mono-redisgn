@@ -1,4 +1,4 @@
-import { DoubleSide, ShaderMaterial, type Color, type IUniform, type Matrix3, type Texture, type Vector4 } from "three";
+import { DoubleSide, ShaderMaterial, type Color, type IUniform, type Texture, type Vector4 } from "three";
 import { trowel, type Shared, type SheetLook } from "../floor/materials";
 import { course, studio } from "../floor/studio";
 import { expose, pass } from "../lens";
@@ -9,11 +9,6 @@ export interface Things {
   /** Middle and radius of each slice of the ring, and a ball around the whole of it. */
   uCore: IUniform<Vector4[]>;
   uMiddle: IUniform<Vector4>;
-  /** Middle and radius of the ball. Middle and half the side of the cube. Then their own axes, as rows. */
-  uBall: IUniform<Vector4>;
-  uCube: IUniform<Vector4>;
-  uTurn: IUniform<Matrix3>;
-  uSpun: IUniform<Matrix3>;
   /** Light on the floor as a share of what arrives with nothing in the way, and half the side of that picture in metres. */
   uMap: IUniform<Texture | null>;
   uSpan: IUniform<number>;
@@ -37,14 +32,8 @@ const things = /* glsl */ `
   #define SLICES ${SLICES}
   #define FLOOR 0
   #define RING 1
-  #define BALL 2
-  #define CUBE 3
   uniform vec4 uCore[ SLICES ];
   uniform vec4 uMiddle;
-  uniform vec4 uBall;
-  uniform vec4 uCube;
-  uniform mat3 uTurn;
-  uniform mat3 uSpun;
   /** What the resin of the ring swallows per metre, by the radius it has there. Pulled thin, its pigment is spread out. */
   vec3 swallow( float radius ) {
     return vec3( 14.8, 13.6, 11.9 ) * exp( 3.4 * min( radius / ${shape.tube} - 1.0, 0.0 ) );
@@ -65,14 +54,6 @@ const things = /* glsl */ `
     return vec3( length( ap + d * t - ab * s ), t, s );
   }
 
-  /** How far a ray misses the cube by, below 0 if it does not. Seen along the ray, a cube is a hexagon whose sides are its edges. */
-  float missed( vec3 o, vec3 l ) {
-    vec3 m = abs( l );
-    vec3 gap = abs( vec3( l.z * o.y - l.y * o.z, l.x * o.z - l.z * o.x, l.y * o.x - l.x * o.y ) ) - uCube.w * ( m.yzx + m.zxy );
-    gap *= inversesqrt( max( 1.0 - l * l, 1e-5 ) );
-    return max( gap.x, max( gap.y, gap.z ) );
-  }
-
   /** Whether a slice of the ring is too close to where we are on it to stand in the way. */
   bool beside( int i, float slice ) {
     float away = abs( float( i ) + 0.5 - slice );
@@ -82,21 +63,6 @@ const things = /* glsl */ `
   /** Share of a lamp that reaches a place past whatever stands around. \`slice\` is where we are on the ring. */
   float passes( vec3 p, vec3 to, float wide, float slice ) {
     float free = 1.0;
-    #if OWN != BALL
-    {
-      vec3 c = uBall.xyz - p;
-      float t = dot( c, to );
-      if ( t > 0.0 ) free *= past( length( c - to * t ) - uBall.w, 0.003 + wide * t );
-    }
-    #endif
-    #if OWN != CUBE
-    {
-      vec3 o = uTurn * ( uCube.xyz - p );
-      vec3 l = uTurn * to;
-      float t = dot( o, l );
-      if ( t > 0.0 ) free *= past( missed( o, l ), 0.003 + wide * t );
-    }
-    #endif
     vec3 c = uMiddle.xyz - p;
     float t = max( dot( c, to ), 0.0 );
     if ( length( c - to * t ) < uMiddle.w + 0.1 + 2.0 * wide * t ) {
@@ -155,36 +121,6 @@ const things = /* glsl */ `
         float t = p.y / max( - r.y, 0.02 );
         light += ground( p.xz + r.xz * t, a * t * 2.0 ) * smoothstep( 0.0, 0.06 + a, - r.y );
       }
-      #if OWN != BALL
-      {
-        vec3 c = uBall.xyz - p;
-        float t = dot( c, r );
-        if ( t > 0.0 ) {
-          float miss = length( c - r * t );
-          float hit = past( uBall.w - miss, 0.002 + a * t );
-          vec3 n = normalize( r * ( t - sqrt( max( uBall.w * uBall.w - miss * miss, 0.0 ) ) ) - c );
-          vec3 q = uBall.xyz + n * uBall.w;
-          // The ball is only a few pixels wide in there. Sharp lamps on it would break up into dots.
-          light = mix( light, 0.55 * hall( q, reflect( r, n ), 0.38, 1.0 ) + 0.10 * lit( q, n ), hit );
-        }
-      }
-      #endif
-      #if OWN != CUBE
-      {
-        vec3 o = uTurn * ( uCube.xyz - p );
-        vec3 l = uTurn * r;
-        float t = dot( o, l );
-        if ( t > 0.0 ) {
-          float hit = past( - missed( o, l ), 0.002 + a * t );
-          // The side it meets: the last one entered.
-          vec3 enter = ( o - sign( l ) * uCube.w ) / ( abs( l ) + 1e-4 ) * sign( l );
-          float first = max( enter.x, max( enter.y, enter.z ) );
-          vec3 side = - sign( l ) * step( vec3( first - 1e-4 ), enter );
-          vec3 n = normalize( side * uTurn );
-          light = mix( light, vec3( 0.21, 0.208, 0.2 ) * lit( p + r * max( first, 0.0 ), n ), hit );
-        }
-      }
-      #endif
       #if OWN != RING
       {
         vec3 c = uMiddle.xyz - p;
@@ -244,7 +180,7 @@ const grooved = /* glsl */ `
   }
 `;
 
-const OWN = { floor: 0, ring: 1, ball: 2, cube: 3 };
+const OWN = { floor: 0, ring: 1 };
 
 /** The eye. For the mirror image it looks up from below the floor. */
 const eye = /* glsl */ `
@@ -255,140 +191,6 @@ const eye = /* glsl */ `
 function material(own: keyof typeof OWN, vertexShader: string, fragmentShader: string, uniforms: Record<string, IUniform>) {
   // Seen in the floor, things are inside out, so both sides are drawn.
   return new ShaderMaterial({ defines: { OWN: OWN[own] }, uniforms, vertexShader, fragmentShader: things + eye + steady + grooved + fragmentShader, side: DoubleSide });
-}
-
-const solidVertex = /* glsl */ `
-  uniform float uFlip;
-  varying vec3 vWorld;
-  varying vec3 vNormal;
-  varying vec3 vOwn;
-  #ifdef CHIPPED
-    attribute float broken;
-    varying float vBroken;
-  #endif
-  void main() {
-    vOwn = position;
-    #ifdef CHIPPED
-      vBroken = broken;
-    #endif
-    vWorld = ( modelMatrix * vec4( position, 1.0 ) ).xyz;
-    vNormal = mat3( modelMatrix ) * normal;
-    gl_Position = projectionMatrix * viewMatrix * vec4( vWorld.x, vWorld.y * uFlip, vWorld.z, 1.0 );
-  }
-`;
-
-/** Ground steel. A fine groove runs round it, which shows how it rolls. */
-export const steelMaterial = (shared: Shared, scene: Things, { resin }: Pictures) =>
-  material(
-    "ball",
-    solidVertex,
-    /* glsl */ `
-    uniform sampler2D uResin;
-    varying vec3 vWorld;
-    varying vec3 vNormal;
-    varying vec3 vOwn;
-    void main() {
-      vec3 g = normalize( vNormal );
-      vec3 v = normalize( EYE - vWorld );
-      vec3 own = normalize( vOwn );
-      // The grinder went round and round. Its traces are finer than a hair.
-      float turn = atan( own.z, own.x ) * 0.159155;
-      vec3 fine = texture2D( uResin, vec2( turn * 0.9, own.y * 9.0 ) ).rgb;
-      vec3 haze = texture2D( uResin, vec2( turn * 2.0, own.y * 0.8 ) ).rgb;
-      vec3 pole = normalize( vec3( 0.0, 1.0, 0.0 ) * uSpun );
-      vec3 south = normalize( pole - g * dot( g, pole ) + 1e-4 );
-      float calm = smoothstep( 0.98, 0.86, abs( own.y ) );
-      // The groove: a round cut 5 mm deep.
-      float across = own.y / 0.021;
-      vec3 cut = grooved( across, length( vec2( dFdx( across ), dFdy( across ) ) ) );
-      vec3 whole = normalize( g + south * ( fine.r - 0.5 ) * 0.014 * calm );
-      vec3 n = normalize( whole - south * 0.85 * cut.y );
-      float facing = max( dot( n, v ), 0.0 );
-      float rough = steady( 0.15 + 0.09 * haze.b + 0.10 * cut.x, whole );
-      rough = sqrt( rough * rough + 1.4 * cut.z );
-      vec3 metal = vec3( 0.47, 0.475, 0.485 );
-      vec3 shine = metal + ( 1.0 - metal ) * pow( 1.0 - facing, 5.0 );
-      vec3 r = reflect( -v, n );
-      if ( dot( r, g ) < 0.0 ) r = reflect( r, g );
-      vec3 colour = shine * around( vWorld, r, rough, 1.0, 0.0 ) * ( 1.0 - 0.45 * cut.x );
-      // What is too fine to mirror anything scatters.
-      colour += metal * 0.055 * gathered( vWorld, n, 0.0 );
-      gl_FragColor = vec4( colour, 1.0 );
-      ${expose}
-    }`,
-    { ...shared, ...scene, uResin: { value: resin } },
-  );
-
-/** Cast concrete with sharp edges, chipped where it has been set down before. */
-export function castMaterial(shared: Shared, scene: Things, { skin, skinDetail, open, resin }: Pictures) {
-  const made = material(
-    "cube",
-    solidVertex,
-    /* glsl */ `
-    uniform sampler2D uSkin;
-    uniform sampler2D uGrit;
-    uniform sampler2D uOpen;
-    uniform sampler2D uResin;
-    varying vec3 vWorld;
-    varying vec3 vNormal;
-    varying vec3 vOwn;
-    varying float vBroken;
-
-    vec3 wrapped( sampler2D from, vec3 q, vec3 side ) {
-      vec3 c = vec3( 0.0 );
-      if ( side.x > 0.01 ) c += texture2D( from, q.zy ).rgb * side.x;
-      if ( side.y > 0.01 ) c += texture2D( from, q.xz + 0.37 ).rgb * side.y;
-      if ( side.z > 0.01 ) c += texture2D( from, q.xy + 0.71 ).rgb * side.z;
-      return c;
-    }
-
-    void main() {
-      vec3 g = normalize( vNormal );
-      vec3 v = normalize( EYE - vWorld );
-      vec3 own = normalize( uTurn * g );
-      vec3 side = pow( abs( own ), vec3( 8.0 ) );
-      side /= side.x + side.y + side.z;
-      vec3 q = vOwn / 2.4 + 0.5;
-      vec3 broad = wrapped( uResin, q * 1.9, side );
-      float broken = smoothstep( 0.25, 0.75, vBroken + ( wrapped( uResin, q * 9.0, side ).b - 0.5 ) * 0.5 );
-      vec3 skin = wrapped( uSkin, q * 1.25, side );
-      vec3 stone = wrapped( uOpen, q * 1.25, side );
-      vec3 base = mix( skin * ( 0.86 + 0.3 * broad.b ), stone * 1.1, broken );
-      base *= 0.52 + 0.55 * base.g;
-      vec2 slope = wrapped( uGrit, q * 1.25, side ).rg * 2.0 - 1.0;
-      // Air caught against the mould leaves small round holes.
-      vec2 flat_ = own.x * own.x > 0.5 ? vOwn.zy : own.y * own.y > 0.5 ? vOwn.xz : vOwn.xy;
-      float hole = 0.0;
-      vec2 rim = vec2( 0.0 );
-      for ( int i = 0; i < 2; i ++ ) {
-        float scale = i == 0 ? 19.0 : 43.0;
-        vec2 spot = ( flat_ + 3.0 ) * scale;
-        vec2 cell = floor( spot );
-        vec3 dice = fract( sin( vec3( dot( cell, vec2( 127.1, 311.7 ) ), dot( cell, vec2( 269.5, 183.3 ) ), dot( cell, vec2( 419.2, 371.9 ) ) ) ) * 43758.5453 );
-        vec2 from = fract( spot ) - 0.3 - 0.4 * dice.xy;
-        float size = 0.06 + 0.17 * dice.z * dice.z;
-        float px = max( fwidth( spot.x ), fwidth( spot.y ) );
-        float here = step( 0.72, fract( dice.x * 7.3 + dice.y * 3.1 ) ) * ( 1.0 - smoothstep( size - px, size + px, length( from ) ) ) * ( 1.0 - broken );
-        rim = mix( rim, from / size, here );
-        hole = max( hole, here );
-      }
-      vec3 x = own.x * own.x > 0.5 ? vec3( 0.0, 0.0, 1.0 ) : vec3( 1.0, 0.0, 0.0 );
-      vec3 y = own.y * own.y > 0.5 ? vec3( 0.0, 0.0, 1.0 ) : vec3( 0.0, 1.0, 0.0 );
-      slope = mix( slope * ( 0.55 + 1.3 * broken ), - rim * 1.4, hole );
-      vec3 n = normalize( g + ( x * slope.x + y * slope.y ) * uTurn );
-      vec3 colour = base * gathered( vWorld, n, 0.0 ) * ( 1.0 - 0.62 * hole * ( 0.4 + 0.6 * smoothstep( 0.9, 0.2, length( rim ) ) ) );
-      float facing = max( dot( n, v ), 0.0 );
-      vec3 r = reflect( -v, n );
-      // The skin that lay against the mould is a little denser and catches the lamps.
-      float rough = mix( 0.40, 0.75, broken );
-      colour += around( vWorld, r, rough, facing, 0.0 ) * fresnel( 0.04, facing ) * 0.5 * ( 1.0 - 0.8 * max( broken, hole ) );
-      gl_FragColor = vec4( colour, 1.0 );
-      ${expose}
-    }`,
-    { ...shared, ...scene, uSkin: { value: skin }, uGrit: { value: skinDetail }, uOpen: { value: open }, uResin: { value: resin } },
-  );
-  made.defines.CHIPPED = "";
-  return made;
 }
 
 /** The ring is a spline over the points that the physics moves. Both corners and light come from it, so it is round however it bends. */
@@ -553,24 +355,6 @@ export const lightMaterial = (shared: Shared, scene: Things) =>
       return s < 1e-5 ? 0.0 : dot( up, c ) / s * acos( clamp( dot( a, b ), -1.0, 1.0 ) );
     }
 
-    /** The same for the cube, exactly: the sum over the outlines of the sides that face the place. */
-    float byCube( vec3 p ) {
-      vec3 o = uTurn * ( p - uCube.xyz );
-      vec3 up = uTurn * UP;
-      float h = uCube.w;
-      if ( all( lessThan( abs( o ), vec3( h + 0.006 ) ) ) ) return 1.0;
-      float hidden = 0.0;
-      for ( int i = 0; i < 3; i ++ ) {
-        if ( abs( o[ i ] ) <= h ) continue;
-        float s = sign( o[ i ] );
-        vec3 x = vec3( 0.0 ), y = vec3( 0.0 ), z = vec3( 0.0 );
-        x[ i ] = s * h; y[ ( i + 1 ) % 3 ] = h; z[ ( i + 2 ) % 3 ] = h * s;
-        vec3 a = normalize( x - y - z - o ), b = normalize( x + y - z - o ), c = normalize( x + y + z - o ), d = normalize( x - y + z - o );
-        hidden += abs( edge( a, b, up ) + edge( b, c, up ) + edge( c, d, up ) + edge( d, a, up ) );
-      }
-      return min( hidden * 0.159155, 1.0 );
-    }
-
     void main() {
       vec2 at = ( vUv - 0.5 ) * 2.0 * uSpan;
       vec3 p = vec3( at.x, 0.0, at.y );
@@ -581,9 +365,7 @@ export const lightMaterial = (shared: Shared, scene: Things) =>
       vec3 sky = WHITE * 0.26 + COOL * 0.04;
       vec3 d = normalize( fromRig( toKey ) );
 
-      vec3 ball = uBall.xyz - p;
-      float far = length( ball );
-      float roof = ( 1.0 - clamp( ball.y / far, 0.0, 1.0 ) * min( uBall.w * uBall.w / ( far * far ), 1.0 ) ) * ( 1.0 - byCube( p ) ) * ( 1.0 - byRing( p ) );
+      float roof = 1.0 - byRing( p );
 
       // A round rod of resin is a lens: what it lets through gathers in a line.
       vec3 through = vec3( 0.0 );
