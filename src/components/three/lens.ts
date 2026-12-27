@@ -285,6 +285,7 @@ export class Lens {
     uniform float uGlare;
     uniform float uGrain;
     ${stretch}
+    ${travel}
     ${defocus}
     float discAt( float x, float y ) { return defocus( texture2D( uDepth, vUv + vec2( x, y ) * uPixel ).r ); }
 
@@ -297,7 +298,10 @@ export class Lens {
     void main() {
       vec3 colour = stretch( texture2D( uShot, vUv ).rgb );
       if ( uOptics.w > 0.3 ) {
-        float disc = discAt( 0.0, 0.0 );
+        float depth = texture2D( uDepth, vUv ).r;
+        float disc = defocus( depth );
+        float smear = 0.45 * length( travel( depth, uTexel ) );
+        float own = max( abs( disc ), smear );
         // The blurred picture has half the size. Each pixel takes from it what is as blurred as itself, so outlines stay whole.
         // Whole pixels only, as in the pass before: between two of them lies light from both sides of an outline.
         vec4 soft = vec4( 0.0 );
@@ -311,8 +315,8 @@ export class Lens {
           // Nearly the same for all nine, which evens out the pattern of the spiral.
           vec2 share = mix( vec2( 0.6 ), 0.7 + off * vec2( step_ ), vec2( step_ * step_ ) );
           // Strictly so along sharp outlines. Blurred ones have run into each other already.
-          float strict = mix( 12.0, 0.5, smoothstep( 0.8, 3.0, min( s.a, abs( disc ) ) ) );
-          float w = share.x * share.y * ( exp2( -strict * abs( s.a - abs( disc ) ) ) + 1e-5 );
+          float strict = mix( 12.0, 0.5, smoothstep( 0.8, 3.0, min( s.a, own ) ) );
+          float w = share.x * share.y * ( exp2( -strict * abs( s.a - own ) ) + 1e-5 );
           soft += s * w;
           weight += w;
         }
@@ -320,7 +324,7 @@ export class Lens {
         // Right next to the outline of something sharp, or nearly so, the sharp picture already holds a fine mix of both sides.
         if ( open > 0.0 && disc > 0.35 ) {
           float next = min( min( discAt( 1.0, 0.0 ), discAt( -1.0, 0.0 ) ), min( discAt( 0.0, 1.0 ), discAt( 0.0, -1.0 ) ) );
-          if ( next < disc - 0.25 ) open *= smoothstep( 1.0, 3.0, abs( next ) );
+          if ( next < disc - 0.25 ) open *= smoothstep( 1.0, 3.0, max( abs( next ), 2.0 * smear ) );
         }
         colour = mix( colour, soft.rgb / weight, open );
       }
@@ -355,6 +359,7 @@ export class Lens {
       uTime: { value: 0 },
       uGlare: { value: 0.07 },
       uGrain: { value: 0.035 },
+      ...this.shutter,
       ...this.focus,
     },
   );
