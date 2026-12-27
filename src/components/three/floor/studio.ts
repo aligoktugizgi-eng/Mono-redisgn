@@ -139,9 +139,19 @@ export const studio = /* glsl */ `
     float a = rough * rough;
     vec3 o = toRig( p );
     vec3 d = toRig( r );
-    float y = o.y + d.y * ( 20.0 + o.z ) / max( - d.z, 1e-3 );
-    vec3 light = vec3( 0.0060, 0.0070, 0.0086 );
-    light += COOL * 0.10 * ( 1.0 - smoothstep( -20.0 * a, 12.0 + 20.0 * a, y ) ) * smoothstep( 0.0, 0.25, - d.z );
+    // What looks down sees the same hall once more in the polished floor, softer and weaker.
+    float up = smoothstep( -0.03 - a, 0.03 + a, d.y );
+    if ( d.y < 0.0 ) { o.y = - o.y; d.y = - d.y; }
+    a += 0.05 * ( 1.0 - up );
+    // The far end, where daylight comes in through a row of dock doors.
+    float end = ( 20.0 + o.z ) / max( - d.z, 1e-3 );
+    float y = o.y + d.y * end;
+    float soft = end * ( 0.004 + 2.0 * a );
+    // On a dull finish, single doors and trusses melt into each other.
+    bool clear_ = a < 0.045;
+    float door = clear_ ? band( ( fract( ( o.x + d.x * end - LINES.x ) / LINES.y ) - 0.5 ) * LINES.y, 0.85, soft ) : 0.42;
+    vec3 light = vec3( 0.0050, 0.0060, 0.0076 );
+    light += COOL * ( 0.075 * ( 1.0 - smoothstep( -20.0 * a, 12.0 + 20.0 * a, y ) ) + 0.22 * door * past( 3.6 - y, soft ) ) * smoothstep( 0.0, 0.25, - d.z );
 
     // Seen flat, a finish spreads light less sideways than along the line of sight.
     float t = ( LINES.z - o.y ) / max( d.y, 0.02 );
@@ -150,8 +160,16 @@ export const studio = /* glsl */ `
     vec4 from = q.x - LINES.x - vec4( 0.0, 1.0, 2.0, 3.0 ) * LINES.y;
     vec4 left = LINES.w - from, right = LINES.w + from;
     float lines = 0.5 * dot( left / sqrt( left * left + s * s ) + right / sqrt( right * right + s * s ), uTubes );
-    lines *= band( q.y + 16.0, 14.5, t * ( 0.004 + 2.0 * a ) );
-    return ( light * uPower + WHITE * 15.0 * lines ) * mix( 0.10, 1.0, smoothstep( -0.03 - a, 0.03 + a, d.y ) );
+    float along = t * ( 0.004 + 2.0 * a );
+    float inside = band( q.y + 16.0, 14.5, along );
+    lines *= inside;
+    // The lamps light the roof around them, and the trusses that carry it.
+    if ( clear_ ) {
+      float roof = dot( 1.0 / ( 1.0 + 1.6 * from * from ), uTubes ) * inside;
+      float truss = band( ( fract( q.y / 2.6 ) - 0.5 ) * 2.6, 0.10, along ) * smoothstep( 1.6, 0.3, along );
+      light += WHITE * roof * ( 0.010 + 0.075 * truss );
+    }
+    return ( light * uPower + WHITE * 15.0 * lines ) * mix( 0.14, 1.0, up );
   }
 
   /** The three lamps in a mirror. Rounded edges, grains and steel catch them. */

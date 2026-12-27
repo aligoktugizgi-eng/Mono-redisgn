@@ -19,7 +19,7 @@ cd ../.. && npm install --no-save esbuild playwright && node assets/floor/render
 ```
 
 Run it again whenever the model, its materials or a camera shot change. The page fades from the still to the live
-scene, so the two must match. `viewer` or `film` after the command renders only that part.
+scene, so the two must match. `viewer`, `film` or `hall` after the command renders only that part.
 
 `reference.py` draws the same model, light and camera with Blender's path tracer. It is the picture the live
 materials and lights are measured against.
@@ -28,7 +28,7 @@ materials and lights are measured against.
 | --- | --- |
 | `systems.ts` | The four systems: layers, heights, materials, camera shots |
 | `model.ts` | Builds the model and changes it from one system to another |
-| `materials.ts`, `studio.ts` | Materials, and the studio light they reflect |
+| `materials.ts`, `studio.ts` | Materials, the polished floor under the model, and the hall and lamps they all reflect |
 | `../lens.ts` | What a camera adds: focus, glow, film tones, grain |
 | `rig.ts` | The camera, and turning it by hand |
 | `director.ts` | GSAP timelines in the viewer: entrance, layer picks, system changes |

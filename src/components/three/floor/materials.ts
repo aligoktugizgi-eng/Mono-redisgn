@@ -1,4 +1,4 @@
-import { ShaderMaterial, Vector2, Vector4, type Color, type IUniform, type Texture } from "three";
+import { CustomBlending, DstAlphaFactor, ShaderMaterial, SrcAlphaFactor, Vector2, Vector4, type Color, type IUniform, type Texture } from "three";
 import { expose } from "../lens";
 import { course, studio } from "./studio";
 
@@ -191,8 +191,11 @@ const pour = /* glsl */ `
   }
 `;
 
-/** Sawn and broken concrete. Both share one shader and differ in their picture. With a front it can be cast. */
-export function concreteMaterial(options: Options, surfaces: Surfaces, side: boolean, front?: IUniform<number>) {
+/**
+ * Sawn and broken concrete. Both share one shader and differ in their picture. With a front it can be cast.
+ * A mirrored one stands upside down under the floor and leaves a gap there, see groundMaterial.
+ */
+export function concreteMaterial(options: Options, surfaces: Surfaces, side: boolean, front?: IUniform<number>, mirrored = false) {
   const picture = side
     ? { uColour: { value: surfaces.sides }, uDetail: { value: surfaces.sidesDetail } }
     : { uColour: { value: surfaces.top }, uDetail: { value: surfaces.topDetail } };
@@ -217,6 +220,9 @@ export function concreteMaterial(options: Options, surfaces: Surfaces, side: boo
       vec3 g = normalize( vNormal );
       vec3 p = vWorld;
       vec3 v = normalize( cameraPosition - p );
+      #ifdef MIRRORED
+        g.y = - g.y; p.y = - p.y; v.y = - v.y;
+      #endif
       vec3 base = texture2D( uColour, vUv ).rgb;
       base *= 0.62 + 0.55 * dot( base, vec3( 0.333 ) );
       vec2 slope = texture2D( uDetail, vUv ).rg * 2.0 - 1.0;
@@ -268,10 +274,13 @@ export function concreteMaterial(options: Options, surfaces: Surfaces, side: boo
       colour = colour * uDim + picked( at, uLayer.x, uLayer.y + uLayer.z - p.y, 0.0016, dot( g, v ) ) * corner;
       gl_FragColor = vec4( colour, 1.0 );
       ${expose}
+      #ifdef MIRRORED
+        gl_FragColor.a = 0.0;
+      #endif
     }`,
     options,
     { ...picture, ...cast },
-    { defines: { USE_UV: "", ...(side ? { SIDE: "" } : {}), ...(cast ? { CAST: "" } : {}) } },
+    { defines: { USE_UV: "", ...(side ? { SIDE: "" } : {}), ...(cast ? { CAST: "" } : {}), ...(mirrored ? { MIRRORED: "" } : {}) } },
   );
 }
 
@@ -562,14 +571,18 @@ export function quartzMaterial(options: Options, foot: number) {
   );
 }
 
-/** Dark polished floor under the model. It mirrors the hall lights and everything that stands or floats above it. */
+/**
+ * Dark polished floor under the model. It mirrors the hall lights and everything that stands or floats above it.
+ * Small things that lie on it are drawn upside down beneath it. They leave no alpha, and shine through there.
+ */
 export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { rows: Vector4; scale: number }, front: IUniform<number>) {
-  return material(
+  const made = material(
     /* glsl */ `
     uniform sampler2D uSides;
     uniform vec4 uRows;
     uniform float uScale;
     uniform sampler2D uResin;
+    uniform sampler2D uOpen;
     /** How far the slab has been cast. */
     uniform float uFront;
     void main() {
@@ -580,7 +593,12 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
       vec3 n = normalize( vec3( ( drift.r - 0.5 ) * 0.006, 1.0, ( drift.g - 0.5 ) * 0.006 ) );
       vec3 r = reflect( -v, n );
       r.y = abs( r.y );
-      float rough = 0.19 + 0.07 * drift.b;
+      // It is ground concrete too, dyed black. Its stones take a higher polish than the paste between them.
+      vec2 px = dFdx( p.xz ), py = dFdy( p.xz );
+      float texels = sqrt( abs( px.x * py.y - px.y * py.x ) ) * float( textureSize( uOpen, 0 ).x ) / ( 2.0 * HALF.x );
+      vec3 stone_ = textureLod( uOpen, mat2( 0.82, 0.57, -0.57, 0.82 ) * p.xz / ( 2.0 * HALF ) + 0.5, max( log2( texels ) + 0.4, 0.0 ) ).rgb;
+      float stones = dot( stone_, vec3( 0.333 ) );
+      float rough = 0.205 + 0.07 * drift.b - 0.16 * stones;
       float facing = max( dot( n, v ), 0.0 );
       // Seen flat, a rough floor mirrors less than a smooth one.
       float shine = fresnel( 0.04, facing ) * ( 0.62 + 0.38 * smoothstep( 0.1, 0.5, facing ) );
@@ -588,7 +606,7 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
       vec3 o = toRig( p );
       vec3 up_ = vec3( 0.0, 1.0, 0.0 );
       vec3 pool = WHITE * 62.0 * lamp( KEY_AT - o, up_, KEY_TO ) + COOL * 23.0 * lamp( RIM_AT - o, up_, RIM_TO );
-      vec3 colour = vec3( 0.0050, 0.0062, 0.0088 ) * ( 0.8 + 0.4 * drift.b ) * pool * uPower;
+      vec3 colour = vec3( 0.0054, 0.0063, 0.0083 ) * ( 0.2 + 0.4 * drift.b + 2.6 * stones ) * pool * uPower;
       vec4 over = between( p, r, rough );
       vec3 mirror = hall( p, r, rough, facing ) * vec3( 0.80, 0.90, 1.06 ) * over.x + over.yzw;
 
@@ -604,9 +622,19 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
       if ( dir.z < 0.0 ) enter = max( enter, td ); else leave = min( leave, td );
       float rise = max( r.y, 0.02 );
       leave = min( leave, ( uLayer.y + uLayer.z ) / rise );
+      float outline = enter;
       enter = max( enter, uLayer.y / rise );
-      float blur = 0.012 + max( enter, 0.0 ) * 0.10;
-      float hit = enter > -0.02 ? smoothstep( -blur * 0.4, blur, leave - enter ) : 0.0;
+      float blur = 0.004 + max( enter, 0.0 ) * 0.10;
+      // Seen from above: how far inside the outline of the slab the ray passes. It softens on its way there and back.
+      vec2 past_ = normalize( vec2( - r.z, r.x ) );
+      vec4 corners = vec4( dot( past_, -HALF ), dot( past_, vec2( HALF.x, -HALF.y ) ), dot( past_, vec2( -HALF.x, HALF.y ) ), dot( past_, vec2( HALF.x, HALF.y - uLayer.x ) ) );
+      float last = dot( past_, vec2( HALF.x - uLayer.x, HALF.y ) );
+      float from = min( min( min( corners.x, corners.y ), min( corners.z, corners.w ) ), last );
+      float to_ = max( max( max( corners.x, corners.y ), max( corners.z, corners.w ) ), last );
+      float at = dot( past_, p.xz );
+      float hit = outline > -0.02 ? smoothstep( -blur, blur, min( at - from, to_ - at ) ) * smoothstep( -blur, blur, uLayer.y + uLayer.z - rise * enter ) : 1.0;
+      // Under a slab that floats, the ray has to reach its underside before it is out again.
+      if ( enter > outline + 0.001 ) hit *= smoothstep( -blur * 0.4, blur, leave - enter );
       if ( hit > 0.0 ) {
         vec3 q = p + r * max( enter, 0.0 );
         hit *= arrived( q.xz, uFront, 0.12 + blur );
@@ -617,7 +645,7 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
         float row = out_.z > 0.5 ? uRows.y : out_.z < -0.5 ? uRows.x : out_.x > 0.5 ? uRows.w : uRows.z;
         float up = q.y - uLayer.y;
         vec2 uv = vec2( side * uScale + 0.006, row + ( uLayer.z - up ) * uScale );
-        float lod = clamp( log2( 1.0 + max( enter, 0.0 ) * 90.0 ) + 1.2, 0.0, 7.0 );
+        float lod = clamp( log2( 1.0 + blur * 520.0 ), 0.0, 7.0 );
         vec3 stone = textureLod( uSides, uv, lod ).rgb;
         stone = mix( stone * ( 0.62 + 0.55 * stone.g ), vec3( 0.07 ), broken );
         vec3 lean = normalize( mix( mix( vec3( 0.0, 0.0, -sign( r.z ) ), vec3( -sign( r.x ), 0.0, 0.0 ), smoothstep( -blur, blur, turn ) ), vec3( 0.70711, 0.0, 0.70711 ), broken ) );
@@ -629,6 +657,7 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
       colour *= exp( -max( away - 1.9, 0.0 ) * 0.27 );
       gl_FragColor = vec4( colour * uDim, 1.0 );
       ${expose}
+      gl_FragColor.a = shine;
     }`,
     options,
     {
@@ -636,7 +665,10 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
       uRows: { value: atlas.rows },
       uScale: { value: atlas.scale },
       uResin: { value: surfaces.resin },
+      uOpen: { value: surfaces.polished },
       uFront: front,
     },
   );
+  Object.assign(made, { transparent: true, blending: CustomBlending, blendSrc: DstAlphaFactor, blendDst: SrcAlphaFactor });
+  return made;
 }

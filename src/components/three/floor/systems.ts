@@ -62,7 +62,7 @@ const look = (values: Partial<SheetLook> & Pick<SheetLook, "body">): SheetLook =
   ...values,
 });
 
-const clear = look({ body: new Color(0.016, 0.018, 0.022), density: 0.06, rough: 0.022, peel: new Vector2(0.0034, 0), edge: 1.25 });
+const clear = look({ body: new Color(0.016, 0.018, 0.022), density: 0.06, rough: 0.022, peel: new Vector2(0.0034, 0.0005), edge: 1.25 });
 const smoked = look({ body: new Color(0.0085, 0.0105, 0.0145), density: 0.4, rough: 0.19, peel: new Vector2(0.009, 0.0026), edge: 0.5 });
 const slab: Setup = { rest: 0, lift: 0, tall: 0.44, stops: 1, joined: 0 };
 
@@ -79,7 +79,7 @@ export const systems: Record<SystemId, System> = {
     },
     looks: {
       primer: smoked,
-      coating: look({ body: new Color(0.0036, 0.0054, 0.0098), rough: 0.055, peel: new Vector2(0.004, 0.0005), strata: 1 }),
+      coating: look({ body: new Color(0.0036, 0.0054, 0.0098), rough: 0.055, peel: new Vector2(0.004, 0.0007), strata: 1 }),
       topcoat: clear,
     },
   },
@@ -95,8 +95,8 @@ export const systems: Record<SystemId, System> = {
     },
     looks: {
       primer: smoked,
-      coating: look({ body: new Color(0.0021, 0.0025, 0.0033), rough: 0.05, peel: new Vector2(0.0045, 0) }),
-      topcoat: look({ ...clear, density: 0.04, rough: 0.025, peel: new Vector2(0.003, 0), edge: 1.4 }),
+      coating: look({ body: new Color(0.0021, 0.0025, 0.0033), rough: 0.05, peel: new Vector2(0.0045, 0.0006) }),
+      topcoat: look({ ...clear, density: 0.04, rough: 0.025, peel: new Vector2(0.003, 0.0005), edge: 1.4 }),
     },
   },
   /** The same concrete after each diamond step, then the chemical protection. */
@@ -112,7 +112,7 @@ export const systems: Record<SystemId, System> = {
     looks: {
       primer: look({ body: new Color(0.1, 0.1, 0.1), rough: 0.46, mineral: 1, ground: 0.55 }),
       coating: look({ body: new Color(0.1, 0.1, 0.1), rough: 0.075, peel: new Vector2(0.003, 0), mineral: 1, ground: 1 }),
-      topcoat: look({ ...clear, density: 0.035, rough: 0.02, peel: new Vector2(0.002, 0), edge: 1.4 }),
+      topcoat: look({ ...clear, density: 0.035, rough: 0.02, peel: new Vector2(0.002, 0.0003), edge: 1.4 }),
     },
   },
   /** From the underlay up: steel fibre concrete, laser screeding, power trowelling. */

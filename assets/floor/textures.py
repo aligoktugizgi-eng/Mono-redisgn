@@ -303,7 +303,7 @@ def periodic(n, centre, width, seed):
 
 def resin(n=512):
     """Self-levelled resin. RG is the slope of long smooth waves, B is cloudiness with a little dust."""
-    height = periodic(n, 3, 1.6, 301) * 9 + periodic(n, 7, 2.5, 302) * 1.6
+    height = periodic(n, 3, 1.6, 301) * 9 + periodic(n, 7, 2.5, 302) * 0.55
     gx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / 2; gy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) / 2
     scale = 3.0 * np.hypot(gx, gy).std()
     cloud = 0.5 + 0.11 * periodic(n, 2.5, 2, 304) + 0.05 * periodic(n, 11, 6, 305)
@@ -381,7 +381,7 @@ def main():
     save("floor-sides", to_srgb(colour), 80); save("floor-sides-n", detail, 86)
     save("floor-top", to_srgb(top[0]), 80); save("floor-top-n", pack_detail(top[2], top[3], top[1], 0.9), 86)
     save("floor-polished", to_srgb(faces["polished"][0]), 80)
-    save("floor-strata", to_srgb(strata()), 88, small=False); save("floor-resin", resin(), 90, small=False)
+    save("floor-strata", to_srgb(strata()), 88, small=False); save("floor-resin", resin(), 94, small=False)
     print("done %.1fs" % (time.time() - t))
 
 def pack_detail(height, px, rough, strength=1.0):

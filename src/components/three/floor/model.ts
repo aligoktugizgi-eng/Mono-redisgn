@@ -2,6 +2,8 @@ import {
   Group,
   Mesh,
   PlaneGeometry,
+  Matrix4,
+  MirroredRepeatWrapping,
   RepeatWrapping,
   SRGBColorSpace,
   Vector2,
@@ -107,6 +109,8 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
   }
   for (const name of ["sides", "top", "polished", "strata"] as const) surfaces[name].colorSpace = SRGBColorSpace;
   for (const name of ["strata", "resin"] as const) surfaces[name].wrapS = surfaces[name].wrapT = RepeatWrapping;
+  // The floor of the hall is paved with it.
+  surfaces.polished.wrapS = surfaces.polished.wrapT = MirroredRepeatWrapping;
 
   source.updateMatrixWorld(true);
   const meshes = new Map<string, Mesh>();
@@ -197,20 +201,26 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
   const sealed = sheet("topcoat", "topcoat", [], 7);
 
   const ground = focusOf(cuts.base);
-  const crumbs = new Mesh(
-    meshes.get("crumbs")!.geometry,
-    concreteMaterial({ above: [base], shared, focus: focusOf(cuts.underlay) }, surfaces, true),
-  );
-  crumbs.position.copy(meshes.get("crumbs")!.position);
-  crumbs.scale.copy(meshes.get("crumbs")!.scale);
+  const lying = { above: [base], shared, focus: focusOf(cuts.underlay) };
+  const { geometry, position, scale } = meshes.get("crumbs")!;
+  // The second time as their own reflections.
+  const crumbs = [false, true].map((mirrored) => {
+    const mesh = new Mesh(geometry, concreteMaterial(lying, surfaces, true, undefined, mirrored));
+    mesh.position.copy(position);
+    mesh.scale.copy(scale);
+    if (mirrored) mesh.applyMatrix4(new Matrix4().makeScale(1, -1, 1));
+    mesh.frustumCulled = false;
+    made.push(mesh.material);
+    return mesh;
+  });
   const floor = new Mesh(
     new PlaneGeometry(70, 70).rotateX(-Math.PI / 2),
     groundMaterial({ above: [topcoat, coating, primer], shared, focus: ground }, surfaces, atlas, cast),
   );
   floor.position.y = -0.001;
   floor.renderOrder = 6;
-  made.push(crumbs.material as ShaderMaterial, floor.material as ShaderMaterial);
-  root.add(crumbs, floor);
+  made.push(floor.material);
+  root.add(...crumbs, floor);
 
   const [first, bed, last] = poured.map(({ uniforms }) => uniforms.uFront) as [IUniform<number>, IUniform<number>, IUniform<number>];
   const pourList = (id: SystemId) => {
@@ -292,7 +302,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     }
     ground.uLayer.value.set(cuts.base, blocks.base.slab.y, parts.base.setup.tall, 1);
     for (const { uniforms } of parts.primer.sheets) uniforms.uBelow.value.set(cuts.base, blocks.base.slab.z);
-    crumbs.visible = parts.underlay.setup.shown < 0.5;
+    for (const mesh of crumbs) mesh.visible = parts.underlay.setup.shown < 0.5;
   };
 
   const now: Animate = (target, values) => Object.assign(target, values);
