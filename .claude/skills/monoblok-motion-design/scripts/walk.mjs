@@ -42,7 +42,8 @@ try {
     const all = await parts();
     for (const [i, { name }] of all.entries()) {
       const { result, events, spans, names } = await trace(browser, async () => {
-        await run(`performance.mark("walk"); window.__zero = performance.now(); window.__t = []; window.__s = []; window.__on = true; let was = ""; (function f(t) { __t.push(performance.now()); const all = [...document.querySelectorAll("canvas")].map((c) => c.width + "x" + c.height).join(" "); if (was && all !== was) __s.push({ at: performance.now(), what: was + " > " + all }); was = all; if (__on) requestAnimationFrame(f); })()`);
+        // The marks tie the page's own clock to that of the recording. Any one of them will do.
+        await run(`(() => { const tell = () => performance.mark("walk " + performance.now()); tell(); window.__zero = performance.now(); window.__t = []; window.__s = []; window.__on = true; let was = ""; (function f(t) { if (__t.push(performance.now()) % 20 === 0) tell(); const all = [...document.querySelectorAll("canvas")].map((c) => c.width + "x" + c.height).join(" "); if (was && all !== was) __s.push({ at: performance.now(), what: was + " > " + all }); was = all; if (__on) requestAnimationFrame(f); })(); })()`);
         // Until the next section fills the window. The last one ends with the page.
         for (let turn = 0; turn < 90; turn += 1) {
           const { at, end } = await run(`({ at: scrollY, end: document.documentElement.scrollHeight - innerHeight })`);
@@ -56,15 +57,15 @@ try {
         return { sizes, ...(await run(`(() => { window.__on = false; return { zero: __zero, times: __t, grown: __s }; })()`)) };
       });
       const { zero, times, sizes, grown } = result;
-      const mark = events.find(({ name, cat }) => name === "walk" && /user_timing/.test(cat));
-      const micro = (now) => mark.ts + (now - zero) * 1000;
+      const mark = events.find(({ name, cat }) => /^walk \d/.test(name) && /user_timing/.test(cat));
+      const micro = (now) => mark.ts + (now - Number(mark.name.slice(5))) * 1000;
       const gaps = times.slice(1).map((time, k) => ({ from: times[k], to: time, long: time - times[k] }));
       const usual = [...gaps].sort((a, b) => a.long - b.long)[Math.floor(gaps.length / 2)]?.long ?? 0;
       const late = gaps.filter(({ long }) => long > usual * 1.6);
       const lost = late.reduce((sum, { long }) => sum + long / usual - 1, 0);
       console.log(`\n${name.padEnd(30)} ${gaps.length} pictures, one every ${usual.toFixed(1)} ms | late: ${late.length}, missing: ${Math.round(lost)} (${((100 * lost) / (gaps.length + lost)).toFixed(1)}%), longest wait ${Math.max(0, ...gaps.map(({ long }) => long)).toFixed(0)} ms${sizes ? ` | ${sizes}` : ""}`);
       for (const { from, to, long } of late.sort((a, b) => b.long - a.long).slice(0, 4)) {
-        console.log(`  ${long.toFixed(0)} ms at ${Math.round(from - zero)}: ${causes(spans, names, micro(from), micro(to)) || "nothing long"}`);
+        console.log(`  ${long.toFixed(0)} ms at ${Math.round(from - zero)}: ${(mark ? causes(spans, names, micro(from), micro(to)) : "not recorded") || "nothing long"}`);
       }
       // A canvas of another size means new memory on the graphics card, and that can cost a picture.
       for (const { at, what } of grown) console.log(`  canvases changed at ${Math.round(at - zero)}: ${what}`);
