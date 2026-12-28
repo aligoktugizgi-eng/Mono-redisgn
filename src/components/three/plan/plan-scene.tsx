@@ -1,12 +1,12 @@
 "use client";
 
-import { useTexture } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import type { FloorPlan, Plot } from "@/lib/floor-plan";
 import { gsap, ScrollTrigger, scrollMotionOk, useGSAP } from "@/lib/gsap";
 import type { Category, Project } from "@/lib/projects";
 import { FilmCanvas, useFilm, type FilmProps, type ReelProps } from "../film";
+import { usePictures } from "../settle";
 import { Plan } from "./plan";
 
 export interface PlanSceneProps extends FilmProps {
@@ -28,17 +28,21 @@ export interface PlanSceneProps extends FilmProps {
   onTap: (slab: number) => void;
 }
 
-const files = { low: "/textures/floor-polished-sm.webp", high: "/textures/floor-polished.webp" };
+const ripple = "/textures/floor-resin.webp";
+const files = {
+  low: { stone: "/textures/floor-polished-sm.webp", ripple },
+  high: { stone: "/textures/floor-polished.webp", ripple },
+};
 
 function Floor({ reel, ...props }: Omit<PlanSceneProps, keyof FilmProps> & { reel: ReelProps }) {
   const { plan, kinds, areaOf, picked, frame, lifted, entered, words, note } = props;
   const { gl, size, invalidate } = useThree();
-  const [stone, ripple] = useTexture([files[reel.quality], "/textures/floor-resin.webp"]);
+  const pictures = usePictures(files[reel.quality], true);
   const film = useMemo(() => {
     const rtl = document.documentElement.dir === "rtl";
-    return new Plan(gl, { stone: stone!, ripple: ripple! }, plan, reel.quality, rtl ? -1 : 1);
-  }, [gl, stone, ripple, plan, reel.quality]);
-  useFilm(film, reel);
+    return new Plan(gl, pictures, plan, reel.quality, rtl ? -1 : 1);
+  }, [gl, pictures, plan, reel.quality]);
+  useFilm(film, reel, Object.values(pictures));
 
   const latest = useRef(props);
   useEffect(() => {

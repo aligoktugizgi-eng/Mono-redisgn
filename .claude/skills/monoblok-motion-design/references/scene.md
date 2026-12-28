@@ -117,8 +117,10 @@ moves (1/75 s). There is no second effects library, because each one would draw 
 - Models go through `gltfpack`, textures are WebP. Now: floor model 161 KB, hall 469 KB. The four floors share one set of textures:
   2.0 MB and about 53 MB on the graphics chip on `high`, 0.45 MB and 14 MB on `low`. Spend more only where a close-up shows it.
 - A scene loads what it shows, and shortly before it is needed.
-- Compile shaders before the scene shows, or the first turn stutters. On Windows the browser translates them for Direct3D, which takes
-  much longer than elsewhere. Measure a first visit there with `speed.mjs`.
+- `settle.ts` gets every scene ready: pictures are unpacked beside the page and uploaded one per frame, shaders are built a few at a time
+  and each asked for once. Never load a picture for 3D as an image element, it would be unpacked while the page stands still.
+- On Windows the browser translates shaders for Direct3D, which takes much longer than elsewhere. Measure a first visit there with
+  `why.mjs`, see `looking.md`.
 - Whatever 3D adds must not delay the headline. Measure before and after.
 
 ## When to add a tool

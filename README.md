@@ -123,8 +123,8 @@ camera comes to rest, and only new words arrive.
 
 ## Floor systems
 
-`FloorViewer` shows Monoblok's four systems: coating, X-COAT, polishing and floor concrete. The scene loads after the
-first scroll, close to the section. It turns by mouse, touch and arrow keys, and a vertical swipe still scrolls the page.
+`FloorViewer` shows Monoblok's four systems: coating, X-COAT, polishing and floor concrete. The scene loads
+while the opening film is being watched, on phones after the first scroll. It turns by mouse, touch and arrow keys, and a vertical swipe still scrolls the page.
 The studio's lights swing with the mouse, and a small lamp follows it over the layers.
 Picking a sealed top layer lets a few drops of water fall on it, which stand there in beads.
 Held for a moment, a layer comes along with the hand. Heavy ones follow more slowly, and neighbours give way (`lift.ts`). Let
@@ -180,6 +180,8 @@ seen through another spot of the lens and a fraction of a pixel to the side. Blu
 camera, and edges come out clean. After that nothing is drawn until something moves again.
 `pace.ts` finds the sharpest picture each device can draw in time: more pixels while frames come on time, fewer when not.
 Drawing stops a while after the last movement and when the hero is off screen.
+`settle.ts` gets a scene ready without stopping the page: pictures are unpacked beside it and handed to the graphics card one
+per frame, and shaders are built a few at a time and each asked for once before the first picture.
 
 How the model and the stills are made: `assets/hero/README.md`.
 

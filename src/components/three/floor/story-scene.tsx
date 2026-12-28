@@ -14,8 +14,8 @@ export type StoryName = SystemId | "range";
 function Slab({ name, ...props }: ReelProps & { name: StoryName }) {
   const { quality } = props;
   const gl = useThree((state) => state.gl);
-  const floor = useFloor(quality);
-  useFilm(useMemo(() => new Story(gl, floor, name === "range" ? range : building(name), quality), [gl, floor, name, quality]), props);
+  const { floor, pictures } = useFloor(quality);
+  useFilm(useMemo(() => new Story(gl, floor, name === "range" ? range : building(name), quality), [gl, floor, name, quality]), props, pictures);
   return null;
 }
 

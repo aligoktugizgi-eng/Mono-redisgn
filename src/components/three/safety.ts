@@ -3,6 +3,8 @@ import type { WebGLRenderer } from "three";
 /** Brings the still picture back when the graphics chip gives up, or cannot build one of the shaders. */
 export function watch(gl: WebGLRenderer, onLost: () => void) {
   gl.domElement.addEventListener("webglcontextlost", onLost, { once: true });
+  // Asking after each shader makes the page wait four times over. Visitors get one short question instead, see `settle`.
+  gl.debug.checkShaderErrors = process.env.NODE_ENV === "development";
   gl.debug.onShaderError = (context, program) => {
     console.error("A shader did not build.", context.getProgramInfoLog(program));
     onLost();

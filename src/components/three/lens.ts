@@ -24,6 +24,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from "three";
+import { inTurn } from "./settle";
 import "./tone";
 
 export interface LensOptions {
@@ -570,11 +571,18 @@ export class Lens {
   /** Builds every shader ahead of the first frame, each for the kind of target it draws into. */
   async compile(scene: Scene, camera: Camera) {
     const { gl } = this;
-    gl.setRenderTarget(this.shot);
-    const scenes = gl.compileAsync(scene, camera);
-    const passes = [this.prepare, this.gather, this.blur, this.shrink, this.grow].map((material) => compilePass(gl, material, this.half));
-    if (this.rests) passes.push(...[this.keep, this.add].map((material) => compilePass(gl, material, this.half)), compilePass(gl, this.print, null));
-    await Promise.all([scenes, ...passes, compilePass(gl, this.develop, null)]);
+    const jobs: (() => Promise<unknown>)[] = [];
+    scene.traverse((thing) => {
+      if (!("material" in thing)) return;
+      jobs.push(() => {
+        gl.setRenderTarget(this.shot);
+        return gl.compileAsync(thing, camera, scene);
+      });
+    });
+    const passes = [this.prepare, this.gather, this.blur, this.shrink, this.grow, ...(this.rests ? [this.keep, this.add] : [])];
+    jobs.push(...passes.map((material) => () => compilePass(gl, material, this.half)));
+    jobs.push(...[this.develop, ...(this.rests ? [this.print] : [])].map((material) => () => compilePass(gl, material, null)));
+    await inTurn(jobs);
   }
 
   /** Notes how the camera has moved since the last frame, and for how much of that way the shutter is open. */

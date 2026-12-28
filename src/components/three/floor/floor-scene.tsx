@@ -9,6 +9,7 @@ import type { Quality } from "@/lib/three-support";
 import { FINER, Lens } from "../lens";
 import { Pace } from "../pace";
 import { shows, watch } from "../safety";
+import { settle } from "../settle";
 import { Director } from "./director";
 import { Dust } from "./dust";
 import { HALF } from "./model";
@@ -82,7 +83,7 @@ function Stage(props: StageProps) {
   const { quality, surface, slider, system, row, picks, hovered, resets, zooms, exploded, entered, calm, pace, extra } = props;
   const { gl, scene, size, viewport, frameloop, invalidate } = useThree();
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
-  const floor = useFloor(quality);
+  const { floor, pictures } = useFloor(quality);
   const now = useRef({ time: 0, frames: 0, flowing: false, stirred: true, air: 0, limit: 0, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
   /** Something has changed, so the next picture is a new one. Without this, a frame goes on with the last. */
   const stir = useCallback(() => {
@@ -96,9 +97,9 @@ function Stage(props: StageProps) {
   const dust = useMemo(() => new Dust(floor.shared, settings[quality].dust), [floor, quality]);
   useEffect(() => () => dust.dispose(), [dust]);
 
-  const latest = useRef(props);
+  const latest = useRef({ ...props, pictures });
   useEffect(() => {
-    latest.current = props;
+    latest.current = { ...props, pictures };
   });
 
   useEffect(() => director.show(system, row, picks), [director, system, row, picks]);
@@ -141,7 +142,7 @@ function Stage(props: StageProps) {
 
   useEffect(() => {
     let current = true;
-    Promise.all([lens.compile(scene, camera), dust.compile(gl, camera)]).then(
+    settle(gl, latest.current.pictures, () => Promise.all([lens.compile(scene, camera), dust.compile(gl, camera)]), () => current).then(
       () => current && latest.current.onCompiled(),
       () => current && latest.current.onLost(),
     );

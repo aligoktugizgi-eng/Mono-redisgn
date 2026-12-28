@@ -2,11 +2,12 @@
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { CustomToneMapping } from "three";
+import { CustomToneMapping, type Texture } from "three";
 import type { Quality } from "@/lib/three-support";
 import { follow } from "./follow";
 import { Pace } from "./pace";
 import { shows, watch } from "./safety";
+import { settle } from "./settle";
 
 /** A live scene behind the opening text of a page. It starts on the still picture and takes over from it. */
 export interface Film {
@@ -66,8 +67,8 @@ const settings = {
   high: { pixels: [2.6, 5.2], ratio: [1.75, 2], rest: 60 },
 } as const satisfies Record<Quality, object>;
 
-/** Runs a film: size, mouse, scrolling and frames. */
-export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled, onRatio, onAway }: ReelProps) {
+/** Runs a film: size, mouse, scrolling and frames. `pictures` are those its surfaces need. */
+export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled, onRatio, onAway }: ReelProps, pictures: Iterable<Texture> = []) {
   const { gl, size, viewport, frameloop, invalidate } = useThree();
   const { pixels, ratio } = settings[quality];
   const rest = film.lull ?? settings[quality].rest;
@@ -86,20 +87,20 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
     invalidate();
   }, [film, size, viewport.dpr, invalidate]);
 
-  const latest = useRef({ onReady, onLost, onCompiled });
+  const latest = useRef({ onReady, onLost, onCompiled, pictures });
   useEffect(() => {
-    latest.current = { onReady, onLost, onCompiled };
+    latest.current = { onReady, onLost, onCompiled, pictures };
   });
   useEffect(() => {
     let current = true;
-    film.compile().then(
+    settle(gl, latest.current.pictures, () => film.compile(), () => current).then(
       () => current && latest.current.onCompiled(),
       () => current && latest.current.onLost(),
     );
     return () => {
       current = false;
     };
-  }, [film]);
+  }, [gl, film]);
   useEffect(() => invalidate(), [frameloop, invalidate]);
 
   useEffect(() => {

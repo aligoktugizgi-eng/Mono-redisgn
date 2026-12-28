@@ -34,7 +34,7 @@ export function read(argv, defaults) {
  * Opens a window. Every animation frame counts as `step` milliseconds, however long it took to draw. Without a graphics
  * card a 3D frame takes a second or more, and motion still looks as it does at 60 frames per second.
  */
-export async function open({ width, height, touch = false, calm = false, live = false, step = 1000 / 60 }) {
+export async function open({ width, height, density = 1, touch = false, calm = false, live = false, step = 1000 / 60 }) {
   const browser = await chromium.launch({
     // Cloud sessions bring a browser along. Elsewhere it is the Chrome that is already there.
     channel: process.env.PLAYWRIGHT_BROWSERS_PATH ? undefined : "chrome",
@@ -42,6 +42,7 @@ export async function open({ width, height, touch = false, calm = false, live = 
   });
   const context = await browser.newContext({
     viewport: { width, height },
+    deviceScaleFactor: density,
     isMobile: touch,
     hasTouch: touch,
     reducedMotion: calm ? "reduce" : "no-preference",

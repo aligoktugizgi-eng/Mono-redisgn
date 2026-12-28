@@ -51,7 +51,7 @@ free key. Its search is free, its AI drafts are not, so never use the drafts.
 | --- | --- |
 | Every page, three languages, errors, pictures, sideways scrolling, accessibility | `npm test` with the site running (`tests/`) |
 | Pictures and motion picture by picture | `scripts/look.mjs`, `scripts/every-page.mjs`, see `looking.md` |
-| Frame times on a real graphics card | `scripts/speed.mjs`, see `looking.md` |
+| Frame times on a real graphics card, and the reason for a hitch | `scripts/speed.mjs`, `why.mjs`, `shaders.mjs`, see `looking.md` |
 | Signs of a generated page | `npm run hallmark` in `lab/` |
 | Loading, search, best practice | `npm run lighthouse` in `lab/` |
 | One 3D picture, command by command | `npm run frame` in `lab/` (Spector.js) |

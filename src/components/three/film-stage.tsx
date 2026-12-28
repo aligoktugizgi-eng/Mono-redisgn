@@ -6,6 +6,9 @@ import { detectQuality, prefersReducedMotion, type Quality } from "@/lib/three-s
 import type { FilmProps } from "./film";
 import { Quiet } from "./quiet";
 
+/** Sent to the window once the opening film of a page is live. What comes further down may get ready from then on. */
+export const OPENED = "monoblok:opened";
+
 interface FilmStageProps {
   children: (film: FilmProps) => ReactNode;
   /** The film in pictures. Takes over where it cannot run live, and until it does for whoever is already further down. */
@@ -62,7 +65,10 @@ export function FilmStage({ children, still, end, mirror = true }: FilmStageProp
     return () => window.removeEventListener("scroll", look);
   }, [ready, midway]);
 
-  const onReady = useCallback(() => setReady(true), []);
+  const onReady = useCallback(() => {
+    setReady(true);
+    window.dispatchEvent(new Event(OPENED));
+  }, []);
   const onLost = useCallback(() => {
     setReady(false);
     setCovered(false);

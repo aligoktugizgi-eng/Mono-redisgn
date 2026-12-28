@@ -1,12 +1,12 @@
 "use client";
 
-import { useTexture } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import type { SystemId } from "@/lib/floor-systems";
 import { gsap, ScrollTrigger, scrollMotionOk, useGSAP } from "@/lib/gsap";
 import type { Quality } from "@/lib/three-support";
 import { FilmCanvas, useFilm, type FilmProps, type ReelProps } from "../film";
+import { usePictures } from "../settle";
 import { Bench } from "./bench";
 import type { Thing } from "./world";
 
@@ -35,10 +35,10 @@ const pictures: Record<Quality, ReturnType<typeof files>> = { low: files("-sm"),
 
 function Stage({ reel, system, entered, handle, onTouch }: Omit<BenchSceneProps, keyof FilmProps> & { reel: ReelProps }) {
   const { gl, invalidate } = useThree();
-  const loaded = useTexture(pictures[reel.quality]);
+  const loaded = usePictures(pictures[reel.quality], true);
   const first = useRef(system);
   const film = useMemo(() => new Bench(gl, loaded, reel.quality, first.current), [gl, loaded, reel.quality]);
-  useFilm(film, reel);
+  useFilm(film, reel, Object.values(loaded));
 
   useEffect(() => {
     film.onTouch = onTouch;

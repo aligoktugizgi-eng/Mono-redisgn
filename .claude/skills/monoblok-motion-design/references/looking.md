@@ -37,6 +37,9 @@ something only on a computer with a graphics card:
 node .claude/skills/monoblok-motion-design/scripts/speed.mjs --serve --out .next/cache/speed     # after npm run build
 ```
 
+When something hitches, `why.mjs` in the same folder scrolls there and names the code behind every long moment, and `shaders.mjs` lists how
+long the browser builds each shader. For a comparison, run the old version on a second port and give both the same page and size.
+
 | Screen | One picture may take |
 | --- | --- |
 | 60 Hz, most phones and laptops | 16.7 ms |

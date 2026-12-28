@@ -12,6 +12,7 @@ import { ArrowIcon, MinusIcon, PlusIcon, ResetIcon } from "@/components/ui/icons
 import { Name } from "@/components/ui/name";
 import { stars, systemIds, type FloorText, type SystemId } from "@/lib/floor-systems";
 import { detectQuality, prefersReducedMotion, type Quality } from "@/lib/three-support";
+import { OPENED } from "../film-stage";
 import { useConnector } from "./connector";
 import { fetchOpening } from "./fetch-opening";
 import { Sample } from "./sample";
@@ -51,11 +52,16 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
   const [{ system, row, picks }, setShown] = useState({ system: "coating" as SystemId, row: stars.coating, picks: 0 });
   const { frame, line, onOutline } = useConnector(row, calm);
 
-  // Load shortly before the section is reached. Start the entrance once it is in view.
+  // Load shortly before the section is reached, or on a fast device while the visitor still looks at the opening film.
+  // Start the entrance once it is in view.
   useEffect(() => {
     const element = surface.current;
     if (!element) return;
+    let quiet = 0;
+    let started = false;
     const load = () => {
+      if (started) return;
+      started = true;
       const found = detectQuality();
       setCalm(prefersReducedMotion());
       setQuality(found);
@@ -65,7 +71,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
       (entries) => {
         if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
         near.disconnect();
-        // At the top of the page the hero is still loading, so wait for the first scroll.
+        // At the top of the page the opening film is still loading, so wait for it or for the first scroll.
         if (window.scrollY > 8) load();
         else window.addEventListener("scroll", load, { once: true, passive: true });
       },
@@ -81,7 +87,13 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
     );
     near.observe(element);
     inside.observe(element);
+    const early = () => {
+      if (detectQuality() === "high") quiet = window.setTimeout(load, 1500);
+    };
+    window.addEventListener(OPENED, early, { once: true });
     return () => {
+      window.removeEventListener(OPENED, early);
+      clearTimeout(quiet);
       near.disconnect();
       inside.disconnect();
       window.removeEventListener("scroll", load);
