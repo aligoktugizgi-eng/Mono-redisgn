@@ -1,6 +1,6 @@
 /**
  * Draws the film of the floor. Needs `npm ci` here and in lab/, a graphics card for the full quality, and FFmpeg.
- *   node render.mjs look [seconds …]           pictures of single moments, side by side
+ *   node render.mjs look [seconds …]           pictures of single moments, side by side (SIZE, EXPOSURES, ACROSS, NAME; PART=left,top,width looks closer)
  *   node render.mjs draft                      the whole film, small and rough
  *   node render.mjs film [1920x1080] [from] [to]   one part in full quality
  */
@@ -50,6 +50,7 @@ if (task === "look") {
   const exposures = Number(process.env.EXPOSURES ?? 1);
   const moments = rest.length ? rest.map(Number) : Array.from({ length: 24 }, (_, i) => i * 1.1 + 0.4);
   const { page, width, height } = await open(size);
+  if (process.env.PART) await page.evaluate((part) => window.magnify(...part), process.env.PART.split(",").map(Number));
   const tiles = [];
   take = async (pixels) => tiles.push(await sharp(pixels, { raw: { width, height, channels: 4 } }).flip().removeAlpha().png().toBuffer());
   for (const seconds of moments) await page.evaluate(([at, exposures]) => window.shoot(at, 60, exposures), [seconds, exposures]);
@@ -57,7 +58,7 @@ if (task === "look") {
   await sharp({ create: { width: across * (width + 4), height: Math.ceil(tiles.length / across) * (height + 4), channels: 3, background: "#404040" } })
     .composite(tiles.map((input, i) => ({ input, left: (i % across) * (width + 4), top: Math.floor(i / across) * (height + 4) })))
     .png()
-    .toFile(join(out, "look.png"));
+    .toFile(join(out, `${process.env.NAME ?? "look"}.png`));
 }
 if (task === "draft") await shoot(await open(process.env.SIZE ?? "480x270"), { from: 0, to: 26, rate: 12, exposures: 1, file: "draft.mkv" });
 if (task === "film") {

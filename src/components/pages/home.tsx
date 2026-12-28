@@ -7,6 +7,7 @@ import { FloorSection } from "@/components/sections/floor-section";
 import { PartnerWall } from "@/components/sections/partner-wall";
 import { ProjectStrip } from "@/components/sections/project-strip";
 import { HeroStage } from "@/components/three/hero/hero-stage";
+import { Statement } from "@/components/three/marking/statement";
 import { ButtonLink } from "@/components/ui/button";
 import { Figure } from "@/components/ui/card";
 import { Section } from "@/components/ui/section";
@@ -47,10 +48,12 @@ export function HomePage({ locale }: { locale: Locale }) {
           </dl>
         </Reveal>
       </Section>
-      <Section aria-labelledby="engineering">
-        <h2 id="engineering" data-words className="max-w-6xl text-h1">
-          {engineering.title}
-        </h2>
+      <Section aria-labelledby="engineering" className="relative isolate">
+        <Statement>
+          <h2 id="engineering" data-words className="max-w-6xl text-h1">
+            {engineering.title}
+          </h2>
+        </Statement>
         <Reveal className="mt-10 lg:mt-14">
           <p data-reveal className="max-w-2xl text-lead text-muted">
             {engineering.text}

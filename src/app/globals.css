@@ -382,6 +382,25 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
   display: none;
 }
 
+/* A statement painted on a floor. The picture of the floor lies under its whole section, and the heading gives way to the painted words. */
+.statement > canvas {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: -1;
+  width: 100%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 900ms ease;
+}
+.statement[data-live] > canvas {
+  opacity: 1;
+}
+.statement[data-live] > [data-words] {
+  color: transparent;
+  transition: color 0s 900ms;
+}
+
 /* A building cut open on the home page: halls as high as the window, and between them the edges of the floors.
    Live, the canvas stands still in the window and draws both behind the words, see components/three/cutaway. It
    reaches one window beyond the building either way, so that it already stands still when the first edge comes up. */
