@@ -1,10 +1,10 @@
 /** Browser side of render-stills.mjs: draws the hall without the page around it. */
-import { CustomToneMapping, Points, RepeatWrapping, SRGBColorSpace, TextureLoader, WebGLRenderer } from "three";
+import { CustomToneMapping, ImageBitmapLoader, Points, RepeatWrapping, SRGBColorSpace, Texture, WebGLRenderer } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { Dock } from "@/components/three/hero/dock";
 import { applyFraming, framings } from "@/components/three/hero/framing";
-import { exposure, Hall } from "@/components/three/hero/hall";
+import { exposure, Hall, shapeOf } from "@/components/three/hero/hall";
 import { Upkeep } from "@/components/three/hero/upkeep";
 
 const gl = new WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
@@ -36,24 +36,34 @@ class Comparison extends Upkeep {
   }
 }
 
-const [model, ground] = await Promise.all([
+const pictures = new ImageBitmapLoader().setOptions({ premultiplyAlpha: "none", colorSpaceConversion: "none" });
+/** Unpacked as in settle.ts. */
+async function picture(url: string) {
+  const texture = new Texture(await pictures.loadAsync(url));
+  texture.flipY = false;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+const [model, ground, sheet] = await Promise.all([
   new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/models/aisle.glb"),
-  new TextureLoader().loadAsync("/textures/hall-ground.webp"),
+  picture("/textures/hall-ground.webp"),
+  picture("/textures/aisle.webp"),
 ]);
 // As in hall-scene.tsx.
 ground.wrapS = ground.wrapT = RepeatWrapping;
 ground.colorSpace = SRGBColorSpace;
-ground.anisotropy = 8;
+const stock = { shape: shapeOf(model.scene), sheet, ground };
 const films = {
-  aisle: () => new Hall(gl, model.scene, ground, "high"),
-  dock: () => new Dock(gl, model.scene, ground, "high"),
-  levelling: () => new Upkeep(gl, model.scene, ground, "high", "levelling"),
-  testing: () => new Upkeep(gl, model.scene, ground, "high", "testing"),
-  maintenance: () => new Upkeep(gl, model.scene, ground, "high", "maintenance"),
+  aisle: () => new Hall(gl, stock, "high"),
+  dock: () => new Dock(gl, stock, "high"),
+  levelling: () => new Upkeep(gl, stock, "high", "levelling"),
+  testing: () => new Upkeep(gl, stock, "high", "testing"),
+  maintenance: () => new Upkeep(gl, stock, "high", "maintenance"),
 };
 
 function compare(service: "levelling" | "maintenance", before: boolean) {
-  const film = new Comparison(gl, model.scene, ground, "high", service);
+  const film = new Comparison(gl, stock, "high", service);
   film.before = before;
   film.sweepDust();
   film.resize(false, innerWidth, innerHeight, devicePixelRatio);

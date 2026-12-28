@@ -2,14 +2,17 @@ import {
   Color,
   Group,
   HalfFloatType,
+  InstancedMesh,
   LinearMipmapLinearFilter,
   MathUtils,
+  Matrix4,
   Mesh,
   PerspectiveCamera,
   PlaneGeometry,
   Points,
   Scene,
   WebGLRenderTarget,
+  type BufferGeometry,
   type Object3D,
   type ShaderMaterial,
   type WebGLRenderer,
@@ -20,11 +23,11 @@ import type { Film } from "../film";
 import { compilePass, Lens, paint, type Optics } from "../lens";
 import { applyFraming, cameraHome, framings } from "./framing";
 import {
-  createBakedMaterial,
   createDust,
   createFloorMaterial,
   createHallUniforms,
   createLightMaterial,
+  createRackMaterial,
   createSmear,
   dock,
   door,
@@ -45,6 +48,39 @@ export const exposure = 2 ** 0.7;
 
 /** Stiffness of the camera, per kind of move. Lower is slower and heavier. */
 const paces = { intro: 0.75, pointer: 2.2, scroll: 8 };
+
+/** One stretch of racking, four bays long, in metres. It stands again and again down the aisle, from here on. */
+const stretch = { start: 1.5, length: 11.2 };
+
+/** What the hall is made of: the shape of one stretch, the sheet with its baked light, and the concrete of the floor. */
+export interface Stock {
+  shape: BufferGeometry;
+  sheet: Texture;
+  ground: Texture;
+}
+
+/** The racking is the only thing in its file. */
+export function shapeOf(model: Object3D) {
+  let found: Mesh | undefined;
+  model.traverse((object) => {
+    if (object instanceof Mesh) found = object;
+  });
+  if (!found) throw new Error("The model of the aisle is empty.");
+  return found.geometry;
+}
+
+/** Racks on both sides. The left one is the mirror image, half a stretch further on, so that nothing faces its twin. */
+function rackUp({ shape, sheet }: Stock, shared: ReturnType<typeof createHallUniforms>, defines: Defines) {
+  const times = defines.DOCK ? 2 : 7;
+  const racks = new InstancedMesh(shape, createRackMaterial(shared, sheet, defines), times * 2);
+  for (let i = 0; i < times; i++) {
+    const z = stretch.start - i * stretch.length;
+    racks.setMatrixAt(i * 2, new Matrix4().makeTranslation(0, 0, z));
+    racks.setMatrixAt(i * 2 + 1, new Matrix4().makeScale(-1, 1, 1).setPosition(0, 0, z + stretch.length / 2));
+  }
+  racks.frustumCulled = false;
+  return racks;
+}
 
 /** Where scrolling ends: height above the floor, metres travelled, how far the camera looks down, and what is sharp. */
 const floorShot = { y: 0.58, travel: 4.2, tilt: 0.74, focus: 1.2 };
@@ -77,7 +113,7 @@ export class Hall implements Film {
   readonly optics: Optics = { distance: 9, aperture: 0 };
   readonly shared = createHallUniforms();
   protected readonly scene = new Scene();
-  private readonly racks: Object3D;
+  private readonly racks: InstancedMesh<BufferGeometry, ShaderMaterial>;
   /** Everything but the racks that the floor mirrors. */
   protected readonly walls = new Group();
   private readonly lights = new Group();
@@ -99,8 +135,7 @@ export class Hall implements Film {
 
   constructor(
     private readonly gl: WebGLRenderer,
-    model: Object3D,
-    ground: Texture,
+    stock: Stock,
     quality: Quality,
     /** DOCK: the hall ends at the dock door, see dock.ts. UPKEEP: its floor is being worked on, see upkeep.ts. */
     defines: Defines = {},
@@ -110,11 +145,7 @@ export class Hall implements Film {
     const atDock = Boolean(defines.DOCK);
     this.lens = new Lens(gl, { page: new Color(PAGE), taps: this.set.taps, reach: this.set.reach, fall: [0.62, 1.5] });
 
-    const baked = createBakedMaterial(shared, defines);
-    this.racks = model.clone();
-    this.racks.traverse((object) => {
-      if (object instanceof Mesh) object.material = baked;
-    });
+    this.racks = rackUp(stock, shared, defines);
 
     const strip = new PlaneGeometry(lamps.width, lamps.length).rotateX(Math.PI / 2);
     const lamp = createLightMaterial(shared, lamps.light, true, defines);
@@ -137,10 +168,15 @@ export class Hall implements Film {
       wall.position.set(side * 2.62, 9, (25 - end) / 2);
       this.walls.add(wall);
     }
+    if (!atDock) {
+      const far = new Mesh(new PlaneGeometry(5.3, 15), dark);
+      far.position.set(0, 7.5, -door.distance - 0.02);
+      this.walls.add(far);
+    }
 
     this.floor = new Mesh(
       new PlaneGeometry(atDock ? 24 : 9, 90).rotateX(-Math.PI / 2).translate(0, 0, -38),
-      createFloorMaterial(shared, this.smeared.texture, ground, defines),
+      createFloorMaterial(shared, this.smeared.texture, stock.ground, defines),
     );
     const { geometry, material } = createDust(shared, this.set.dust, defines);
     this.dust = new Points(geometry, material);
@@ -247,9 +283,10 @@ export class Hall implements Film {
     this.scene.traverse((object) => {
       if (!(object instanceof Mesh || object instanceof Points)) return;
       materials.add(object.material);
-      // The model is shared with the next hall, should the visitor come back.
-      if (!this.racks.getObjectById(object.id)) object.geometry.dispose();
+      // The racking is shared with the next hall, should the visitor come back.
+      if (object !== this.racks) object.geometry.dispose();
     });
+    this.racks.dispose();
     for (const material of materials) material.dispose();
   }
 }

@@ -1,7 +1,7 @@
 # 3D
 
-Contents: the frame around a scene, light, materials, the lens, camera, the floor viewer, layers that part, physics, phones,
-loading, when to add a tool.
+Contents: the frame around a scene, light, baked halls, materials, the lens, camera, the floor viewer, layers that part, physics,
+phones, loading, when to add a tool.
 
 ## The frame around a scene
 
@@ -31,6 +31,27 @@ shader (`floor/studio.ts`): rectangles in space instead of an environment map.
 - The lights turn with the camera, as around a turntable, so no view falls dark.
 - `assets/floor/reference.py` renders the same studio with a path tracer. Compare against it before changing any strength.
 - Work in linear light, let lamps be far brighter than white, and let the lens roll them off.
+
+## Baked halls
+
+A room full of goods needs light that bounces between hundreds of things, which no phone can work out live. The hall on the homepage
+is built in Blender from real parts, and its light is traced once (`assets/hero`, start with the README there).
+
+- **Model the real thing, then flatten it.** Every carton, sack and post exists in full detail for the light. The web gets a few flat
+  patches per part that carry the finished picture, cut out along the outline (`alphaToCoverage` keeps those edges smooth).
+- **Bake from where the visitor stands.** Shine depends on the eye, so each bay is baked from a few steps before it. This only works
+  where the camera keeps to a path. A thing that visitors turn needs live light, like the floor viewer.
+- **Finer near, coarser far.** Points on the sheet go where the camera comes close. Backs and undersides get few or none.
+- **Repeat without being caught.** One stretch of 11.2 m, mirrored for the other side and moved on by half, so twins never face
+  each other.
+- **Keep what moves live.** Lamps, haze, dust, the laser and everything the floor mirrors are worked out per picture. For the floor, the
+  same patches are drawn once more upside down and then smeared, more so with distance.
+- **Dark tones need steps.** Store the cube root of the light. Stored plainly, shadows break into bands.
+- **No brand names.** Labels show bars, arrows and grey lines instead of words.
+- Free sources that hold up in a close-up: Poly Haven and ambientCG, both CC0. Give their models our own skins, so that no
+  recognisable product stands in the hall.
+- **Mirrors show a real room.** The floors in the viewer mirror `assets/hall`, a rendered hall, and not only drawn lamps. A shape
+  that visitors recognise in a reflection does more for gloss than any roughness value.
 
 ## Materials
 

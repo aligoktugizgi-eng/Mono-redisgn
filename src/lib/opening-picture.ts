@@ -33,7 +33,9 @@ export const openingPicture = (name: OpeningPicture) =>
 /** A photograph from /photos at the top of a page. An upright screen shows a slice of it, so it loads more than its own width. */
 export function openingPhoto(name: string): Framing {
   const crop = (sizes: string) => getImageProps({ alt: "", sizes, priority: true, src: `/photos/${name}.webp`, width: 2508, height: 1412 }).props;
-  return { wide: crop("100vw"), tall: crop("220vw") };
+  // An upright crop shows less than half of the picture's width. Phones take two points per pixel of it, which their eyes cannot tell from
+  // three and which arrives a third sooner.
+  return { wide: crop("100vw"), tall: crop("(max-width: 30rem) 150vw, 220vw") };
 }
 
 /** The pictures that follow it in a film, counted from 1. In the film of all systems, these are the ones their pages open with. */

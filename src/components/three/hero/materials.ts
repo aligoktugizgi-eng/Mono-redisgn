@@ -36,7 +36,7 @@ export const createHallUniforms = () => ({
   uAir: { value: new Vector2(0.00017, 0.0065) },
   uLampLight: { value: lamps.light },
   /** Haze scatters the cool part of the light more, so distance turns to navy. */
-  uHaze: { value: new Color(0.8, 0.95, 1.2) },
+  uHaze: { value: new Color(0.88, 0.97, 1.1) },
   /** 1 while the mirror image for the floor is drawn. */
   uMirrored: { value: 0 },
   uTime: { value: 0 },
@@ -184,108 +184,59 @@ const strokes = /* glsl */ `
   float every( float at, float step_ ) { return ( fract( at / step_ + 0.5 ) - 0.5 ) * step_; }
 `;
 
-/** The racking, in metres, as in assets/hero/scene.py: distance of the front posts, bay, level, and pallet spacing. */
-const goods = /* glsl */ `
-  float chance( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
-  ${strokes}
+/** The light that the brightest point of the baked sheet stands for, as in assets/hero/sheet.py. */
+const MOST = 3;
 
-  /** What the bake is too coarse for: cartons, stretch film, punched posts, labels. Lightens or darkens it. */
-  float detail( vec3 world, vec3 normal ) {
-    float side = abs( world.x );
-    float along = 1.5 - world.z;
-    float bay = floor( along / 2.8 );
-    float level = floor( world.y / 1.75 );
-    float place = floor( ( along - bay * 2.8 - 0.05 ) / 0.9 );
-    bool facing = abs( normal.x ) > 0.7;
-    vec2 pixel = max( vec2( facing ? fwidth( along ) : fwidth( side ), fwidth( world.y ) ), 1e-4 );
-
-    // Posts. The front ones have two rows of slots for hooking in the beams.
-    float post = abs( every( along, 2.8 ) );
-    if ( post < 0.05 ) {
-      if ( ! facing || side > 1.312 ) return 1.0;
-      return 1.0 - 0.75 * line( post - 0.02, 0.013, pixel.x ) * line( every( world.y, 0.05 ), 0.024, pixel.y );
-    }
-    float above = world.y - level * 1.75;
-    // Beams: a step in the profile and a location label under each pallet.
-    if ( side < 1.36 ) {
-      if ( ! facing || above > 0.13 ) return 1.0;
-      float across = along - bay * 2.8 - 0.5 - place * 0.9;
-      float label = line( across, 0.13, pixel.x ) * line( above - 0.055, 0.05, pixel.y );
-      float print = 0.45 * line( every( across, 0.012 ), 0.005, pixel.x ) * line( above - 0.06, 0.03, pixel.y );
-      return ( 1.0 - 0.3 * line( above - 0.083, 0.012, pixel.y ) ) * mix( 1.0, 2.6 * ( 1.0 - print ), label );
-    }
-    if ( above < 0.243 || abs( normal.y ) > 0.7 || side > 2.45 ) return 1.0;
-
-    vec3 id = vec3( bay * 3.0 + place, level, world.x > 0.0 ? 1.0 : 2.0 );
-    float kind = chance( id );
-    vec2 at = vec2( facing ? along - bay * 2.8 - 0.11 - place * 0.9 : side - 1.4, above - 0.24 );
-    if ( kind < 0.62 ) {
-      // Cartons, two or three abreast, each with its own shade and a strip of tape.
-      vec2 size = vec2( facing ? ( kind < 0.3 ? 0.39 : 0.26 ) : 0.333, mix( 0.24, 0.38, fract( kind * 17.0 ) ) );
-      vec2 box = floor( at / size );
-      vec2 d = at - ( box + 0.5 ) * size;
-      float shade = 0.86 + 0.26 * chance( vec3( box, kind * 91.0 ) );
-      float seam = max( line( abs( d.x ) - size.x * 0.5, 0.012, pixel.x ), line( abs( d.y ) - size.y * 0.5, 0.012, pixel.y ) );
-      float tape = line( d.y, 0.05, pixel.y ) * 0.14 * step( 0.5, fract( kind * 7.0 ) );
-      float note = step( 0.8, chance( vec3( box + 3.7, kind * 37.0 ) ) ) * line( d.x - size.x * 0.22, 0.09, pixel.x ) * line( d.y + size.y * 0.2, 0.06, pixel.y );
-      return shade * ( 1.0 - 0.62 * seam ) * ( 1.0 + tape ) * ( 1.0 + note * 1.3 );
-    }
-    if ( kind < 0.9 ) {
-      // Stretch film: taut bands that catch the light at different angles.
-      float band = above * 21.0 + at.x * ( fract( kind * 13.0 ) - 0.5 ) * 14.0;
-      float fine = above * 83.0 + at.x * ( fract( kind * 29.0 ) - 0.5 ) * 30.0;
-      float wide = chance( vec3( floor( band ), id.xy ) );
-      wide = mix( wide, chance( vec3( floor( band ) + 1.0, id.xy ) ), smoothstep( 0.0, 1.0, fract( band ) ) );
-      float thin = chance( vec3( floor( fine ), id.yx ) );
-      thin = mix( thin, chance( vec3( floor( fine ) + 1.0, id.yx ) ), smoothstep( 0.0, 1.0, fract( fine ) ) );
-      float seen = smoothstep( 0.03, 0.008, pixel.y );
-      return 0.8 + 0.3 * wide * wide + ( thin * thin * thin * 0.8 - 0.1 ) * seen;
-    }
-    return 1.0;
-  }
-`;
-
-/** Light is baked into the vertices, so the racking costs one unlit draw call. */
-export function createBakedMaterial(shared: HallUniforms, defines: Defines = {}) {
+/**
+ * Racks and goods. Their light was path-traced in Blender and lies in one sheet, so all of it costs a single look into a
+ * picture. Alpha cuts out what is not flat: sacks, rolls, the openings of a pallet.
+ */
+export function createRackMaterial(shared: HallUniforms, sheet: Texture, defines: Defines = {}) {
   return new ShaderMaterial({
     side: DoubleSide,
+    alphaToCoverage: true,
     defines,
-    uniforms: { ...shared },
+    uniforms: {
+      ...shared,
+      uSheet: { value: sheet },
+      /** Strength of the baked light, and how much of their own colour the goods keep. */
+      uGoods: { value: new Vector2(0.62, 0.5) },
+    },
     vertexShader: /* glsl */ `
-      attribute vec3 color;
-      varying vec3 vLight;
+      varying vec2 vSheet;
       varying vec3 vWorld;
       void main() {
-        vLight = color;
-        vec4 world = modelMatrix * vec4( position, 1.0 );
+        vSheet = uv;
+        vec4 world = modelMatrix * instanceMatrix * vec4( position, 1.0 );
         vWorld = world.xyz;
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vLight;
+      varying vec2 vSheet;
+      uniform sampler2D uSheet;
+      uniform vec2 uGoods;
       ${hall}
-      ${goods}
       void main() {
         #ifdef DOCK
           // The racks end here. The ceiling goes on to the wall.
           if ( vWorld.z < ${(-dock.racks).toFixed(2)} && abs( vWorld.y ) < 13.0 ) discard;
         #endif
-        // Blender bakes no view flatter than 0.2. Far down the aisle the racks are seen flatter still, and shine.
-        vec3 normal = normalize( cross( dFdx( vWorld ), dFdy( vWorld ) ) );
-        float facing = abs( dot( normal, normalize( cameraPosition - vWorld ) ) );
-        float sheen = max( pow( 1.0 - facing, 5.0 ) - 0.33, 0.0 ) * ( 0.01 - vWorld.z * 0.0008 ) * step( 0.7, abs( normal.x ) );
-        // Stored as sqrt( light / 8 ) to keep precision in the dark tones.
-        vec3 light = vLight * vLight * 8.0 + vec3( 0.72, 1.05, 1.4 ) * sheen;
-        light = mix( vec3( dot( light, vec3( 0.2126, 0.7152, 0.0722 ) ) ), light, ${KEEP} ) * lit( vWorld.z );
+        vec4 seen = texture2D( uSheet, vSheet );
+        // An edge is one pixel wide, however large the sheet is shown.
+        float cover = clamp( ( seen.a - 0.5 ) / max( fwidth( seen.a ), 1e-3 ) + 0.5, 0.0, 1.0 );
+        if ( cover < ( uMirrored > 0.5 ? 0.5 : 0.05 ) ) discard;
+        // Stored as the cube root, which keeps the dark tones apart.
+        vec3 light = seen.rgb * seen.rgb * seen.rgb * ${MOST.toFixed(1)} * uGoods.x;
+        light = mix( vec3( dot( light, vec3( 0.2126, 0.7152, 0.0722 ) ) ), light, uGoods.y ) * lit( vWorld.z );
         #ifdef DOCK
+          vec3 normal = normalize( cross( dFdx( vWorld ), dFdy( vWorld ) ) );
           vec3 at = upright( vWorld );
           vec3 up = vec3( normal.x, uMirrored > 0.5 ? - normal.y : normal.y, normal.z );
           vec3 from = upright( cameraPosition );
-          float steel = step( abs( vWorld.x ), 1.4 );
+          float steel = step( abs( vWorld.x ), 1.33 );
           light += daylight( at, up ) * 0.045 + shine( at, normalize( at - from ), up, mix( 0.2, 0.1, steel ) ) * mix( 0.2, 0.7, steel );
         #endif
-        if ( uMirrored < 0.5 ) light *= detail( vWorld, normal );
-        gl_FragColor = vec4( air( light + laserLight( vWorld ) * 0.6, vWorld ), 1.0 );
+        gl_FragColor = vec4( air( light + laserLight( vWorld ) * 0.6, vWorld ), cover );
         ${finish}
       }`,
   });
@@ -334,7 +285,7 @@ export function createFloorMaterial(shared: HallUniforms, mirror: Texture, groun
       uMirror: { value: mirror },
       uGround: { value: ground },
       uResolution: { value: new Vector2(1, 1) },
-      uBase: { value: new Color(0.0045, 0.0051, 0.0063) },
+      uBase: { value: new Color(0.0047, 0.0051, 0.0057) },
       /** Distance of the first lamp, step to the next, half width, half length. */
       uLamps: { value: new Vector4(lamps.first, lamps.gap, lamps.width / 2, lamps.length / 2) },
       /** Distance, height, half width. */

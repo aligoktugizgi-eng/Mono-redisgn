@@ -1,63 +1,152 @@
-import bpy, sys, numpy as np, math, json, time
-src=open('scene.py').read().split("r=sc.render;")[0]
-sys.argv=['x','16','9','1','-0.2','x','22','0']
-exec(src)
-SPP=int(__import__('os').environ.get('SPP','192'))
-mats=['steel','beam','l0','l1','l2','l3','wood','wall']
-boxes=[]
-for o in list(sc.objects):
-    if o.type!='MESH': continue
-    m=o.data.materials[0].name
-    if m in('floor','light','door'): continue
-    if m=='wall' and o.scale.x<1: continue   # side walls stay as plain occluders
-    boxes.append((np.array(o.location),np.array(o.scale),mats.index(m))); bpy.data.objects.remove(o)
-V=[];F=[];M=[];N0=[];FID=[]
-nv=0
-for bi,(c,s,m) in enumerate(boxes):
-    near=c[1]<9; far=c[1]>26
-    for ax in range(3):
-        for sg in(-1,1):
-            u,v=[a for a in range(3) if a!=ax]
-            if m==7: st=.7 if sg*1 and ax!=1 else 1.5
-            elif m in(2,3,4,5): st=.34 if near else (.6 if not far else 1.3)
-            elif m==6: st=.6 if near else 1.3
-            else: st=.6 if near else (1.0 if not far else 1.9)
-            if m==7 and not((ax==2 and sg<0 and c[2]>10) or (ax==1 and sg<0)): st=60
-            nu=max(1,math.ceil(s[u]/st)); nw=max(1,math.ceil(s[v]/st))
-            if m==7 and st<60:
-                nu=min(nu,64); nw=min(nw,90)
-            # visibility from the aisle: camera and its mirror image
-            side=np.sign(c[0]) if abs(c[0])>.3 else 0
-            keep=True
-            if ax==1 and sg>0: keep=False
-            if ax==0 and side and sg==side: keep=False
-            if ax==2 and sg>0 and c[2]+s[2]/2>1.9: keep=False
-            if ax==2 and sg<0 and c[2]-s[2]/2<.15: keep=False
-            if m==7 and st==60: keep=False
-            if ax==0 and sg==-side and m==6 and far: keep=True
-            iu=np.linspace(-.5,.5,nu+1); iw=np.linspace(-.5,.5,nw+1)
-            P=np.zeros(((nu+1)*(nw+1),3)); G=np.array([(a,b) for a in iu for b in iw])
-            P[:,ax]=c[ax]+sg*s[ax]/2; P[:,u]=c[u]+G[:,0]*s[u]; P[:,v]=c[v]+G[:,1]*s[v]
-            flip=(sg>0)==(ax==1)
-            for a in range(nu):
-                for b_ in range(nw):
-                    q=[a*(nw+1)+b_,(a+1)*(nw+1)+b_,(a+1)*(nw+1)+b_+1,a*(nw+1)+b_+1]
-                    if flip: q=q[::-1]
-                    F.append([nv+i for i in q]); M.append(m); FID.append(keep)
-            V.append(P); nv+=len(P)
-V=np.concatenate(V); F=np.array(F); M=np.array(M); FID=np.array(FID)
-print('verts',len(V),'quads',len(F),'kept',FID.sum(),flush=True)
-me=bpy.data.meshes.new('bake'); me.from_pydata(V.tolist(),[],F.tolist()); 
-for n in mats: me.materials.append(bpy.data.materials[n])
-me.polygons.foreach_set('material_index',M.astype(np.int32)); me.update()
-at=me.color_attributes.new('Col','FLOAT_COLOR','CORNER'); me.color_attributes.active_color=at
-ob=bpy.data.objects.new('bake',me); sc.collection.objects.link(ob)
-bpy.context.view_layer.objects.active=ob; ob.select_set(True)
-sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.cycles.max_bounces=5; sc.cycles.use_denoising=False
-bk=sc.render.bake; bk.target='VERTEX_COLORS'; bk.view_from='ACTIVE_CAMERA'
-t=time.time(); bpy.ops.object.bake(type='COMBINED'); print('bake',time.time()-t,flush=True)
-C=np.empty(len(me.loops)*4,np.float32); me.color_attributes['Col'].data.foreach_get('color',C); C=C.reshape(-1,4)[:,:3]
-L=np.empty(len(me.loops),np.int32); me.loops.foreach_get('vertex_index',L)
-S=np.zeros((len(V),3)); K=np.zeros(len(V)); np.add.at(S,L,C); np.add.at(K,L,1); S/=np.maximum(K,1)[:,None]
-np.savez('baked.npz',V=V.astype(np.float32),F=F,M=M,K=FID,C=S.astype(np.float32))
-print('pct',np.percentile(S.max(1),[50,90,99,99.9,100]))
+"""
+Bakes the path-traced aisle into one picture sheet and writes the flat patches that show it on the web.
+
+    python bake.py out-folder 3072 16      # folder, size of the sheet, samples (each point of the sheet gets four times as many)
+"""
+import json
+import math
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import bpy
+import addon_utils
+import numpy as np
+from mathutils import Matrix
+
+import parts
+import scene as stage
+from parts import BAY, BAYS, LEVEL, LEVELS, LONG
+
+GAP = 3  # points left free between two pieces of the sheet
+
+
+def pack(patches, size, density):
+    """Lays all patches on the sheet, highest first, each as low as it goes. Returns None if they do not fit."""
+    boxes = []
+    for i, p in enumerate(patches):
+        w = max(3, math.ceil(p["size"][0] * p["fine"][0] * density)); h = max(3, math.ceil(p["size"][1] * p["fine"][1] * density))
+        turned = h > w
+        boxes.append((min(w, h), max(w, h), i, turned))
+    boxes.sort(reverse=True)
+    line = [(0, 0, size)]  # the skyline: from x, at height y, this wide
+    places = [None] * len(patches)
+    for high, wide, i, turned in boxes:
+        w, h = wide + GAP, high + GAP; best = None
+        for k in range(len(line)):
+            x = line[k][0]
+            if x + w > size: break
+            y, left, j = 0, w, k
+            while left > 0:
+                y = max(y, line[j][1]); left -= line[j][2]; j += 1
+            if y + h > size: continue
+            if best is None or (y, x) < best[:2]: best = (y, x, k)
+        if best is None: return None
+        y, x, k = best; places[i] = (x, y, wide, high, turned)
+        new = [(x, y + h, w)]; end = x + w; rest = []
+        for a, b, c in line[k:]:
+            if a + c <= end: continue
+            rest.append((max(a, end), b, a + c - max(a, end)))
+        line = line[:k] + new + rest
+        flat = [line[0]]
+        for a, b, c in line[1:]:
+            if flat[-1][1] == b: flat[-1] = (flat[-1][0], b, flat[-1][2] + c)
+            else: flat.append((a, b, c))
+        line = flat
+    return places
+
+
+def fit(patches, size):
+    low, high = 40.0, 1600.0
+    for _ in range(11):
+        middle = (low + high) / 2
+        if pack(patches, size, middle): low = middle
+        else: high = middle
+    return low, pack(patches, size, low)
+
+
+def corners(patch, place, size):
+    """Points, picture coordinates and quads of one patch."""
+    points = patch["points"]; rows, columns = points.shape[:2]; x, y, wide, high, turned = place
+    u, v = np.meshgrid(np.linspace(0, 1, columns), np.linspace(0, 1, rows))
+    if turned: across, up = v, 1 - u
+    else: across, up = u, v
+    uv = np.stack([(x + across * wide) / size, (y + up * high) / size], -1)
+    quads = [(r * columns + c, r * columns + c + 1, (r + 1) * columns + c + 1, (r + 1) * columns + c) for r in range(rows - 1) for c in range(columns - 1)]
+    return points.reshape(-1, 3), uv.reshape(-1, 2), quads
+
+
+def build(name, chosen, patches, places, size, material):
+    v, uv, faces = [], [], []; count = 0
+    for i in chosen:
+        p, t, q = corners(patches[i], places[i], size); v.append(p); uv += [t[k] for f in q for k in f]; faces += [tuple(k + count for k in f) for f in q]; count += len(p)
+    mesh = bpy.data.meshes.new(name); mesh.from_pydata(np.concatenate(v).tolist(), [], faces)
+    layer = mesh.uv_layers.new(name="UVMap"); layer.data.foreach_set("uv", np.asarray(uv, np.float32).ravel())
+    mesh.materials.append(material); mesh.update()
+    return stage.put(name, mesh, Matrix.Translation((0, stage.START, 0)))
+
+
+def main():
+    out, size, samples = Path(sys.argv[1]).resolve(), int(sys.argv[2]), int(sys.argv[3]); out.mkdir(exist_ok=True, parents=True); began = time.time()
+    stage.fresh(); made, skins = stage.aisle(); mesh = made.m.build("aisle", skins); patches = made.p.all
+    density, places = fit(patches, size); used = sum(p[2] * p[3] for p in places) / size ** 2
+    print(f"{len(patches)} patches, {density:.0f} points per metre, {used:.0%} of the sheet used", flush=True)
+    film = made.f.build("film", skins); stage.hall(mesh, film, skins, 2, 3, (stage.START - 22, stage.START + LONG + 22)); scene = stage.engine(samples, False); scene.cycles.use_adaptive_sampling = False
+    fine = size * 2; count = fine * fine * 4
+    material = bpy.data.materials.new("sheet"); material.use_nodes = True; node = material.node_tree.nodes.new("ShaderNodeTexImage"); material.node_tree.nodes.active = node
+
+    def sheet(name):
+        """An empty sheet. What stays below 0 has never been hit."""
+        made = bpy.data.images.new(name, fine, fine, alpha=True, float_buffer=True); made.colorspace_settings.name = "Linear Rec.709"
+        made.pixels.foreach_set(np.full(count, -1, np.float32)); made.update(); node.image = made
+        return made
+
+    def read(made):
+        data = np.empty(count, np.float32); made.pixels.foreach_get(data); bpy.data.images.remove(made)
+        return data.reshape(fine, fine, 4)[:, :, :3]
+
+    goods = sheet("goods")
+
+    # Shine depends on where the eye is. Low goods are seen from a few steps away, high ones only from further off.
+    groups = {}
+    for i, p in enumerate(patches):
+        middle = p["points"].reshape(-1, 3).mean(0); level = min(int(middle[2] / LEVEL + 0.02), LEVELS); bay = min(max(int(middle[1] / BAY), 0), BAYS - 1)
+        if p["kind"] == "back": key = ("back", bay // 2)
+        elif level >= 3: key = ("far", 0)
+        else: key = ("near" if level < 2 else "mid", bay)
+        groups.setdefault(key, []).append(i)
+    source = bpy.data.objects["right0"]; behind = bpy.data.objects["behind-right0"]; behind2 = bpy.data.objects["behind-right-1"]
+    eye = stage.camera(0, 0, 1.25); bake = scene.render.bake; bake.view_from = "ACTIVE_CAMERA"; bake.target = "IMAGE_TEXTURES"
+
+    def expose(sources, what, only=lambda i: True, room=(0.05, 0.17)):
+        for (kind, bay), chosen in sorted(groups.items()):
+            chosen = [i for i in chosen if only(i)]
+            if not chosen: continue
+            away = {"near": 3.6, "mid": 8.5, "far": 21, "back": 5}[kind]; middle = stage.START + (LONG / 2 if kind == "far" else (bay + 0.5) * BAY * (2 if kind == "back" else 1))
+            eye.location = (0, middle - away, 1.25); bpy.context.view_layer.update()
+            proxy = build(f"{kind}{bay}", chosen, patches, places, size, material)
+            for o in bpy.context.scene.objects: o.select_set(False)
+            for o in ([behind, behind2] if kind == "back" else sources) + [proxy]: o.select_set(True)
+            bpy.context.view_layer.objects.active = proxy
+            bpy.ops.object.bake(type=what, use_selected_to_active=True, cage_extrusion=0.0 if kind == "back" else room[0], max_ray_distance=1.4 if kind == "back" else room[1], margin=0, use_clear=False)
+            bpy.data.objects.remove(proxy); print(what, kind, bay, len(chosen), f"{time.time() - began:.0f} s", flush=True)
+
+    wrapped = lambda i: patches[i].get("film", False)
+    expose([source], "COMBINED"); data = read(goods)
+    # Light does not pass see-through surfaces here. So the film is baked by itself, and once more for what it lets through.
+    skin = bpy.data.objects["film-right0"]; shine = sheet("shine"); expose([skin], "COMBINED", wrapped); shine = read(shine)
+    through = sheet("through"); film.materials.clear(); film.materials.append(skins["through"]); scene.cycles.samples = 1; expose([skin], "EMIT", wrapped); through = read(through)
+    over = shine[:, :, :1] > -0.5; under = data[:, :, :1] > -0.5
+    data = np.where(over, np.where(under, data, 0) * through.clip(0, 1) + shine, data); hit = (over | under)[:, :, 0]
+    np.save(out / "hit.npy", hit); np.save(out / "raw.npy", data.astype(np.float16)); print("saved", f"{time.time() - began:.0f} s", flush=True)
+    v, uv, faces = [], [], []; count = 0
+    for p, place in zip(patches, places):
+        a, b, q = corners(p, place, size); v.append(a); uv.append(b); faces += [[k + count for k in f] for f in q]; count += len(a)
+    np.savez(out / "patches.npz", v=np.concatenate(v), uv=np.concatenate(uv), quads=np.array(faces), density=density)
+    json.dump([{"kind": p["kind"], "place": list(map(int, place[:4])), "turned": bool(place[4]), "film": p.get("film", False)} for p, place in zip(patches, places)], open(out / "places.json", "w"))
+    print(f"done in {time.time() - began:.0f} s")
+
+
+main()

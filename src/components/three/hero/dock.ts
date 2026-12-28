@@ -1,7 +1,7 @@
-import { CylinderGeometry, MathUtils, Mesh, PlaneGeometry, type Object3D, type Texture, type WebGLRenderer } from "three";
+import { CylinderGeometry, MathUtils, Mesh, PlaneGeometry, type WebGLRenderer } from "three";
 import type { Quality } from "@/lib/three-support";
 import { cameraHome } from "./framing";
-import { Hall } from "./hall";
+import { Hall, type Stock } from "./hall";
 import { createBollardMaterial, createGateMaterial, dock } from "./materials";
 
 /** Metres in front of the door: at first, after the walk in, and how much closer scrolling comes. */
@@ -24,8 +24,8 @@ function motor(at: number, ramp = 0.14) {
 export class Dock extends Hall {
   override readonly weight = 1.2;
 
-  constructor(gl: WebGLRenderer, model: Object3D, ground: Texture, quality: Quality) {
-    super(gl, model, ground, quality, { DOCK: 1, LAMPS: dock.lamps });
+  constructor(gl: WebGLRenderer, stock: Stock, quality: Quality) {
+    super(gl, stock, quality, { DOCK: 1, LAMPS: dock.lamps });
     const gate = new Mesh(new PlaneGeometry(24, 14.7), createGateMaterial(this.shared));
     gate.position.set(0, 7.35, -dock.distance);
     const steel = createBollardMaterial(this.shared);

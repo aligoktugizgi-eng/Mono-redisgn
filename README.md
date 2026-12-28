@@ -176,8 +176,11 @@ exactly on top (`studio.ts`), so they stay sharp at any size. The stone in the c
 
 ## 3D hero
 
-`HeroStage` draws over the still picture in `public/images`, and only after the page has loaded. A levelling laser runs
-down the aisle and the lamps rise behind it. Scrolling then takes the camera down to the floor, into the next section.
+`HeroStage` draws over the still picture in `public/images`, and only after the page has loaded. The racks and everything on
+them are a real scene in Blender, down to pallets, stretch film and labels. Its light is traced once and laid on a thousand flat
+pieces, all from one picture (`public/textures/aisle.webp`), so the hall costs a phone hardly more than a photograph.
+A levelling laser runs down the aisle and the lamps rise behind it. Scrolling then takes the camera down to the floor, into
+the next section.
 The contact page shows the same hall from its other end (`dock.ts`): the dock door rolls up, and daylight runs down the floor.
 On the pages for levelling, testing and maintenance, a laser goes down the same aisle and leaves the floor level, measured or
 renewed (`upkeep.ts`). The reflection of the lamps shows the difference.

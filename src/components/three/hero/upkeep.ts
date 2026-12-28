@@ -1,8 +1,8 @@
-import { MathUtils, type Object3D, type Texture, type WebGLRenderer } from "three";
+import { MathUtils, type WebGLRenderer } from "three";
 import type { Quality } from "@/lib/three-support";
 import type { Service } from "@/lib/routes";
 import { cameraHome } from "./framing";
-import { Hall } from "./hall";
+import { Hall, type Stock } from "./hall";
 
 /** The floor as it was: how steep its waves are, how worn it is, and whether the work leaves measuring lines on it. */
 const states: Record<Service, { waves: number; worn: number; measured: number }> = {
@@ -41,12 +41,11 @@ function bySection(time: number) {
 export class Upkeep extends Hall {
   constructor(
     gl: WebGLRenderer,
-    model: Object3D,
-    ground: Texture,
+    stock: Stock,
     quality: Quality,
     private readonly service: Service,
   ) {
-    super(gl, model, ground, quality, { UPKEEP: 1 });
+    super(gl, stock, quality, { UPKEEP: 1 });
   }
 
   /** The text stays and leaves with the page. */

@@ -149,9 +149,9 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
             {text.title}
           </h2>
           <div className="mt-3 grid *:col-start-1 *:row-start-1 lg:mt-4">
-            <p className={clsx("text-muted transition-opacity duration-500", ready && filtered && "opacity-0")}>
+            <p className={clsx("text-muted transition-opacity duration-500 lg:max-w-[18.5rem]", ready && filtered && "opacity-0")}>
               {text.text}
-              {ready && <span className="animate-focus"> {text.hint}</span>}
+              {ready && <span className="animate-focus lg:hidden"> {text.hint}</span>}
             </p>
             {ready && filtered && (
               <div className="animate-focus">
@@ -172,6 +172,18 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
           </div>
         </div>
       </Container>
+
+      {ready && (
+        // On wide screens the hint stands in the free corner, because under the text it would run over the slabs.
+        <Container
+          className={clsx(
+            "pointer-events-none absolute inset-x-0 bottom-8 hidden transition-opacity duration-500 lg:block",
+            filtered && "opacity-0",
+          )}
+        >
+          <p className="ms-auto max-w-[17rem] animate-focus text-muted">{text.hint}</p>
+        </Container>
+      )}
 
       <p
         ref={note}

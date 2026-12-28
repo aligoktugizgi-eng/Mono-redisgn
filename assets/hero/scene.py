@@ -1,58 +1,128 @@
-import bpy, sys, random, math
-W,H,S,shift,out = int(sys.argv[1]),int(sys.argv[2]),int(sys.argv[3]),float(sys.argv[4]),sys.argv[5]
-lens=float(sys.argv[6]); shy=float(sys.argv[7])
-random.seed(7)
-bpy.ops.wm.read_factory_settings(use_empty=True)
-sc=bpy.context.scene
-def mat(n,c,r,m=0.0,e=None,es=0):
-    M=bpy.data.materials.new(n); M.use_nodes=True; b=M.node_tree.nodes.get('Principled BSDF')
-    b.inputs['Base Color'].default_value=(*c,1); b.inputs['Roughness'].default_value=r; b.inputs['Metallic'].default_value=m
-    if e: b.inputs['Emission Color'].default_value=(*e,1); b.inputs['Emission Strength'].default_value=es
-    return M
-steel=mat('steel',(.06,.13,.27),.4,.2); beam=mat('beam',(.09,.21,.38),.4,.2)
-loads=[mat('l%d'%i,c,r) for i,(c,r) in enumerate([((.05,.085,.15),.5),((.09,.14,.22),.35),((.03,.05,.09),.6),((.2,.25,.32),.3)])]
-wood=mat('wood',(.03,.035,.045),.8)
-light=mat('light',(1,1,1),.5,0,(.62,.82,1),95)
-wall=mat('wall',(.01,.016,.028),.8)
-fl=mat('floor',(.008,.014,.026),.1); nt=fl.node_tree; b=nt.nodes['Principled BSDF']
-b.inputs['Specular IOR Level'].default_value=.75
-tc=nt.nodes.new('ShaderNodeTexCoord'); no=nt.nodes.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=.9; no.inputs['Detail'].default_value=8
-mr=nt.nodes.new('ShaderNodeMapRange'); mr.inputs['To Min'].default_value=.07; mr.inputs['To Max'].default_value=.24
-nt.links.new(tc.outputs['Object'],no.inputs['Vector']); nt.links.new(no.outputs[0],mr.inputs['Value']); nt.links.new(mr.outputs[0],b.inputs['Roughness'])
-meshes={}
-def box(x,y,z,sx,sy,sz,m):
-    k=m.name
-    if k not in meshes:
-        bpy.ops.mesh.primitive_cube_add(size=1); o=bpy.context.object; mod=o.data; mod.materials.append(m); meshes[k]=mod; bpy.data.objects.remove(o)
-    o=bpy.data.objects.new('b',meshes[k]); o.location=(x,y,z); o.scale=(sx,sy,sz); sc.collection.objects.link(o)
-box(0,45,-.05,60,130,.1,fl)
-A=1.35; D=1.1; BAY=2.8; LV=1.75; N=24; L=7
-for s in(-1,1):
-    for i in range(N+1):
-        y=i*BAY-1.5
-        for d in(0,D): box(s*(A+d),y,LV*L/2,.09,.09,LV*L,steel)
-        for k in range(int(LV*L/1.0)): box(s*(A+D/2),y,.5+k,D,.03,.03,steel)
-        if i==N: continue
-        for l in range(L):
-            z=l*LV+.12
-            if l:
-                for d in(0,D): box(s*(A+d),y+BAY/2,z-.07,.05,BAY,.12,beam)
-            for p in range(3):
-                if random.random()<.13: continue
-                yy=y+.5+p*.9; h=random.uniform(.8,1.4)
-                box(s*(A+D/2),yy,z+.06,1.05,.8,.11,wood)
-                box(s*(A+D/2+random.uniform(-.02,.03)),yy,z+.12+h/2,1.0,.78,h,random.choice(loads))
-for s in(-1,1): box(s*(A+D+.2),40,8,.1,130,18,wall)
-TOP=LV*L+1.4
-for i in range(12): box(0,i*5.6+1.2,TOP,.3,4.2,.05,light)
-box(0,N*BAY+6,8,60,.2,18,wall); box(0,40,TOP+1,60,130,.1,wall)
-# portal light at the far end
-box(0,N*BAY+5.7,2.1,1.7,.05,4.2,mat('door',(1,1,1),.5,0,(.45,.72,1),2.2))
-wd=bpy.data.worlds.new('w'); sc.world=wd; wd.use_nodes=True; wd.node_tree.nodes['Background'].inputs[0].default_value=(.01,.02,.04,1); wd.node_tree.nodes['Background'].inputs[1].default_value=.6
-cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co
-co.location=(0,-2.2,1.25); co.rotation_euler=(math.pi/2,0,0); cam.lens=lens; cam.shift_x=shift; cam.shift_y=shy
-r=sc.render; r.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=S; sc.cycles.use_denoising=True; sc.cycles.max_bounces=5
-r.use_persistent_data=True
-r.resolution_x=W; r.resolution_y=H; r.filepath=out; r.image_settings.file_format='PNG'
-sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - Medium High Contrast'; sc.view_settings.exposure=.35
-bpy.ops.render.render(write_still=True)
+"""Puts the stretch of aisle together, repeats it on both sides and lights it. `python scene.py look out.png 960 32 [x y z tilt turn]`."""
+import math
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import bpy
+import addon_utils  # only there once bpy is
+import numpy as np
+from mathutils import Matrix, Vector
+
+import kit
+import parts
+from parts import BAY, BAYS, LAMP, LEVELS, LONG
+
+START = -1.5  # where the first post stands
+
+# What stands where, bay by bay, seen from the aisle. A plus means wrapped in film.
+PLAN = [
+    [["cartons+", "sacks", "blackfilm"], ["white", "pails+", "cartons"], ["drums", "cartons+", "pallets"], ["cartons", "whitefilm", "sacks+"]],
+    [["cartons", "cartons+", "bin"], ["whitefilm", "cartons", "rolls"], ["sacks+", "white+", "cartons"], ["blackfilm", "cartons+", "pails"]],
+    [["whitefilm", "cartons", "cartons+"], ["cartons", "blackfilm", "white+"], ["bin", "cartons", "none"], ["cartons+", "sacks+", "cartons"]],
+    [["cartons", "white+", "cartons+"], ["bin", "cartons+", "cartons"], ["blackfilm", "cartons", "whitefilm"], ["cartons", "none", "cartons+"]],
+    [["cartons+", "cartons", "whitefilm"], ["cartons", "white", "blackfilm"], ["cartons+", "bin", "cartons"], ["whitefilm", "cartons", "cartons+"]],
+    [["cartons", "blackfilm", "cartons+"], ["white+", "cartons", "none"], ["cartons", "whitefilm", "cartons+"], ["bin", "cartons+", "cartons"]],
+    [["cartons+", "cartons", "bin"], ["cartons", "none", "whitefilm"], ["cartons+", "cartons", "blackfilm"], ["cartons", "white+", "cartons"]],
+]
+
+
+def fresh():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    addon_utils.enable("cycles"); addon_utils.enable("io_scene_gltf2")
+
+
+def aisle(seed=5):
+    """The stretch as a mesh in full detail, and its patches."""
+    bag, bag_skin = kit.load("cement_bag"); drum, drum_skin = kit.load("barrel_03")
+    skins = kit.materials(); kit.skins(skins, bag_skin, drum_skin)
+    made = parts.Aisle(seed); made.sack, made.drum = bag, drum
+    made.rack()
+    for level in range(LEVELS):
+        for bay in range(BAYS):
+            for slot in range(3):
+                made.place(PLAN[level][bay][slot], bay, slot, level)
+    made.roof()
+    return made, skins
+
+
+def put(name, data, matrix=None):
+    made = bpy.data.objects.new(name, data)
+    if matrix is not None: made.matrix_world = matrix
+    bpy.context.scene.collection.objects.link(made)
+    return made
+
+
+def hall(mesh, film, skins, before=1, after=6, reach=(-999, 999)):
+    """Both sides of the aisle. The far side is the same stretch, mirrored and moved on by half its length."""
+    for k in range(-before, after + 1):
+        for part, data in (("", mesh), ("film-", film)):
+            put(f"{part}right{k}", data, Matrix.Translation((0, START + k * LONG, 0)))
+            put(f"{part}left{k}", data, Matrix.Translation((0, START + (k - 0.5) * LONG, 0)) @ Matrix.Scale(-1, 4, (1, 0, 0)))
+    # Back to back with each row stands the next one, lit from its own aisle. Only its rear shows, through the gaps.
+    behind = 2 * (parts.FRONT + parts.DEPTH + 0.05)
+    for k in range(-before, after + 1):
+        put(f"behind-right{k}", mesh, Matrix.Translation((behind, START + (k - 0.25) * LONG, 0)) @ Matrix.Scale(-1, 4, (1, 0, 0)))
+        put(f"behind-left{k}", mesh, Matrix.Translation((-behind, START + (k - 0.75) * LONG, 0)))
+    low, high = START - (before + 1) * LONG, START + (after + 2) * LONG
+    plain = kit.Mesh(1)
+    plain.box((0, (low + high) / 2, -0.05), (14, high - low, 0.1), "ground", 0.0001)
+    for x in (-7, 7): plain.box((x, (low + high) / 2, 7.4), (0.1, high - low, 15), "dark", 0.0001)
+    put("room", plain.build("room", skins))
+    # Lamps for narrow aisles: their light goes down in a beam, so that the upper levels do not burn out.
+    data = bpy.data.lights.new("lamp", "AREA"); data.shape = "RECTANGLE"; data.size, data.size_y = 0.3, 4.2
+    data.spread = math.radians(SPREAD); data.color = (0.89, 0.95, 1.0); data.energy = POWER
+    for i in range(int((high - low) / 5.6)):
+        y = low + 1.2 - START + i * 5.6
+        if reach[0] < y < reach[1]:
+            for x in (-behind, 0, behind): put("lamp", data, Matrix.Translation((x, y, LAMP)))
+
+
+SPREAD, POWER = 130, 330
+
+
+def engine(samples, denoise=True):
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"; c = scene.cycles
+    c.samples = samples; c.use_denoising = denoise; c.use_adaptive_sampling = True; c.adaptive_threshold = 0.02
+    c.max_bounces = 10; c.diffuse_bounces = 5; c.glossy_bounces = 4; c.transparent_max_bounces = 24; c.sample_clamp_indirect = 6
+    c.caustics_reflective = c.caustics_refractive = False
+    scene.render.use_persistent_data = True
+    world = bpy.data.worlds.new("w"); scene.world = world; world.use_nodes = True; world.node_tree.nodes["Background"].inputs[1].default_value = 0
+    return scene
+
+
+def camera(x, y, z, tilt=0.0, turn=0.0, tan=0.46, shift=(0, 0), size=(960, 540)):
+    """`tan`: half the height of the picture at a distance of one."""
+    scene = bpy.context.scene; data = bpy.data.cameras.new("c"); made = put("c", data)
+    data.sensor_fit = "VERTICAL"; data.sensor_height = 24; data.lens = 12 / tan; data.clip_start = 0.02
+    data.shift_x, data.shift_y = shift
+    made.location = (x, y, z); made.rotation_euler = (math.pi / 2 + tilt, 0, turn); scene.camera = made
+    scene.render.resolution_x, scene.render.resolution_y = size
+    return made
+
+
+def picture(path, light=2 ** 0.7):
+    """Renders and shows it with the film response of the website."""
+    scene = bpy.context.scene; scene.render.image_settings.file_format = "OPEN_EXR"; scene.render.image_settings.color_depth = "16"
+    raw = str(Path(path).with_suffix(".exr")); scene.render.filepath = raw; bpy.ops.render.render(write_still=True)
+    show(raw, path, light)
+
+
+def show(raw, path, light=2 ** 0.7):
+    from PIL import Image
+    image = bpy.data.images.load(raw, check_existing=False); w, h = image.size
+    data = np.empty(w * h * 4, np.float32); image.pixels.foreach_get(data); c = data.reshape(h, w, 4)[::-1, :, :3] * light
+    # The curve of CustomToneMapping in lens.ts is close to this one.
+    c = np.clip((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0, 1)
+    c = np.where(c < 0.0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 1e-6), 1 / 2.4) - 0.055)
+    Image.fromarray((c * 255 + 0.5).astype(np.uint8)).save(path)
+
+
+if __name__ == "__main__":
+    out, wide, samples = sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); more = [float(v) for v in sys.argv[5:]]
+    fresh(); made, skins = aisle(); mesh = made.m.build("aisle", skins); print("faces", len(mesh.polygons), "patches", len(made.p.all))
+    hall(mesh, made.f.build("film", skins), skins); engine(samples)
+    x, y, z, tilt, turn = (more + [0, -2.2, 1.25, 0, 0][len(more):])[:5]; tan = more[5] if len(more) > 5 else 0.46
+    camera(x, y, z, tilt, turn, tan, size=(wide, wide * 9 // 16)); picture(out)
