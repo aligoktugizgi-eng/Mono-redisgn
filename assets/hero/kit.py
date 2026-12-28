@@ -8,6 +8,7 @@ import math
 
 import bpy
 import numpy as np
+from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 from sources import KIT, model, scan
@@ -166,6 +167,23 @@ def load(name):
     return (v, loops, starts, uv.reshape(-1, 2)), material
 
 
+def cad(name):
+    """A part drawn with Sculta (`cad/`), as plain arrays by material. Its texture lies on it from the three sides, in metres."""
+    before = set(bpy.data.objects); made = {}
+    bpy.ops.import_scene.gltf(filepath=str(Path(__file__).resolve().parent / "cad" / f"{name}.glb"))
+    new = [o for o in bpy.data.objects if o not in before]
+    bpy.context.view_layer.update()
+    for o in new:
+        if o.type != "MESH": continue
+        mesh = o.data; skin = mesh.materials[0].name.split(".")[0]
+        v = np.array([o.matrix_world @ p.co for p in mesh.vertices]); faces = [list(p.vertices) for p in mesh.polygons]; uv = []
+        for face in faces:
+            p = v[face]; side = np.abs(np.cross(p[1] - p[0], p[2] - p[0])).argmax(); uv.append(p[:, [k for k in range(3) if k != side]])
+        made.setdefault(skin, []).append((v, faces, np.concatenate(uv), [p.use_smooth for p in mesh.polygons]))
+    for o in new: bpy.data.objects.remove(o)
+    return made
+
+
 # Prints -------------------------------------------------------------------------------------------------------------
 
 CELLS = 4  # of the sheet of prints, across and down
@@ -316,47 +334,64 @@ def cardboard(name, source, tint, spread, sheet):
 
 
 def film(name, tint=(0.72, 0.74, 0.77), solid=0.0, base=(0.02, 0.022, 0.026), through=False):
-    """Stretch film: wound in a slow spiral, so its edges climb a little, pulled into fine streaks that run almost level."""
+    """
+    Stretch film, wound in a slow spiral and pulled tight. Between the corners it lies flat, so a lamp shines back as one soft
+    streak. What breaks it up are the lines into which the film is drawn: long, thin, almost level, and hardly ever crossing.
+    """
     t = Tree(name)
     flat = t.node("SeparateXYZ", {0: t.node("UVMap", uv_map="UVMap")}); u = flat; v = flat.node.outputs[1]
-    lean = t.lerp(t.random(2), -0.10, 0.10)
+    lean = t.lerp(t.random(2), -0.05, 0.05)
     along = t.math("ADD", v, t.math("MULTIPLY", u, lean))
-    where = t.node("CombineXYZ", {0: t.math("ADD", t.math("MULTIPLY", u, 0.22), t.math("MULTIPLY", t.random(0), 9)), 1: t.math("ADD", t.math("MULTIPLY", along, 1.1), t.math("MULTIPLY", t.random(1), 9))})
-    folds = t.node("NormalMap", {"Color": t.picture(scan("Foil003", "NormalGL"), where, False), "Strength": 0.34})
 
-    def streaks(wide, high, slope, seed, detail=3):
-        """Long thin ridges, many times wider than high."""
-        spot = t.node("CombineXYZ", {0: t.math("MULTIPLY", u, wide), 1: t.math("MULTIPLY", t.math("ADD", v, t.math("MULTIPLY", u, slope)), high), 2: t.math("ADD", t.math("MULTIPLY", t.random(0), 40), seed)})
-        return t.math("ABSOLUTE", t.math("SUBTRACT", t.noise(spot, 1.0, detail, 0.6), 0.5))
-    fine = t.ramp(streaks(0.9, 34, lean, 3), 0.0, 0.05, 1, 0)
-    fan = t.ramp(streaks(1.3, 15, t.lerp(t.random(3), 0.12, 0.3), 11), 0.0, 0.03, 1, 0)
-    folds = t.bump(fine, 0.42, 0.003, folds); folds = t.bump(fan, 0.5, 0.004, folds)
+    def lines(often, slope, wide, seed, start=0.5, run=1.5):
+        """Single lines, one below the other, so many to a metre. Each begins and ends where it likes. 1 on a line, 0 beside it."""
+        spot = t.node("CombineXYZ", {0: t.math("MULTIPLY", u, 0.8), 1: t.math("MULTIPLY", v, 0.9), 2: t.math("ADD", t.math("MULTIPLY", t.random(0), 40), seed)})
+        down = t.math("MULTIPLY", t.math("ADD", v, t.math("MULTIPLY", u, slope)), often); down = t.math("ADD", down, t.math("MULTIPLY", t.noise(spot, 1.0, 2, 0.5), 3.2))
+        row = t.math("FLOOR", down); own = t.node("SeparateColor", {0: t.node("TexWhiteNoise", {0: t.node("CombineXYZ", {0: row, 1: seed, 2: t.math("MULTIPLY", t.random(1), 50)})}, 1)})
+        away = t.math("DIVIDE", t.math("ABSOLUTE", t.math("SUBTRACT", t.math("FRACT", down), t.lerp(own, 0.2, 0.8))), often)
+        there = t.noise(t.node("CombineXYZ", {0: t.math("ADD", t.math("MULTIPLY", u, run), t.math("MULTIPLY", own.node.outputs[2], 90)), 1: t.math("MULTIPLY", row, 7.3), 2: seed}), 1.0, 1)
+        return t.math("MULTIPLY", t.ramp(away, 0.0, t.math("MULTIPLY", wide, t.lerp(own.node.outputs[1], 0.4, 1.0)), 1, 0), t.ramp(there, start, start + 0.12))
+    fine = lines(30, lean, 0.0032, 3, 0.46); long = lines(8, t.lerp(t.random(3), 0.03, 0.11), 0.0052, 11, 0.53, 0.9); back = lines(9, t.lerp(t.random(1), -0.12, -0.05), 0.0045, 23, 0.56)
+    # Pulled over uneven goods it still gives a little, in waves as wide as the load.
+    wave = t.noise(t.node("CombineXYZ", {0: t.math("MULTIPLY", u, 0.9), 1: t.math("MULTIPLY", along, 6.5), 2: t.math("MULTIPLY", t.random(0), 60)}), 1.0, 3, 0.5)
+    folds = t.bump(wave, 0.5, 0.012); folds = t.bump(fine, 0.55, 0.0016, folds); folds = t.bump(long, 0.7, 0.003, folds); folds = t.bump(back, 0.55, 0.002, folds)
+    # Where it goes round the pallet, below the goods, it gathers.
+    gather = t.math("MULTIPLY", t.ramp(v, 0.02, 0.15, 1, 0), t.noise(t.node("CombineXYZ", {0: t.math("MULTIPLY", u, 46), 1: t.math("MULTIPLY", v, 7), 2: t.math("MULTIPLY", t.random(1), 30)}), 1.0, 2, 0.5)); folds = t.bump(gather, 0.8, 0.008, folds)
     # Every turn overlaps the last by half. The edge of the film shows as a line and doubles what it hides.
     turns = t.math("MULTIPLY", along, t.lerp(t.random(1), 3.6, 5.2))
     step = t.math("FRACT", turns)
-    edge = t.math("SUBTRACT", 1, t.ramp(step, 0.0, 0.03))
+    edge = t.math("SUBTRACT", 1, t.ramp(step, 0.0, 0.018))
     layers = t.ramp(t.noise(t.node("CombineXYZ", {0: t.math("MULTIPLY", u, 0.4), 1: t.math("FLOOR", turns), 2: t.random(2)}), 1.7, 1), 0.3, 0.7)
-    gloss = t.node("BsdfGlossy", {"Color": (0.95, 0.97, 1.0), "Roughness": t.lerp(layers, 0.17, 0.3), "Normal": folds})
+    folds = t.bump(edge, 0.6, 0.0016, folds)
+    # Drawn out sideways, it is smooth that way and ribbed the other: light runs up and down on it.
+    gloss = t.node("BsdfAnisotropic", {"Color": (0.95, 0.97, 1.0), "Roughness": t.lerp(layers, 0.16, 0.26), "Anisotropy": 0.55, "Rotation": 0.25, "Normal": folds, "Tangent": t.node("Tangent", direction_type="UV_MAP", uv_map="UVMap")})
     if solid:
         body = t.node("BsdfDiffuse", {"Color": base, "Normal": folds})
-        return t.done(t.node("MixShader", {0: t.math("ADD", 0.035, t.math("MULTIPLY", 0.5, t.node("LayerWeight", {"Blend": 0.25, "Normal": folds}, 1)), clamp=True), 1: body, 2: gloss}))
-    # Where it is drawn into a streak, the film lies double and turns white.
-    veil = t.math("ADD", t.lerp(layers, 0.12, 0.26), t.math("ADD", t.math("MULTIPLY", edge, 0.16), t.math("ADD", t.math("MULTIPLY", fine, 0.14), t.math("MULTIPLY", fan, 0.2))), clamp=True)
+        return t.done(t.node("MixShader", {0: t.math("ADD", 0.04, t.math("MULTIPLY", 0.55, t.node("LayerWeight", {"Blend": 0.25, "Normal": folds}, 1)), clamp=True), 1: body, 2: gloss}))
+    # Where it is drawn into a line, the film lies double and turns white.
+    veil = t.math("ADD", t.lerp(layers, 0.06, 0.15), t.math("ADD", t.math("MULTIPLY", edge, 0.16), t.math("ADD", t.math("MULTIPLY", t.math("MAXIMUM", fine, back), 0.2), t.math("MULTIPLY", long, 0.24))), clamp=True)
     milk = t.node("BsdfDiffuse", {"Color": tint, "Normal": folds})
-    clear = t.node("BsdfTransparent", {"Color": (0.93, 0.94, 0.95)})
+    clear = t.node("BsdfTransparent", {"Color": (0.95, 0.96, 0.97)})
     body = t.node("MixShader", {0: veil, 1: clear, 2: milk})
-    shine = t.math("ADD", 0.03, t.math("MULTIPLY", 0.42, t.node("LayerWeight", {"Blend": 0.22, "Normal": folds}, 1)), clamp=True)
-    if through: return t.done(t.node("Emission", {"Color": t.math("MULTIPLY", t.math("SUBTRACT", 1, veil), t.math("SUBTRACT", 1, shine)), "Strength": 0.94}))
+    shine = t.math("ADD", 0.035, t.math("MULTIPLY", 0.5, t.node("LayerWeight", {"Blend": 0.22, "Normal": folds}, 1)), clamp=True)
+    if through: return t.done(t.node("Emission", {"Color": t.math("MULTIPLY", t.math("SUBTRACT", 1, veil), t.math("SUBTRACT", 1, shine)), "Strength": 0.96}))
     return t.done(t.node("MixShader", {0: shine, 1: body, 2: gloss}))
 
 
-def painted(name, colour, rough=0.42, worn=0.25, holes=False):
-    """Powder-coated steel with scuffs. `holes`: the two rows of slots of a rack post."""
+def painted(name, colour, rough=0.42, worn=0.25, holes=False, hit=False):
+    """Powder-coated steel with scuffs. `holes`: the two rows of slots of a rack post. `hit`: forklifts have brushed against it."""
     t = Tree(name); at = t.uv(1.0); fresh = t.node("RGB"); fresh.default_value = (*colour, 1)
     dirt = t.noise(at, 7, 6, 0.65); fine = t.noise(at, 46, 4, 0.6)
     tint = t.mix(t.ramp(dirt, 0.42, 0.75), fresh, tuple(c * 0.62 for c in colour))
     scratch = t.math("MULTIPLY", t.ramp(fine, 0.62, 0.72), t.ramp(dirt, 0.5, 0.7))
     tint = t.mix(t.math("MULTIPLY", scratch, worn), tint, (0.32, 0.32, 0.33))
+    if hit:
+        # Tyres and forks touch it a hand above the floor: rubber stays on, and scratches run level through the paint.
+        high = t.node("SeparateXYZ", {0: t.node("NewGeometry")}, 2); low = t.math("MULTIPLY", t.ramp(high, 0.02, 0.09), t.ramp(high, 0.2, 0.36, 1, 0))
+        flat = t.node("SeparateXYZ", {0: t.node("UVMap", uv_map="UVMap")}); level = lambda wide, thin, seed: t.noise(t.node("CombineXYZ", {0: t.math("MULTIPLY", flat, wide), 1: t.math("MULTIPLY", flat.node.outputs[1], thin), 2: seed}), 1.0, 4, 0.6)
+        tint = t.mix(t.math("MULTIPLY", t.math("MULTIPLY", t.ramp(level(7, 38, 3), 0.5, 0.68), low), 0.8), tint, (0.035, 0.035, 0.037))
+        tint = t.mix(t.math("MULTIPLY", t.ramp(level(5, 190, 9), 0.62, 0.68), low), tint, (0.16, 0.16, 0.17))
+        tint = t.mix(t.math("MULTIPLY", t.ramp(high, 0.004, 0.03, 1, 0), 0.55), tint, (0.05, 0.05, 0.052))
     normal = t.bump(t.noise(at, 210, 2), 0.05, 0.0004)
     shader = t.surface(tint, t.math("ADD", rough, t.math("MULTIPLY", t.math("SUBTRACT", dirt, 0.5), 0.3)), normal=normal)
     if holes:
@@ -383,13 +418,16 @@ def materials():
         "brace": painted("brace", (0.019, 0.024, 0.035), 0.45, 0.3),
         "beam": painted("beam", (0.30, 0.312, 0.33), 0.42, 0.12),
         "steel": painted("steel", (0.30, 0.31, 0.33), 0.38, 0.0),
-        "guard": painted("guard", (0.34, 0.345, 0.35), 0.5, 0.15),
+        "guard": painted("guard", (0.34, 0.345, 0.35), 0.5, 0.15, hit=True),
         "roof": painted("roof", (0.09, 0.095, 0.105), 0.5, 0.0),
         "truss": painted("truss", (0.26, 0.27, 0.29), 0.5, 0.0),
     }
 
     t = Tree("tape"); at = t.uv((1, 1, 1)); wave = t.bump(t.noise(at, 30, 3), 0.25, 0.002)
     made["tape"] = t.done(t.surface(t.mix(t.random(0), (0.33, 0.22, 0.13), (0.42, 0.31, 0.2)), 0.24, normal=wave, specular=0.6))
+
+    # The band on the guards shines back: a fine honeycomb of cells under clear plastic.
+    t = Tree("band"); at = t.uv(1.0); comb = t.ramp(t.node("TexVoronoi", {"Vector": at, "Scale": 240}, 0, feature="DISTANCE_TO_EDGE"), 0.02, 0.07); made["band"] = t.done(t.surface(t.mix(comb, (0.4, 0.4, 0.41), (0.74, 0.75, 0.76)), 0.22, specular=0.6))
 
     t = Tree("paper"); made["paper"] = t.done(t.surface(t.picture(sheet, t.node("UVMap", uv_map="Mark")), 0.5))
 

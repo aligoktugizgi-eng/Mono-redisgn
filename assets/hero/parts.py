@@ -266,9 +266,13 @@ class Aisle:
                 self.p.quad((rear - 0.04, y + 0.045, low), (0, -0.09, 0), (0, 0, high - low), 0.2, 1, "rear")
                 self.p.quad((rear - 0.04, y - 0.045, low), (0.08, 0, 0), (0, 0, high - low), 0.2, 1, "rear")
             # A steel guard keeps forklifts off the foot, with a band that shines back.
-            m.box((front - 0.045, y, 0.2), (0.008, 0.16, 0.4), "guard", 0.003, rnd=(0.2, 0.2, 0.2, 0.2)); m.box((front - 0.0015 - 0.049, y, 0.31), (0.002, 0.158, 0.06), "white", 0.0005)
-            for s in (-1, 1): m.box((front - 0.005, y + s * 0.078, 0.2), (0.08, 0.006, 0.4), "guard", 0.002, rnd=(0.2, 0.2, 0.2, 0.2))
-            self.p.quad((front - 0.051, y + 0.081, 0), (0, -0.162, 0), (0, 0, 0.4), 1, 0.9, "guard"); self.p.quad((front - 0.051, y - 0.081, 0), (0.09, 0, 0), (0, 0, 0.4), 1, 0.8, "guard")
+            for skin, pieces in self.guard.items():
+                for v, faces, uv, smooth in pieces: m.add(v + (front - 0.009, y, 0), faces, uv + r.random(2) * 5, skin, (r.random(), r.random(), 0.2, 0.2), smooth)
+            m.box((front - 0.0515, y, 0.31), (0.001, 0.124, 0.06), "band", 0.0002)
+            self.p.quad((front - 0.0515, y + 0.081, 0.002), (0, -0.162, 0), (0, 0, 0.398), 1.1, 1.0, "guard"); self.p.quad((front - 0.0515, y - 0.081, 0.002), (0.0925, 0, 0), (0, 0, 0.398), 1, 0.9, "guard")
+            # Its foot with the anchors: seen from above, and the thin edge towards the aisle and the camera.
+            self.p.quad((front - 0.097, y + 0.099, 0.0082), (0, -0.198, 0), (0.0455, 0, 0), 1.3, 1.0, "guard-foot"); self.p.quad((front - 0.0515, y - 0.081, 0.0082), (0, -0.018, 0), (0.0925, 0, 0), 1, 1.0, "guard-foot")
+            self.p.quad((front - 0.088, y + 0.08, 0.008), (0, -0.16, 0), (0, 0, 0.03), 1.3, 1.0, "anchor"); self.p.quad((front - 0.089, y - 0.0785, 0.008), (0.028, 0, 0), (0, 0, 0.03), 1.3, 1.0, "anchor")
             # Struts between front and rear.
             zs = np.arange(0.25, tall - 0.2, 0.95)
             for k, z in enumerate(zs):

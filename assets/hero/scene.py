@@ -37,7 +37,7 @@ def aisle(seed=5):
     """The stretch as a mesh in full detail, and its patches."""
     bag, bag_skin = kit.load("cement_bag"); drum, drum_skin = kit.load("barrel_03")
     skins = kit.materials(); kit.skins(skins, bag_skin, drum_skin)
-    made = parts.Aisle(seed); made.sack, made.drum = bag, drum
+    made = parts.Aisle(seed); made.sack, made.drum, made.guard = bag, drum, kit.cad("guard")
     made.rack()
     for level in range(LEVELS):
         for bay in range(BAYS):
@@ -82,9 +82,21 @@ def hall(mesh, film, skins, before=1, after=6, reach=(-999, 999)):
 SPREAD, POWER = 130, 330
 
 
+def card():
+    """Turns the graphics card on, if there is one Blender can use. OptiX has its own cores for rays, so it comes first."""
+    known = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA", "HIP", "METAL"):
+        try: known.compute_device_type = kind
+        except TypeError: continue
+        known.refresh_devices(); mine = [d for d in known.devices if d.type == kind]
+        for d in known.devices: d.use = d.type == kind
+        if mine: print("on", mine[0].name, flush=True); return "GPU"
+    return "CPU"
+
+
 def engine(samples, denoise=True):
     scene = bpy.context.scene
-    scene.render.engine = "CYCLES"; c = scene.cycles
+    scene.render.engine = "CYCLES"; c = scene.cycles; c.device = card()
     c.samples = samples; c.use_denoising = denoise; c.use_adaptive_sampling = True; c.adaptive_threshold = 0.02
     c.max_bounces = 10; c.diffuse_bounces = 5; c.glossy_bounces = 4; c.transparent_max_bounces = 24; c.sample_clamp_indirect = 6
     c.caustics_reflective = c.caustics_refractive = False

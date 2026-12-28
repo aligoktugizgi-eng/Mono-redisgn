@@ -30,6 +30,7 @@ These are listed by name only. Load one when its job comes up. Those marked "typ
 | Work over several days | `writing-plans` | A plan in small steps |
 | A design that feels like a template | `design-taste-frontend` (typed) | Its critique only |
 | A completely new page | `frontend-design` (typed) | First draft, inside our system |
+| A film for an advert or a launch | `make-the-film` (typed) | How to work, look and deliver. The pictures come from our own 3D floor, never from a generator |
 | Shorter answers | `caveman` (typed) | For the conversation, never for texts on the site |
 
 How an API works: `gsap-*` and `threejs-*`, then Context7 for the newest manual.
@@ -55,7 +56,9 @@ free key. Its search is free, its AI drafts are not, so never use the drafts.
 | Signs of a generated page | `npm run hallmark` in `lab/` |
 | Loading, search, best practice | `npm run lighthouse` in `lab/` |
 | One 3D picture, command by command | `npm run frame` in `lab/` (Spector.js) |
-| A model file | `npm run model` in `lab/` (glTF Validator and glTF Transform) |
+| A model file | `npm run model` in `lab/` (glTF Validator and glTF Transform), and `npx hullyeah-3d inspect` for holes and wasted triangles |
+| How a model looks in good light, without a browser | `npm run render` in `lab/` (Jolteon) |
+| WebP or AVIF for a picture | `npm run squoosh` in `lab/` |
 
 ## The workbench: `lab/`
 
@@ -71,14 +74,23 @@ measured time.
 | React Bits | An idea for one effect | Rebuilt in our light. Licence: not for sale as a component |
 | Hairline | Line drawings in isometric view | The drawing on MonoDizayn |
 | Astryx | How a table or form behaves | Own components |
+| Theatre.js | Finding a camera path by hand, with keys on a timeline. Copy the numbers into the site's own code | GSAP timelines. Its panel may not be shipped (AGPL), and it has not changed since August 2024 |
 
-Left out: Theatre.js. It has not changed since August 2024, its 3D part needs React Three Fiber 8, and GSAP timelines do its job.
+## Parts and models as text
+
+| Tool | Job | Note |
+| --- | --- | --- |
+| Sculta, once Forma | Steel parts with real sizes: folds, welds, bolts. Written as text, so a change stays readable in Git (`assets/hero/cad/`) | `npm run part` in `lab/`. Its models may be used freely, its code (GPL) stays in the workbench |
+| Hullyeah | Repairing and lightening a mesh, baking detail into a normal map | `npx hullyeah-3d` in `lab/` |
+| BlendRelay | Working in the owner's open Blender: placing Poly Haven models, lights and cameras | On the owner's PC only |
+| FreeCAD, over its server | A drawing with measures, STEP files for a workshop | On the owner's PC only |
+| BoneDry | Skeletons and walking for characters | Nothing on this site has bones, so it has no job here |
 
 ## Models and materials
 
 | Source | For | Licence |
 | --- | --- | --- |
-| Blender on the owner's PC (RTX 4070 Ti), or as Python module in the cloud | Models, baked surfaces, path traced reference pictures (`assets/floor/`) | Pictures are ours |
+| Blender on the owner's PC (RTX 4070 Ti), or as Python module in the cloud | Models, baked surfaces, path traced pictures (`assets/floor/`, `assets/hero/`) | Pictures are ours |
 | Poly Haven, `https://api.polyhaven.com/assets?type=textures` | Scanned concrete, HDRI for Blender | CC0 |
 | ambientCG, `https://ambientcg.com/` | Scanned concrete, plaster, metal | CC0 |
 | Poimandres Assets, npm `@pmndrs/assets` | A few materials and lights as packages | CC0 |

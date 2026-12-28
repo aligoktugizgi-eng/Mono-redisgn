@@ -41,6 +41,7 @@
     "threejs-textures": "name-only",
     "design-taste-frontend": "user-invocable-only",
     "frontend-design": "user-invocable-only",
+    "make-the-film": "user-invocable-only",
     "caveman": "user-invocable-only"
   },
   "hooks": {

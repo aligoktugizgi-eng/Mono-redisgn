@@ -16,6 +16,7 @@ were left out.
 | `web-design-guidelines`, `vercel-react-best-practices`, `vercel-react-view-transitions` | https://github.com/vercel-labs/agent-skills | MIT, see its README | 3 of 9, without the joined `AGENTS.md` |
 | `systematic-debugging`, `verification-before-completion`, `writing-plans` 7.1.0 | https://github.com/obra/superpowers | MIT | 3 of 15, without the plugin and its hook |
 | `caveman` 5.1.0 | https://github.com/JuliusBrussee/caveman | Apache 2.0 | The skill only, without hooks and proxy |
+| `make-the-film` | https://github.com/JamesDimachkie/make-the-film | Apache 2.0 | Copied on 28 December 2026 |
 | `gsap-*` | https://github.com/greensock/gsap-skills | MIT, `GSAP-LICENSE` | |
 | `threejs-*` | https://github.com/CloudAI-X/threejs-skills | MIT, `THREEJS-LICENSE` | |
 | `graphify` | Written by the graphify program when it was set up | | |
