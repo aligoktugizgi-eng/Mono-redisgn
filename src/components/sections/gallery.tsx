@@ -12,13 +12,18 @@ const layouts: Record<number, string[]> = {
 /** Pictures laid like slabs of different size. Each is uncovered as it comes up, and drifts a little inside its frame. */
 export function Gallery({ photos }: { photos: string[] }) {
   const small = photos.length === 6;
+  // A wide photograph fills a square or upright frame by its height, so it needs more pixels than the frame is wide.
+  const sizes = (i: number) => {
+    if (small) return "(min-width: 64rem) min(66vw, 54rem), 70vw";
+    return photos.length === 3 && i === 0 ? "(min-width: 64rem) min(118vw, 96rem), 100vw" : "(min-width: 64rem) min(70vw, 58rem), 100vw";
+  };
   return (
     <Reveal>
       <ul className={clsx("grid gap-[3px] lg:grid-cols-12", small ? "grid-cols-2" : "sm:grid-cols-2")}>
         {photos.map((name, i) => (
           <li key={name} data-reveal="picture" className={clsx("relative isolate overflow-hidden", layouts[photos.length]?.[i])}>
             <div data-pass className="absolute inset-x-0 -inset-y-[7%]">
-              <Photo name={name} sizes={small ? "(min-width: 64rem) 34vw, 50vw" : "(min-width: 64rem) 58vw, 100vw"} />
+              <Photo name={name} sizes={sizes(i)} />
             </div>
             <Lamp />
           </li>

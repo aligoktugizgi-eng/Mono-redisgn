@@ -30,7 +30,7 @@ photos = {
     "warehouse": ("v3/op/op-1.png", 0.62, 0.8, (0.5, 0.35, 0.5)),
     "heavy-industry": ("v3/op/op-2.png", 0.8, 0.8, None),
     "hangar": ("v3/op/op-3.png", 0.95, 0.9, None),
-    "public-hall": ("v3/op/op-4.png", 0.2, 0.6, (0.6, 0.4, 0.7)),
+    "public-hall": ("v3/op/op-4.png", 0.39, 0.6, (0.58, 0.45, 0.55)),
     "deflectometer": ("v3/perf/perf-1.png", 0.85, 0.85, None),
     "moisture-meter": ("v3/perf/perf-2.png", 0.85, 0.85, None),
     "schmidt-hammer": ("v3/perf/perf-3.png", 0.85, 0.85, None),
