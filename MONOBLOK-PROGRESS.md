@@ -2,12 +2,13 @@
 
 This file says what is finished, what is being worked on and what is still open. It is brought up to date with every saved stage.
 
-Last update: 28 December 2026, 02:00 (UK)
+Last update: 28 December 2026, 05:30 (UK)
 
 ## Exact state
 
 - All work is on the branch `claude/wonderful-einstein-hity5u` and pushed to GitHub. The last commit there is the state of the project.
 - To see the site: `npm ci`, `npm run build`, `npm start`, then open http://localhost:3000. README.md says more.
+- To test it: `npm test` (every page in three languages, and the ways visitors take through the site).
 - To go back to how it was before the tools were added: the commit is `9c62209`.
 - Nothing is online for the public. There is no hosting and nothing was paid for.
 
@@ -24,8 +25,13 @@ Last update: 28 December 2026, 02:00 (UK)
 - [x] Concrete, quartz and resin made from real scans in far higher resolution
 - [x] All 53 photographs rebuilt from the lossless originals of monoblok.com.tr, sent in up to 2560 pixels
 - [x] The band at the foot of every page is black with white light, no longer steel blue
-- [ ] New still pictures of the 3D scenes, larger and made from the sharper materials (last round running: their black now meets the black of the page)
-- [ ] Every page looked at in Full HD and on tablet and phone, weak pictures repaired
+- [x] New still pictures of the 3D scenes, larger and made from the sharper materials. Their black meets the black of the page
+- [x] The hall at the top of the homepage is a real warehouse now: racking, wrapped pallets, cartons, drums and sacks, modelled in Blender and lit by a path tracer. The same hall opens the pages Contact, levelling, performance testing and maintenance
+- [x] References plan: the picture shown first and the live plan show the same floor, so nothing jumps
+- [x] Weak pictures repaired: Barikell and Rinol DRT Polish show their machines, two photos have quieter colours
+- [x] Every page tested in three languages for broken pictures, sideways scrolling and accessibility. That found step texts that were too pale and one wrongly built list. Both are repaired
+- [ ] Remaining pages looked at on tablet and phone
+- [ ] Floor viewer and exploded layers: another round on materials and light
 
 ## Open
 

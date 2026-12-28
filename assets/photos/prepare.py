@@ -52,7 +52,7 @@ photos = {
     "xcoat-plant": ("v3/xcoat/xcoat-2.png", 0.85, 0.8, None),
     "xcoat-scrubber": ("v3/xcoat/xcoat-3.png", 0.85, 0.8, None),
     "xcoat-drops": ("v3/xcoat/xcoat-4.png", 0.85, 0.8, None),
-    "xcoat-half": ("v3/xcoat/xcoat-5.png", 0.8, 0.8, None),
+    "xcoat-half": ("v3/xcoat/xcoat-5.png", 0.8, 0.35, None),
     "xcoat-food": ("v3/xcoat/xcoat-6.png", 0.42, 0.8, (0.55, 0.5, 0.4)),
     "xcoat-hall": (E + "monofloor-x-coat-dark-epoxy-hero.png", 1.0, 0.9, None),
     "epoxy": (E + "endustriyel-zemin-kaplama-epoxy-application-hero.png", 0.8, 0.36, None),
@@ -78,7 +78,7 @@ photos = {
     "partners/monoblok-flooring-test-laboratuvar": (P + "monoblok-flooring-test-laboratuvar-panel.webp", 0.32, 0.45, (0.6, 0.45, 0.7)),
     "partners/monoblok-service": (P + "monoblok-service-panel.webp", 0.45, 0.6, (0.45, 0.5, 0.6)),
     "partners/perfector": (P + "perfector-panel.webp", 0.36, 0.6, (0.5, 0.5, 0.6)),
-    "partners/joint-fighter": (P + "joint-fighter-panel.webp", 0.5, 0.7, (0.6, 0.5, 0.6)),
+    "partners/joint-fighter": (P + "joint-fighter-panel.webp", 0.5, 0.3, (0.6, 0.5, 0.6)),
     "partners/barikell": (P + "barikell-panel.webp", 0.6, 0.72, "studio"),
 }
 logos = {

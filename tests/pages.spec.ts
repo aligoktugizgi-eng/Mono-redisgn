@@ -19,6 +19,13 @@ for (const locale of locales) {
           scrollTo(0, y);
           await wait(30);
         }
+        for (const strip of document.querySelectorAll(".strip")) {
+          strip.scrollIntoView();
+          for (const child of strip.children) {
+            child.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" });
+            await wait(30);
+          }
+        }
         const shown = [...document.images].filter((image) => image.getClientRects().length);
         for (let i = 0; i < 60 && shown.some((image) => !image.complete); i += 1) await wait(80);
         const over = document.documentElement.scrollWidth - innerWidth;

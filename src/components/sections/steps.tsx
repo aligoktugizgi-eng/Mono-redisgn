@@ -37,18 +37,17 @@ export function Steps({ items, photos }: StepsProps) {
         {items.map(([title, text], i) => (
           <li
             key={title}
-            className={clsx(
-              "relative grid grid-cols-[2.75rem_1fr] py-9 transition-opacity duration-500 lg:py-12",
-              "before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-line-strong first:before:hidden",
-              i === active ? "opacity-100" : "lg:opacity-45",
-            )}
+            className="relative grid grid-cols-[2.75rem_1fr] py-9 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-line-strong first:before:hidden lg:py-12"
           >
             <span aria-hidden="true" className="pt-1 text-small text-muted tabular-nums lg:pt-2">
               {i + 1}
             </span>
             <div>
-              <h3 className="text-h3 lg:text-h2">{title}</h3>
-              <p className="mt-3 text-muted lg:text-lead">{text}</p>
+              {/* The step in the picture stands out by being brighter. The others stay readable. */}
+              <h3 className={clsx("text-h3 transition-colors duration-500 lg:text-h2", i !== active && "lg:text-muted/80")}>{title}</h3>
+              <p className={clsx("mt-3 text-muted transition-colors duration-500 lg:text-lead", i === active ? "lg:text-soft/85" : "lg:text-muted/80")}>
+                {text}
+              </p>
             </div>
           </li>
         ))}

@@ -135,7 +135,8 @@ moves (1/75 s). There is no second effects library, because each one would draw 
 
 ## Loading
 
-- Models go through `gltfpack`, textures are WebP. Now: floor model 161 KB, hall 469 KB. The four floors share one set of textures:
+- Models go through `gltfpack`, textures are WebP. Now: floor model 161 KB, hall 55 KB plus
+  its sheet of light (1.4 MB on `high`, 0.47 MB on `low`). The four floors share one set of textures:
   2.0 MB and about 53 MB on the graphics chip on `high`, 0.45 MB and 14 MB on `low`. Spend more only where a close-up shows it.
 - A scene loads what it shows, and shortly before it is needed.
 - `settle.ts` gets every scene ready: pictures are unpacked beside the page and uploaded one per frame, shaders are built a few at a time

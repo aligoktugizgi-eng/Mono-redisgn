@@ -74,9 +74,11 @@ export function MonoDizaynPage({ locale }: { locale: Locale }) {
               <dl className="grid gap-x-10 sm:grid-cols-2">
                 {analysis.points.map(([name, text]) => (
                   <div key={name} className="relative py-6">
-                    <div data-reveal="rule" className="absolute inset-x-0 top-0 h-px bg-line-strong" />
-                    <dt data-reveal className="text-h3 font-[560] [font-stretch:112%]">
-                      {name}
+                    <dt className="text-h3 font-[560] [font-stretch:112%]">
+                      <span data-reveal="rule" className="absolute inset-x-0 top-0 h-px bg-line-strong" />
+                      <span data-reveal className="block">
+                        {name}
+                      </span>
                     </dt>
                     <dd data-reveal className="mt-2 text-muted">
                       {text}
