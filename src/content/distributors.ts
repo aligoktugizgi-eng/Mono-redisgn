@@ -32,7 +32,7 @@ export const distributorsText: Record<Locale, DistributorsText> = {
       groups: { fibre: "Fiber Donatı", joint: "Derz Sistemleri", chemicals: "Yapı Kimyasalları", surface: "Yüzey ve Yardımcı" },
       filter: "Ürün grubuna göre süz",
     },
-    promise: ["Distribütörlük", "Zeminleri daha güçlendirecek, daha hızlı ve daha ekonomik üretecek bir ürün varsa o mutlaka Monoblok'un portföyündedir."],
+    promise: ["Distribütörlük", "Zeminleri daha güçlendirecek, daha hızlı ve daha ekonomik üretecek bir ürün varsa o mutlaka Monoblok’un portföyündedir."],
     supply: {
       title: "Birinci el tedarik neden önemli?",
       text: "Stratejik ürünlerin distribütörlüğünü üstlenmek, projelerimizde hammadde tedarikini garanti altına alır, tedarik zincirindeki kesintileri ortadan kaldırır ve maliyeti düşürür.",
@@ -55,7 +55,7 @@ export const distributorsText: Record<Locale, DistributorsText> = {
   },
   en: {
     title: "We source first-hand",
-    lead: "We closely track the world's leading industrial flooring technologies and hold the distributorship of the products we use most. First-hand sourcing, uninterrupted raw material supply and cost-efficient production are passed on to our customers.",
+    lead: "We closely track the world’s leading industrial flooring technologies and hold the distributorship of the products we use most. First-hand sourcing, uninterrupted raw material supply and cost-efficient production are passed on to our customers.",
     portfolio: {
       title: "Technology portfolio",
       text: "Steel fibre, synthetic fibre, joint systems, surface hardeners and high-performance construction chemicals: we source the products of the brands we partner with directly, and apply them on site.",
@@ -63,7 +63,7 @@ export const distributorsText: Record<Locale, DistributorsText> = {
       groups: { fibre: "Fibre Reinforcement", joint: "Joint Systems", chemicals: "Construction Chemicals", surface: "Surface & Auxiliary" },
       filter: "Filter by product group",
     },
-    promise: ["Distributorship", "If there is a product that will make floors stronger, faster and more economical to produce, it is in Monoblok's portfolio."],
+    promise: ["Distributorship", "If there is a product that will make floors stronger, faster and more economical to produce, it is in Monoblok’s portfolio."],
     supply: {
       title: "Why first-hand supply matters",
       text: "Holding the distributorship of strategic products secures raw material supply on our projects, removes supply-chain interruptions and lowers cost.",
@@ -75,7 +75,7 @@ export const distributorsText: Record<Locale, DistributorsText> = {
     },
     detail: {
       back: "Whole portfolio",
-      site: "Manufacturer's site",
+      site: "Manufacturer’s site",
       ask: "Ask about products and supply",
       where: "Where it works in the floor",
       parts: { ground: "Subgrade", concrete: "Concrete", joint: "Joint", hardener: "Surface hardener", coating: "Coating", surface: "Surface" },

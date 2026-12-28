@@ -16,7 +16,7 @@ export const brandsText: Record<Locale, { title: string; lead: string; visit: st
     title: "Marka ailemiz",
     lead: "Monoblok ana uygulama gücünü, Scientific Floor ürün sistemleri ve Perfector/Scientifix uzmanlıklarıyla tamamlar.",
     visit: "Siteye git",
-    related: "Monoblok'ta ilgili sayfa",
+    related: "Monoblok’ta ilgili sayfa",
   },
   en: {
     title: "Our brand family",

@@ -1,6 +1,5 @@
 "use client";
 
-import clsx from "clsx";
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { TextArea, TextField } from "@/components/ui/field";
@@ -23,9 +22,12 @@ type State = "writing" | "sending" | "sent" | "failed" | "prepared";
 const memory = "enquiry";
 
 /** What was typed or ticked before the scripts were there to hear it. */
-const early = (form: HTMLFormElement): Partial<Draft> => {
-  const { consent, ...typed } = Object.fromEntries([...new FormData(form)].filter(([, value]) => value));
-  return { ...typed, ...(consent && { consent: true }) };
+const early = (form: HTMLFormElement): Partial<Draft> & Pick<Draft, "picks"> => {
+  const data = new FormData(form);
+  const picks = data.getAll("picks").map(String);
+  data.delete("picks");
+  const { consent, ...typed } = Object.fromEntries([...data].filter(([, value]) => value));
+  return { ...typed, ...(consent && { consent: true }), picks };
 };
 
 interface EnquiryProps {
@@ -51,10 +53,10 @@ export function Enquiry({ text, subjects }: EnquiryProps) {
     } catch {
       // Storage can be switched off.
     }
-    const typed = early(fields.current!);
+    const { picks, ...typed } = early(fields.current!);
     const params = new URLSearchParams(location.search);
     const subject = subjects[params.get("about") ?? ""];
-    setDraft((now) => ({ ...now, ...before, ...(subject && { subject }), ...typed }));
+    setDraft((now) => ({ ...now, ...before, ...(subject && { subject }), ...typed, picks: [...new Set([...(before.picks ?? []), ...picks])] }));
 
     const n = Number(params.get("project"));
     if (!n || typed.subject) return;
@@ -210,13 +212,12 @@ export function Enquiry({ text, subjects }: EnquiryProps) {
                   return (
                     <label
                       key={option}
-                      className={clsx(
-                        "flex min-h-11 cursor-pointer items-center rounded-cut border px-4 text-small font-medium transition-colors select-none has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-soft",
-                        on ? "border-soft bg-soft text-jet" : "border-line-strong text-muted hover:border-control hover:text-soft",
-                      )}
+                      className="flex min-h-11 cursor-pointer items-center rounded-cut border border-line-strong px-4 text-small font-medium text-muted transition-colors select-none hover:border-control hover:text-soft has-checked:border-soft has-checked:bg-soft has-checked:text-jet has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-soft"
                     >
                       <input
                         type="checkbox"
+                        name="picks"
+                        value={id}
                         checked={on}
                         onChange={() => change({ picks: on ? draft.picks.filter((item) => item !== id) : [...draft.picks, id] })}
                         className="sr-only"
@@ -237,7 +238,7 @@ export function Enquiry({ text, subjects }: EnquiryProps) {
         <div className="mt-9 grid gap-6">
           <TextField {...field("name", form.name, true)} value={draft.name} onChange={(event) => change({ name: event.target.value })} autoComplete="name" />
           <div className="grid gap-6 sm:grid-cols-2">
-            <TextField {...field("email", form.email, true)} type="email" dir="ltr" value={draft.email} onChange={(event) => change({ email: event.target.value })} autoComplete="email" className="rtl:text-right" />
+            <TextField {...field("email", form.email, true)} type="email" dir="ltr" value={draft.email} onChange={(event) => change({ email: event.target.value })} autoComplete="email" spellCheck={false} className="rtl:text-right" />
             <TextField {...field("phone", form.phone, false)} type="tel" dir="ltr" value={draft.phone} onChange={(event) => change({ phone: event.target.value })} autoComplete="tel" className="rtl:text-right" />
           </div>
           <TextField {...field("subject", form.subject, true)} value={draft.subject} onChange={(event) => change({ subject: event.target.value })} />

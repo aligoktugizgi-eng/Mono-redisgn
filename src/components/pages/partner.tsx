@@ -126,7 +126,7 @@ export function PartnerPage({ locale, id }: { locale: Locale; id: PartnerId }) {
               {text.expertise[expertise]}
             </PhotoCard>
           </div>
-          <nav aria-label={detail.back} className="mt-[3px] slab grid-cols-2 overflow-hidden rounded-cut">
+          <nav aria-label={detail.back} className="mt-[3px] slab joints grid-cols-2 rounded-cut">
             {([-1, 1] as const).map((step) => {
               const other = neighbour(step);
               return (

@@ -155,7 +155,7 @@ const en: Dictionary = {
     { value: "500+", label: "project references" },
   ],
   cta: {
-    title: "Let's design your project's floor together",
+    title: "Let’s design your project’s floor together",
     lead: "Share your load, traffic and tolerance needs. We settle the right floor system before work starts on site.",
     action: "Request a technical meeting",
   },

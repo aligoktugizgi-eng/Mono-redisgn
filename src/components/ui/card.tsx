@@ -10,7 +10,7 @@ const pad = "p-6 sm:p-7 lg:p-8";
 
 /** Joins cards into one slab, separated by thin saw-cut joints. */
 export function Slab({ className, ...props }: ComponentPropsWithoutRef<"div">) {
-  return <div className={clsx("slab overflow-hidden rounded-cut", className)} {...props} />;
+  return <div className={clsx("slab joints rounded-cut", className)} {...props} />;
 }
 
 export function Card({ level = 1, className, ...props }: ComponentPropsWithoutRef<"div"> & { level?: Level }) {

@@ -14,7 +14,7 @@ KIT = Path(__file__).resolve().parent / "kit"
 MODELS = ("cement_bag", "barrel_03")
 # Poly Haven names the files of a scan in its own way, ambientCG in another.
 WOODS = ("raw_plank_wall", "rough_wood", "oriented_strand_board")
-SHEETS = ("Cardboard002", "Cardboard004", "Paper002", "Foil003")
+SHEETS = ("Cardboard002", "Cardboard004", "Paper002")
 KINDS = {"Color": ("Diffuse", "diff"), "NormalGL": ("nor_gl", "nor_gl"), "Roughness": ("Rough", "rough")}
 
 

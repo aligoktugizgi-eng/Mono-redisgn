@@ -64,7 +64,7 @@ export function ExpertisePage({ locale }: { locale: Locale }) {
           <h2 id="more" data-reveal="lines" className="mb-10 text-h2 lg:mb-14">
             {text.rest}
           </h2>
-          <ul className="slab overflow-hidden rounded-cut md:grid-cols-3">
+          <ul className="slab joints rounded-cut md:grid-cols-3">
             {services.map((key) => (
               <li key={key} data-reveal="picture" className="grid">
                 <PhotoCard href={routes[key][locale]} photo={expertisePhoto[key]} title={text.routes[key]} sizes="(min-width: 48rem) max(45vw, 57rem), 150vw" className="lg:min-h-128">

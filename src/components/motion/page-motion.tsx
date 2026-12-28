@@ -74,6 +74,18 @@ export default function PageMotion() {
     return () => document.removeEventListener("click", onClick);
   }, []);
 
+  // The lamp below a group of slabs goes where the mouse goes.
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      const slabs = event.pointerType === "mouse" && event.target instanceof Element && event.target.closest<HTMLElement>(".joints");
+      if (!slabs) return;
+      const { left, top } = slabs.getBoundingClientRect();
+      slabs.style.setProperty("--mouse", `${Math.round(event.clientX - left)}px ${Math.round(event.clientY - top)}px`);
+    };
+    document.addEventListener("pointermove", onMove, { passive: true });
+    return () => document.removeEventListener("pointermove", onMove);
+  }, []);
+
   // A new page has another height, and web fonts can move lines.
   useEffect(() => {
     let current = true;

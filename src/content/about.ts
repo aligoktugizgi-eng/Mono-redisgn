@@ -15,7 +15,7 @@ interface AboutText {
 export const about: Record<Locale, AboutText> = {
   tr: {
     title: "Hepimiz tek ve muhteşem bir zemindeyiz",
-    lead: "Monoblok, Türkiye'nin lider endüstriyel zemin imalat firması olarak; dizayndan uygulamaya kadar tüm süreci aynı kalite disipliniyle yöneten proje ve saha uygulama ekibidir.",
+    lead: "Monoblok, Türkiye’nin lider endüstriyel zemin imalat firması olarak; dizayndan uygulamaya kadar tüm süreci aynı kalite disipliniyle yöneten proje ve saha uygulama ekibidir.",
     approach: {
       title: "Zemini tek bir yüzey değil, işletmenin çalışan sistemi olarak ele alırız",
       text: "Doğru endüstriyel zemin; kullanım amacı, trafik yükü, makine parkı, hijyen ihtiyacı, iklim koşulları, altyapı ve bakım stratejisi birlikte okunduğunda ortaya çıkar.",
@@ -56,7 +56,7 @@ export const about: Record<Locale, AboutText> = {
   },
   en: {
     title: "We are all on one magnificent floor",
-    lead: "Monoblok is Türkiye's leading industrial flooring manufacturer: the project and field team that manages the entire process, from design to application, with the same quality discipline.",
+    lead: "Monoblok is Türkiye’s leading industrial flooring manufacturer: the project and field team that manages the entire process, from design to application, with the same quality discipline.",
     approach: {
       title: "We treat the floor not as a single surface but as the working system of the business",
       text: "The right industrial floor emerges when intended use, traffic load, machine paths, hygiene needs, climate conditions, substructure and maintenance strategy are read together.",

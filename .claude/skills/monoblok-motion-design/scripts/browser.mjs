@@ -38,7 +38,8 @@ export async function open({ width, height, density = 1, touch = false, calm = f
   const browser = await chromium.launch({
     // Cloud sessions bring a browser along. Elsewhere it is the Chrome that is already there.
     channel: process.env.PLAYWRIGHT_BROWSERS_PATH ? undefined : "chrome",
-    args: live ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] : [],
+    // Without a graphics card the processor draws the 3D. Everywhere else the card does.
+    args: !live ? [] : process.platform === "linux" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] : ["--ignore-gpu-blocklist"],
   });
   const context = await browser.newContext({
     viewport: { width, height },

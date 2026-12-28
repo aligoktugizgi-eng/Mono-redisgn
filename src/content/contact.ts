@@ -105,7 +105,7 @@ export const contactText: Record<Locale, ContactText> = {
       ],
     },
     like: "{name} benzeri bir zemin",
-    place: { title: "Ofisimiz", map: "Google Haritalar'da aç", copy: "Adresi kopyala" },
+    place: { title: "Ofisimiz", map: "Google Haritalar’da aç", copy: "Adresi kopyala" },
   },
   en: {
     title: "Tell us about the floor you need",

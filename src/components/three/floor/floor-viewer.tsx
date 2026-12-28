@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Quiet } from "@/components/three/quiet";
 import { buttonStyles } from "@/components/ui/button";
-import { Slab } from "@/components/ui/card";
 import { ArrowIcon, MinusIcon, PlusIcon, ResetIcon } from "@/components/ui/icons";
 import { Name } from "@/components/ui/name";
 import { Picture } from "@/components/ui/picture";
@@ -145,8 +144,8 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
   const { layers } = text.systems[system];
 
   return (
-    <div ref={frame} data-reveal-block className="relative -mx-gutter lg:mx-0">
-      <Slab role="group" aria-label={text.systemsLabel} data-reveal="slab" className="mb-[3px] grid-cols-2 max-lg:rounded-none lg:grid-cols-4 lg:rounded-b-none">
+    <div ref={frame} data-reveal-block className="joints -mx-gutter lg:mx-0 lg:rounded-cut">
+      <div role="group" aria-label={text.systemsLabel} data-reveal="slab" className="slab mb-[3px] grid-cols-2 lg:grid-cols-4">
         {systemIds.map((id) => {
           const active = id === system;
           return (
@@ -177,9 +176,9 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
             </button>
           );
         })}
-      </Slab>
+      </div>
 
-      <Slab className="max-lg:rounded-none lg:grid-cols-5 lg:rounded-t-none">
+      <div className="slab lg:grid-cols-5">
         <div
           data-floor-panel
           // On a laptop the whole viewer fits below the header.
@@ -401,7 +400,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
             </div>
           </div>
         </div>
-      </Slab>
+      </div>
 
       <svg
         aria-hidden="true"

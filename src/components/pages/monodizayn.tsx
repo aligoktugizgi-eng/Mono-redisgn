@@ -121,7 +121,7 @@ export function MonoDizaynPage({ locale }: { locale: Locale }) {
           <h2 id="next" data-reveal="lines" className="mb-10 text-h2 lg:mb-14">
             {next.title}
           </h2>
-          <ul className="slab overflow-hidden rounded-cut md:grid-cols-3">
+          <ul className="slab joints rounded-cut md:grid-cols-3">
             {next.items.map(([key, text]) => (
               <li key={key} data-reveal="picture" className="grid">
                 <PhotoCard href={routes[key][locale]} photo={expertisePhoto[key]} title={names[key]} sizes="(min-width: 48rem) max(45vw, 50rem), 150vw" className="lg:min-h-112">

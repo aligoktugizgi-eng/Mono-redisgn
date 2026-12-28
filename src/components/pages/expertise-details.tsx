@@ -150,7 +150,7 @@ export function ExpertiseDetails({ locale, id }: { locale: Locale; id: Expertise
         <Section aria-labelledby="products" tone="soft">
           {heading(labels.products, "products")}
           <Reveal>
-            <ul className={clsx("slab overflow-hidden rounded-cut", productColumns[products.length])}>
+            <ul className={clsx("slab joints rounded-cut", productColumns[products.length])}>
               {products.map((partner) => {
                 const { name, short } = partnerText[locale][partner];
                 return (

@@ -6,12 +6,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FilmStage } from "@/components/three/film-stage";
 import type { FilmProps } from "@/components/three/film";
 import { Button } from "@/components/ui/button";
+import { Facts } from "@/components/ui/facts";
 import { ArrowIcon } from "@/components/ui/icons";
+import { Sources } from "@/components/ui/picture";
 import { Container } from "@/components/ui/section";
 import type { ReferencesText } from "@/content/references";
 import { around, layPlan, type FloorPlan as Layout } from "@/lib/floor-plan";
 import { formatArea, formatNumber } from "@/lib/numbers";
-import { Sources } from "@/components/ui/picture";
 import { planPicture } from "@/lib/opening-picture";
 import { noPicks, type Picks } from "@/lib/project-search";
 import { placeOf, type Category, type Project } from "@/lib/projects";
@@ -204,9 +205,7 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
             <>
               <span className="block font-medium">{filtered ? slab.project.name : kinds[slab.project.category]}</span>
               <span className="block text-muted tabular-nums">
-                {filtered
-                  ? [placeOf(slab.project), areaOf(slab.project)].filter(Boolean).join(" · ")
-                  : projectsIn(lifted.length)}
+                {filtered ? <Facts items={[placeOf(slab.project), areaOf(slab.project)]} /> : projectsIn(lifted.length)}
               </span>
             </>
           )}

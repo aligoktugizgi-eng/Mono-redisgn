@@ -89,10 +89,10 @@ test("what is typed before the scripts have arrived stays in the enquiry form", 
   const arrive = await openWithoutScripts(page, routes.contact.en);
   await page.locator("#name").fill("Ada");
   await page.locator("#consent").check();
+  await page.getByRole("checkbox", { name: "VNA" }).check({ force: true });
   arrive();
   await page.waitForLoadState("load");
   await page.locator("#email").fill("ada@example.com");
-  await page.getByRole("checkbox", { name: "VNA" }).check({ force: true });
   await expect(page.getByText(/^What will work on this floor.*: VNA|: VNA$/)).toBeVisible();
   await expect(page.locator("#name")).toHaveValue("Ada");
   await expect(page.locator("#consent")).toBeChecked();
