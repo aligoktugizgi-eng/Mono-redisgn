@@ -57,7 +57,7 @@ export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
                 {text.cta.lead}
               </p>
             </div>
-            <div data-reveal className="max-sm:w-full">
+            <div data-reveal className="shrink-0 max-sm:w-full">
               <MeetingLink locale={locale}>{text.cta.action}</MeetingLink>
             </div>
           </Reveal>

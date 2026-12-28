@@ -89,6 +89,8 @@ export function BenchStage({ text, systems }: BenchStageProps) {
           <FilmStage mirror={false}>{scene}</FilmStage>
         </div>
       )}
+      {/* The floor comes out of the dark and goes back into it, wherever the picture is cut. */}
+      <div className="absolute inset-0 -z-10 bg-[linear-gradient(var(--color-jet),transparent_7rem,transparent_calc(100%-10rem),var(--color-jet))]" />
       <div
         hidden
         data-film-surface
@@ -99,11 +101,12 @@ export function BenchStage({ text, systems }: BenchStageProps) {
       />
 
       <Container className="pointer-events-none relative pt-26 lg:pt-32">
-        <Reveal className="max-w-xl">
+        {/* The floor behind the text can be lit terrazzo, so a shade lies between them. */}
+        <Reveal className="relative w-fit max-w-xl before:absolute before:-inset-x-28 before:-inset-y-16 before:-z-10 before:bg-[radial-gradient(closest-side,rgb(5_5_5/0.78),rgb(5_5_5/0.5)_55%,transparent)]">
           <h2 id="bench" data-reveal="lines" className="text-h2">
             {text.title}
           </h2>
-          <p data-reveal className="mt-3 text-muted lg:mt-4">
+          <p data-reveal className="mt-3 text-soft/80 lg:mt-4">
             {text.text}
           </p>
         </Reveal>
