@@ -6,7 +6,7 @@
  *   public/images/{levelling,testing,maintenance}{,-done}-{wide,tall}.webp   the floor in each service, before and after
  *   public/images/floor-{uneven,worn,renewed}.webp   one floor from one place, for visitors to compare. Drawn as "compare"
  *
- *   npm install --no-save esbuild playwright
+ *   npm ci && npm ci --prefix lab
  *   node assets/hero/render-stills.mjs [name]
  */
 import { join } from "node:path";
@@ -24,7 +24,7 @@ for (const [shape, width, height] of [["wide", 1920, 1080], ["tall", 960, 1440]]
     const page = await stage.open(width, height);
     await page.evaluate((moment) => window.still(...moment), moment);
     await sharp(await page.screenshot())
-      .resize(width * 1.25, height * 1.25)
+      .resize(Math.round(width * 1.3334), Math.round(height * 1.3334))
       .webp(fine)
       .toFile(join(root, `public/images/${name}-${shape}.webp`));
     await page.close();
@@ -35,7 +35,7 @@ if (!only || only === "compare") {
   for (const [name, ...floor] of [["uneven", "levelling", true], ["worn", "maintenance", true], ["renewed", "levelling", false]]) {
     await page.evaluate((floor) => window.compare(...floor), floor);
     await sharp(await page.screenshot())
-      .resize(2400)
+      .resize(2560)
       .webp(small)
       .toFile(join(root, `public/images/floor-${name}.webp`));
   }

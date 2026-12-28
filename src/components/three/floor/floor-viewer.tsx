@@ -434,8 +434,8 @@ function Stills({ system, alt, hidden }: { system: SystemId; alt: string; hidden
       key={id}
       src={`/images/floor-${id}.webp`}
       alt={id === shown ? alt : ""}
-      width={1800}
-      height={1500}
+      width={2040}
+      height={1700}
       sizes="(min-width: 64rem) 62rem, 150vw"
       draggable={false}
       onLoad={() => setLoaded((now) => (now.includes(id) ? now : [...now, id]))}

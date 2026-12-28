@@ -252,7 +252,8 @@ const graded = /* glsl */ `
     vec2 cell = gl_FragCoord.xy;
     float noise = hash( cell + seed * 17.13 ) + hash( cell + seed * 31.71 + 57.0 ) - 1.0;
     film += noise * uGrain * sqrt( tone ) * ( 1.0 - tone );
-    film = mix( film, uPage, fall );
+    // Nothing gets darker than the page, or the picture would lie on it as a black rectangle.
+    film = mix( uPage + film * ( 1.0 - uPage ), uPage, fall );
     // Fine noise below one tone step keeps long dark gradients free of bands.
     film += ( hash( cell + 0.37 ) - 0.5 ) / 255.0;
     gl_FragColor = vec4( film, 1.0 );

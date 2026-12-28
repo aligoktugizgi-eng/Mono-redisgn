@@ -31,7 +31,7 @@ export function Steps({ items, photos }: StepsProps) {
   return (
     <div className="grid gap-x-16 lg:grid-cols-2">
       <div className="max-lg:sticky max-lg:top-header max-lg:z-10 max-lg:-mx-gutter max-lg:h-[34svh] max-lg:bg-jet lg:h-full">
-        <Deck photos={photos} active={active} sizes="(min-width: 64rem) 45vw, 100vw" className="h-full lg:sticky lg:top-28 lg:h-[min(70svh,40rem)] lg:rounded-cut" />
+        <Deck photos={photos} active={active} sizes="(min-width: 64rem) 80vw, 130vw" className="h-full lg:sticky lg:top-28 lg:h-[min(70svh,40rem)] lg:rounded-cut" />
       </div>
       <ol ref={list} className="lg:py-[12svh]">
         {items.map(([title, text], i) => (

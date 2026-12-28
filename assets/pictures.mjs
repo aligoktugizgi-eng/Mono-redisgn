@@ -4,7 +4,7 @@
  *
  * `npm run build` runs this first. It skips what is up to date and removes what is no longer needed.
  */
-import { copyFile, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,10 +21,12 @@ const recipe = Math.max(await age(fileURLToPath(import.meta.url)), await age(set
 const list = async (folder) => (await readdir(path.join(pub, folder), { recursive: true })).filter((f) => f.endsWith(".webp")).map((f) => path.join(folder, f));
 const pictures = [...(await list("images")), ...(await list("photos"))];
 
+/** Photographs hide more than the 3D pictures do, where squares would show in what is nearly black. */
+const quality = (source) => (source.includes(`${path.sep}photos${path.sep}`) ? 82 : 88);
+
+/** Never larger than it is. The widest size is what the largest screens get. */
 async function size(source, target, width) {
-  const picture = sharp(source);
-  if ((await picture.metadata()).width <= width) return copyFile(source, target);
-  await picture.resize(width).webp({ quality: 80, effort: 5, smartSubsample: true }).toFile(target);
+  await sharp(source).resize({ width, withoutEnlargement: true }).webp({ quality: quality(source), effort: 5, smartSubsample: true }).toFile(target);
 }
 
 const shade = Buffer.from(

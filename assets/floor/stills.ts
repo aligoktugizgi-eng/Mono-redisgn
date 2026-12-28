@@ -1,5 +1,5 @@
 /** Browser side of render-stills.mjs: draws the live model without the page around it. */
-import { Color, CustomToneMapping, PerspectiveCamera, Scene, TextureLoader, Vector3, WebGLRenderer, type Texture } from "three";
+import { Color, CustomToneMapping, DataTexture, PerspectiveCamera, Scene, TextureLoader, Vector3, WebGLRenderer, type Texture } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { Director } from "@/components/three/floor/director";
@@ -89,7 +89,10 @@ function hall(at: [number, number, number], to: [number, number, number], fov: n
   floor.parts.underlay.group.visible = false;
   // The slab it would mirror is out of reach.
   floor.ground.uLayer.value.y = 60;
-  floor.shared.uPower.value = 0.75;
+  floor.shared.uPower.value = 0.24;
+  // Black between the lamps, or the button and the words would stand on a grey floor.
+  floor.shared.uHall!.value = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  floor.shared.uHall!.value.needsUpdate = true;
   // Under the model the lamps are only a trace on the ground. Here they are all there is to see.
   floor.shared.uTubes.value.setScalar(1.91);
   floor.shared.uRig.value.set(1, 0);

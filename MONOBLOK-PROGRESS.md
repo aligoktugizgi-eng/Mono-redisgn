@@ -2,7 +2,7 @@
 
 This file says what is finished, what is being worked on and what is still open. It is brought up to date with every saved stage.
 
-Last update: 28 December 2026, 01:15 (UK)
+Last update: 28 December 2026, 02:00 (UK)
 
 ## Exact state
 
@@ -20,9 +20,11 @@ Last update: 28 December 2026, 01:15 (UK)
 
 ## In work: the night of 27 to 28 December
 
-- [ ] Glossy layers mirror a real hall with its roof, trusses, racks and doors, not only strips of light
-- [ ] Sharper concrete, quartz and resin, made in far higher resolution
-- [ ] New still pictures of the 3D scenes, made from the sharper materials
+- [x] Glossy layers and the rubber ring mirror a real hall with its roof, trusses, racks and doors, not only strips of light
+- [x] Concrete, quartz and resin made from real scans in far higher resolution
+- [x] All 53 photographs rebuilt from the lossless originals of monoblok.com.tr, sent in up to 2560 pixels
+- [x] The band at the foot of every page is black with white light, no longer steel blue
+- [ ] New still pictures of the 3D scenes, larger and made from the sharper materials (last round running: their black now meets the black of the page)
 - [ ] Every page looked at in Full HD and on tablet and phone, weak pictures repaired
 
 ## Open

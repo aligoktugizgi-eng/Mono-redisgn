@@ -1,11 +1,12 @@
-/** Runs a bundled scene in a browser without a graphics card, to photograph it. Needs `npm install --no-save esbuild playwright`. */
+/** Runs a bundled scene in a browser without a graphics card, to photograph it. Needs `npm ci` here and in lab/. */
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { extname, join } from "node:path";
-import { build } from "esbuild";
 import { chromium } from "playwright";
 
 export const root = join(import.meta.dirname, "..");
+const { build } = createRequire(join(root, "lab/"))("esbuild");
 /** For a picture that fills the window, and for a smaller one. Any less, and squares show in what is nearly black. */
 export const fine = { quality: 91, effort: 6, smartSubsample: true };
 export const small = { quality: 86, effort: 6, smartSubsample: true };

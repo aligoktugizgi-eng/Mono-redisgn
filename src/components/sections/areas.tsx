@@ -63,7 +63,7 @@ export function Areas({ locale }: { locale: Locale }) {
 function Slab() {
   return (
     <div data-slab aria-hidden="true">
-      <img src="/textures/slab-cut-sm.webp" alt="" loading="lazy" decoding="async" width={1536} height={160} />
+      <img src="/textures/slab-cut-sm.webp" srcSet="/textures/slab-cut-sm.webp 1536w, /textures/slab-cut.webp 3072w" sizes="100vw" alt="" loading="lazy" decoding="async" width={1536} height={160} />
     </div>
   );
 }

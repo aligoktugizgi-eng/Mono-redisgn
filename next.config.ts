@@ -13,7 +13,7 @@ const config: NextConfig = {
     loader: "custom",
     loaderFile: "./src/lib/picture-loader.ts",
     imageSizes: widths.filter((width) => width < 640),
-    deviceSizes: [...widths.filter((width) => width >= 640), 2400],
+    deviceSizes: widths.filter((width) => width >= 640),
   },
   experimental: { globalNotFound: true },
   // A wrong address below /en/ or /ar/ is answered in that language. All others get global-not-found.tsx.

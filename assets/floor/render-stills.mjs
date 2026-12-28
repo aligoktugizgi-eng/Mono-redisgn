@@ -1,16 +1,16 @@
 /**
  * Renders the pictures that stand in for the 3D floor, from the same code as the live scene:
- *   public/images/floor-<system>.webp   what each system opens with, 1800 x 1500
+ *   public/images/floor-<system>.webp   what each system opens with, 2040 x 1700
  *   public/images/floor-samples.webp    the 16 material samples in the list, 4 x 4
  *   public/images/<system>-wide.webp    how each system's own page opens, 2400 x 1400
  *   public/images/<system>-tall.webp    the same for upright screens, 1200 x 2000
- *   public/images/<system>-1-wide.webp  the scenes that follow, from 1 to 5, and -tall, at two thirds of the size
+ *   public/images/<system>-1-wide.webp  the scenes that follow, from 1 to 5, and -tall, at four fifths of the size
  *   public/images/range-wide.webp       how the page of all systems opens, and -tall. Its scenes are the opening pictures above
  *   public/images/floor-drawing-wide.svg the coating system as a technical drawing, on the MonoDizayn page, and -tall
  *   public/images/floor-apart-wide.webp the same as a real floor, from the same place, 2400 x 1350, and -tall, 1200 x 1500
  *   public/images/hall-floor-wide.webp  the empty floor behind the call to action, 2400 x 760, and -tall, 900 x 1000
  *
- *   npm install --no-save esbuild playwright
+ *   npm ci && npm ci --prefix lab
  *   node assets/floor/render-stills.mjs [viewer|film|apart|hall] [one scene of the films, 0 to 5, or all] [one system]
  */
 import { writeFile } from "node:fs/promises";
@@ -29,7 +29,7 @@ async function viewer() {
   const wide = await open(1200, 1000);
   for (const system of systems.filter(drawn)) {
     await wide.evaluate((id) => window.still(id), system);
-    const picture = sharp(await wide.screenshot()).resize(1800, 1500);
+    const picture = sharp(await wide.screenshot()).resize(2040, 1700);
     await picture.webp(fine).toFile(join(root, `public/images/floor-${system}.webp`));
   }
 
@@ -56,7 +56,7 @@ async function film(crop, width, height) {
       if (one !== "all" && scene !== Number(one)) continue;
       await page.evaluate(([id, at]) => window.film(id, at), [system, scene]);
       const picture = sharp(await page.screenshot());
-      if (scene) picture.resize(Math.round(width * 1.333));
+      if (scene) picture.resize(Math.round(width * 1.6));
       await picture.webp(scene ? small : fine).toFile(join(root, `public/images/${system}${scene ? `-${scene}` : ""}-${crop}.webp`));
     }
   }

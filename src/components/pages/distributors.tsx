@@ -11,7 +11,7 @@ export function DistributorsPage({ locale }: { locale: Locale }) {
   const { title, lead, portfolio, promise, supply } = distributorsText[locale];
   return (
     <>
-      <PageHero photo="partners/dramix" title={title} lead={lead} />
+      <PageHero photo="partners/rinol" title={title} lead={lead} />
 
       <Section aria-labelledby="portfolio" space="tight">
         <Reveal className="mb-8 max-w-3xl lg:mb-10">

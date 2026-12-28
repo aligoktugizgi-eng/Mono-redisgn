@@ -1,6 +1,6 @@
 import { DoubleSide, ShaderMaterial, type Color, type IUniform, type Texture, type Vector4 } from "three";
 import { trowel, type Shared, type SheetLook } from "../floor/materials";
-import { course, studio } from "../floor/studio";
+import { course, HALL, studio } from "../floor/studio";
 import { expose, pass } from "../lens";
 import { POINTS, shape, SLICES } from "./rubber";
 
@@ -22,6 +22,8 @@ export interface Pictures {
   skin: Texture;
   open: Texture;
   resin: Texture;
+  /** What everything here mirrors, with the first row on top. The others have it at the bottom. */
+  hall: Texture;
 }
 
 const things = /* glsl */ `
@@ -189,7 +191,7 @@ const eye = /* glsl */ `
 
 function material(own: keyof typeof OWN, vertexShader: string, fragmentShader: string, uniforms: Record<string, IUniform>) {
   // Seen in the floor, things are inside out, so both sides are drawn.
-  return new ShaderMaterial({ defines: { OWN: OWN[own] }, uniforms, vertexShader, fragmentShader: things + eye + steady + grooved + fragmentShader, side: DoubleSide });
+  return new ShaderMaterial({ defines: { OWN: OWN[own], HALL, VEIL: "0.03" }, uniforms, vertexShader, fragmentShader: things + eye + steady + grooved + fragmentShader, side: DoubleSide });
 }
 
 /** The ring is a spline over the points that the physics moves. Both corners and light come from it, so it is round however it bends. */
@@ -412,7 +414,7 @@ export interface GroundUniforms {
 /** The polished floor of the stage. It takes each of the four finishes and mirrors what stands on it, softer the higher it is. */
 export const groundMaterial = (shared: Shared, scene: Things, { skin, open, resin }: Pictures, own: GroundUniforms, taps: number) =>
   new ShaderMaterial({
-    defines: { OWN: OWN.floor, TAPS: taps },
+    defines: { OWN: OWN.floor, TAPS: taps, HALL },
     uniforms: { ...shared, ...scene, ...own, uResin: { value: resin }, uSkin: { value: skin }, uOpen: { value: open } },
     vertexShader: /* glsl */ `
     varying vec3 vWorld;

@@ -1,6 +1,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  ClampToEdgeWrapping,
   Color,
   DataTexture,
   DepthTexture,
@@ -11,6 +12,7 @@ import {
   MathUtils,
   Matrix4,
   Mesh,
+  MirroredRepeatWrapping,
   NearestFilter,
   PerspectiveCamera,
   Plane,
@@ -157,13 +159,16 @@ export class Bench implements Film {
     this.set = settings[quality];
     const { set, shared, things, scene, cageTexture } = this;
     // Other scenes on the page use the same pictures, each in its own way.
-    pictures = { skin: pictures.skin.clone(), open: pictures.open.clone(), resin: pictures.resin.clone() };
+    pictures = { skin: pictures.skin.clone(), open: pictures.open.clone(), resin: pictures.resin.clone(), hall: pictures.hall.clone() };
     this.pictures = Object.values(pictures);
     for (const [name, texture] of Object.entries(pictures) as [keyof Pictures, Texture][]) {
       texture.wrapS = texture.wrapT = RepeatWrapping;
       texture.anisotropy = name === "resin" ? 2 : set.anisotropy;
-      if (name === "skin" || name === "open") texture.colorSpace = "srgb";
+      if (name !== "resin") texture.colorSpace = "srgb";
     }
+    pictures.hall.wrapS = MirroredRepeatWrapping;
+    pictures.hall.wrapT = ClampToEdgeWrapping;
+    shared.uHall = { value: pictures.hall };
     cageTexture.minFilter = cageTexture.magFilter = NearestFilter;
 
     this.map = new WebGLRenderTarget(set.map, set.map, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, depthBuffer: false });

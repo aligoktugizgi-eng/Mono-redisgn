@@ -63,7 +63,9 @@ interactive parts, the 3D pictures, and most of the Arabic, which a native speak
 To add a project, append a row. Search, filters, the plan and the figures at the top follow. Then render the still picture
 of the plan again (`node assets/plan/render-stills.mjs`).
 
-Photographs were darkened to fit the site with `assets/photos/prepare.py`. Its list says which original became which file.
+Photographs were darkened to fit the site with `assets/photos/prepare.py`. Its list says which original became which file. It
+starts from the lossless files that monoblok.com.tr keeps beside its smaller ones, and gives large and dense screens half as
+many pixels again per side, with the fine contrast that such a change of size costs. Nothing is invented in them.
 
 `npm run build` first makes every picture in several widths, and a card with the logo for links shared in messages
 (`assets/pictures.mjs`, sizes and cards in `src/lib/pictures.json`). Nothing is converted while visitors wait. A new picture
@@ -165,6 +167,12 @@ Only the drops of water on a finished, sealed floor take their own time.
 `film.tsx` runs these films and the hero alike, with the same rules for slow devices. Where 3D cannot run, or visitors
 prefer less motion, a still picture of each scene takes its place. The same pictures stand in for whoever scrolls, or comes
 back to the middle of the page, before the film has loaded.
+
+## What shines mirrors a real hall
+
+The glossy layers, the ring and its floor mirror one hall with roof, trusses, racks and dock doors. Blender traced its light
+once (`assets/hall/hall.py`), and the shaders look into that picture from wherever they are. Its long lights are worked out
+exactly on top (`studio.ts`), so they stay sharp at any size. The stone in the concrete was scanned: see `assets/floor/README.md`.
 
 ## 3D hero
 

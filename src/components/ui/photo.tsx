@@ -6,7 +6,7 @@ interface PhotoProps {
   name: string;
   /** What it shows, for screen readers. Leave it out where the text beside it says the same. */
   alt?: string;
-  /** Width on screen, as for the sizes attribute of an image. */
+  /** Width of the whole photo on screen, as for the sizes attribute of an image. In a tall box that is more than the box is wide. */
   sizes: string;
   priority?: boolean;
   /** Loads even while something covers it. */

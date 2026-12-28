@@ -179,6 +179,10 @@ export const studio = /* glsl */ `
      * rows near the horizon.
      */
     uniform sampler2D uHall;
+    #ifndef VEIL
+      /** Blurs the hall further than the finish does. For small round things, where racks and trusses shrink to specks. */
+      #define VEIL 0.0
+    #endif
     vec3 room( vec3 o, vec3 d, float a ) {
       // The picture was taken from one place. So look up where the ray ends, at the roof, the far wall or the racks, as seen from there.
       float t = min( min( ( 6.8 - o.y ) / max( d.y, 1e-3 ), ( 21.0 + o.z ) / max( - d.z, 1e-3 ) ), ( 9.0 - o.x * sign( d.x ) ) / max( abs( d.x ), 1e-3 ) );
@@ -204,7 +208,7 @@ export const studio = /* glsl */ `
     if ( d.y < 0.0 ) { o.y = - o.y; d.y = - d.y; }
     a += 0.05 * ( 1.0 - up );
     #ifdef HALL
-      vec3 light = room( o, d, a ) * HALL * dot( uTubes, vec4( 0.25 ) );
+      vec3 light = room( o, d, a + VEIL ) * HALL * dot( uTubes, vec4( 0.25 ) );
     #else
       // The far end, where daylight comes in through a row of dock doors.
       float end = ( 20.0 + o.z ) / max( - d.z, 1e-3 );

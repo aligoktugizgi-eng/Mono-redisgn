@@ -20,7 +20,7 @@ export function ReferencesPage({ locale }: { locale: Locale }) {
   ] as const;
   return (
     <>
-      <PageHero photo="istanbul-airport" title={text.title} lead={text.lead} />
+      <PageHero photo="turkish-cargo" title={text.title} lead={text.lead} />
       <Section space="none" className="pt-section-tight">
         <Reveal>
           <dl className="grid grid-cols-3 gap-6 sm:gap-8">

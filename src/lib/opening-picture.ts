@@ -10,10 +10,10 @@ export type OpeningPicture = HallPicture | "range" | SystemId;
 type Sizes = Record<"wide" | "tall", readonly [number, number]>;
 
 /** Pixels in the files, rendered by assets/hero and assets/floor. */
-const hall: Sizes = { wide: [1920, 1080], tall: [960, 1440] };
+const hall: Sizes = { wide: [2560, 1440], tall: [1280, 1920] };
 const system: Sizes = { wide: [2400, 1400], tall: [1200, 2000] };
-const scene: Sizes = { wide: [1600, 933], tall: [800, 1333] };
-const plan: Sizes = { wide: [1920, 1200], tall: [900, 1700] };
+const scene: Sizes = { wide: [1920, 1120], tall: [960, 1600] };
+const plan: Sizes = { wide: [2560, 1600], tall: [900, 1700] };
 const apart: Sizes = { wide: [2400, 1350], tall: [1200, 1500] };
 
 export type Framing = Record<"wide" | "tall", ReturnType<typeof getImageProps>["props"]>;
@@ -32,7 +32,7 @@ export const openingPicture = (name: OpeningPicture) =>
 
 /** A photograph from /photos at the top of a page. An upright screen shows a slice of it, so it loads more than its own width. */
 export function openingPhoto(name: string): Framing {
-  const crop = (sizes: string) => getImageProps({ alt: "", sizes, priority: true, src: `/photos/${name}.webp`, width: 1672, height: 941 }).props;
+  const crop = (sizes: string) => getImageProps({ alt: "", sizes, priority: true, src: `/photos/${name}.webp`, width: 2508, height: 1412 }).props;
   return { wide: crop("100vw"), tall: crop("220vw") };
 }
 

@@ -11,7 +11,7 @@ export function BrandsPage({ locale }: { locale: Locale }) {
   const names = dictionaries[locale].routes;
   return (
     <>
-      <PageHero photo="fresh-concrete" title={title} lead={lead} />
+      <PageHero photo="xcoat-hall" title={title} lead={lead} />
       <Section space="tight" className="pt-0">
         <BrandPanels
           items={brands.map((brand) => ({

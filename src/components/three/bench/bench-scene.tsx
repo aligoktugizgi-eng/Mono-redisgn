@@ -32,10 +32,13 @@ const files = (size: string) => ({
   resin: "/textures/floor-resin.webp",
 });
 const pictures: Record<Quality, ReturnType<typeof files>> = { low: files("-sm"), high: files("") };
+const rooms: Record<Quality, { hall: string }> = { low: { hall: "/textures/hall-sm.webp" }, high: { hall: "/textures/hall.webp" } };
 
 function Stage({ reel, system, entered, handle, onTouch }: Omit<BenchSceneProps, keyof FilmProps> & { reel: ReelProps }) {
   const { gl, invalidate } = useThree();
-  const loaded = usePictures(pictures[reel.quality], true);
+  const surfaces = usePictures(pictures[reel.quality], true);
+  const room = usePictures(rooms[reel.quality]);
+  const loaded = useMemo(() => ({ ...surfaces, ...room }), [surfaces, room]);
   const first = useRef(system);
   const film = useMemo(() => new Bench(gl, loaded, reel.quality, first.current), [gl, loaded, reel.quality]);
   useFilm(film, reel, Object.values(loaded));

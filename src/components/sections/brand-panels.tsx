@@ -35,7 +35,7 @@ export function BrandPanels({ items }: { items: BrandPanel[] }) {
           >
             <Photo
               name={photo}
-              sizes="(min-width: 64rem) 60vw, 180vw"
+              sizes="(min-width: 64rem) 95vw, 180vw"
               className={clsx("-z-20 transition-[scale,opacity] duration-1200 ease-level", !open && "lg:scale-108 lg:opacity-45")}
             />
             <div className="absolute inset-0 -z-10 bg-linear-to-t from-jet via-jet/60 via-45% to-jet/15" />

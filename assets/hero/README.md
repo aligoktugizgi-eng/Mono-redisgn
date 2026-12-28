@@ -10,10 +10,10 @@ The still pictures are frames of the live scene, so the change from one to the o
 after any change to `src/components/three/hero` or `lens.ts`:
 
 ```bash
-npm install --no-save esbuild playwright
+npm ci --prefix lab
 node assets/hero/render-stills.mjs
 ```
 
 Only the racks and goods come from Blender. Haze, lamps, floor, laser and dust are worked out live in
-`src/components/three/hero/materials.ts`. If you move or change a lamp or the door, update `lamps` and `door` there.
+`src/components/three/hero/materials.ts`. The concrete of the floor is a scan, see `../hall/ground.py`. If you move or change a lamp or the door, update `lamps` and `door` there.
 The end wall on the contact page, its door and the yard outside are drawn there too, and cut the baked aisle short.

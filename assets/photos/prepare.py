@@ -1,67 +1,72 @@
 """
 Photographs and logos from monoblok.com.tr, brought into the look of this site.
-Run with Pillow and numpy:  python assets/photos/prepare.py <folder with the originals> [name ...]
+Run with Pillow, numpy and scipy:  python assets/photos/prepare.py <folder for the originals> [name ...]
+What the folder does not hold yet is downloaded: the lossless files that the current site keeps beside its smaller ones.
 The name "icons" makes the icons of the site from the official white logo in public/images.
 
 Dark originals stay nearly as they are. Bright ones are printed down like night shots: less exposure, deeper
 shadows with a trace of navy, quieter colours. Logos on white become soft white marks on nothing.
 """
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from urllib.request import Request, urlopen
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter
 
 root = Path(__file__).resolve().parents[2] / "public" / "photos"
-E = "v5__expertise__"
-P = "__storage__upload__files__publicpartners__"
-D = "__storage__upload__files__publicbrand__dealers__"
-B = "__storage__upload__files__publicbrand__"
+site = "https://monoblok.com.tr/storage/upload/files/public/site-assets/monoblok/assets/"
+E = "v5/expertise/"
+P = "partners/"
+D = "brand/dealers/"
+B = "brand/"
 
 # name: (original, exposure, colour, shade)
 #   exposure  how much of the light is kept     colour  how much of the saturation
 #   shade     (x, y, strength): where the light falls, the rest of the frame sinks away from there
 photos = {
-    "warehouse": ("v3__op__op-1.webp", 0.62, 0.8, (0.5, 0.35, 0.5)),
-    "heavy-industry": ("v3__op__op-2.webp", 0.8, 0.8, None),
-    "hangar": ("v3__op__op-3.webp", 0.95, 0.9, None),
-    "public-hall": ("v3__op__op-4.webp", 0.2, 0.6, (0.6, 0.4, 0.7)),
-    "deflectometer": ("v3__perf__perf-1.webp", 0.85, 0.85, None),
-    "moisture-meter": ("v3__perf__perf-2.webp", 0.85, 0.85, None),
-    "schmidt-hammer": ("v3__perf__perf-3.webp", 0.85, 0.85, None),
-    "straightedge": ("v3__perf__perf-4.webp", 0.8, 0.85, None),
-    "dark-floor": ("v3__perf__perf-5.webp", 0.85, 0.85, None),
-    "bosphorus-bridge": ("v3__ref__ref-1.webp", 0.3, 0.75, (0.7, 0.5, 0.6)),
-    "akasya": ("v3__ref__ref-2.webp", 0.5, 0.8, (0.65, 0.5, 0.4)),
-    "istanbul-airport": ("v3__ref__ref-3.webp", 0.34, 0.8, (0.6, 0.6, 0.5)),
-    "hayat-kimya": ("v3__ref__ref-4.webp", 0.5, 0.75, (0.5, 0.5, 0.4)),
-    "turkish-cargo": ("v3__ref__ref-5.webp", 0.36, 0.8, (0.6, 0.5, 0.5)),
-    "card-concrete": ("v3__cards__card-1.webp", 0.7, 0.8, None),
-    "card-coating": ("v3__cards__card-2.webp", 0.75, 0.8, None),
-    "card-gloss": ("v3__cards__card-3.webp", 0.7, 0.8, None),
-    "card-polishing": ("v3__cards__card-4.webp", 0.7, 0.8, None),
-    "card-racks": ("v3__cards__card-5.webp", 0.7, 0.8, None),
-    "card-joint": ("v3__cards__card-6.webp", 0.6, 0.8, None),
-    "card-measuring": ("v3__cards__card-7.webp", 0.7, 0.8, None),
-    "xcoat-texture": ("v3__xcoat__xcoat-1.webp", 0.85, 0.8, None),
-    "xcoat-plant": ("v3__xcoat__xcoat-2.webp", 0.85, 0.8, None),
-    "xcoat-scrubber": ("v3__xcoat__xcoat-3.webp", 0.85, 0.8, None),
-    "xcoat-drops": ("v3__xcoat__xcoat-4.webp", 0.85, 0.8, None),
-    "xcoat-half": ("v3__xcoat__xcoat-5.webp", 0.8, 0.8, None),
-    "xcoat-food": ("v3__xcoat__xcoat-6.webp", 0.42, 0.8, (0.55, 0.5, 0.4)),
-    "xcoat-hall": (E + "monofloor-x-coat-dark-epoxy-hero.webp", 1.0, 0.9, None),
-    "epoxy": (E + "endustriyel-zemin-kaplama-epoxy-application-hero.webp", 0.8, 0.36, None),
-    "laser-screed": (E + "zemin-beton-imalati-laser-screed-hero.webp", 0.2, 0.7, (0.62, 0.55, 0.75)),
-    "power-trowels": (E + "zemin-beton-imalati-power-trowel-hero-01.webp", 0.26, 0.7, (0.6, 0.62, 0.7)),
-    "fresh-concrete": (E + "zbi-concrete-floor-band.webp", 0.24, 0.6, (0.5, 0.6, 0.6)),
-    "polished-concrete": (E + "beton-zemin-parlatma-polished-concrete-hero.webp", 0.2, 0.6, (0.68, 0.6, 0.75)),
-    "coating-work": (E + "kaplama-uygulama-01.webp", 0.3, 0.6, (0.55, 0.55, 0.65)),
-    "coating-hall": (E + "kaplama-uygulama-02.webp", 0.3, 0.6, (0.55, 0.55, 0.65)),
-    "narrow-aisle": (E + "duzeltme-photo-band-light.webp", 0.26, 0.6, (0.5, 0.5, 0.7)),
-    "crack-repair": (E + "bakim-catlak-onarim-02.webp", 0.34, 0.65, (0.5, 0.55, 0.6)),
-    "joint-repair": (E + "bakim-derz-onarim-01.webp", 0.34, 0.65, (0.5, 0.55, 0.6)),
-    "renewed-hall": (E + "bakim-photo-band-light.webp", 0.2, 0.6, (0.55, 0.55, 0.7)),
-    "instruments": (E + "performans-photo-band-light.webp", 0.24, 0.6, (0.55, 0.5, 0.7)),
+    "warehouse": ("v3/op/op-1.png", 0.62, 0.8, (0.5, 0.35, 0.5)),
+    "heavy-industry": ("v3/op/op-2.png", 0.8, 0.8, None),
+    "hangar": ("v3/op/op-3.png", 0.95, 0.9, None),
+    "public-hall": ("v3/op/op-4.png", 0.2, 0.6, (0.6, 0.4, 0.7)),
+    "deflectometer": ("v3/perf/perf-1.png", 0.85, 0.85, None),
+    "moisture-meter": ("v3/perf/perf-2.png", 0.85, 0.85, None),
+    "schmidt-hammer": ("v3/perf/perf-3.png", 0.85, 0.85, None),
+    "straightedge": ("v3/perf/perf-4.png", 0.8, 0.85, None),
+    "dark-floor": ("v3/perf/perf-5.png", 0.85, 0.85, None),
+    "bosphorus-bridge": ("v3/ref/ref-1.png", 0.3, 0.75, (0.7, 0.5, 0.6)),
+    "akasya": ("v3/ref/ref-2.png", 0.5, 0.8, (0.65, 0.5, 0.4)),
+    "istanbul-airport": ("v3/ref/ref-3.png", 0.34, 0.8, (0.6, 0.6, 0.5)),
+    "hayat-kimya": ("v3/ref/ref-4.png", 0.5, 0.75, (0.5, 0.5, 0.4)),
+    "turkish-cargo": ("v3/ref/ref-5.png", 0.36, 0.8, (0.6, 0.5, 0.5)),
+    "card-concrete": ("v3/cards/card-1.png", 0.7, 0.8, None),
+    "card-coating": ("v3/cards/card-2.png", 0.75, 0.8, None),
+    "card-gloss": ("v3/cards/card-3.png", 0.7, 0.8, None),
+    "card-polishing": ("v3/cards/card-4.png", 0.7, 0.8, None),
+    "card-racks": ("v3/cards/card-5.png", 0.7, 0.8, None),
+    "card-joint": ("v3/cards/card-6.png", 0.6, 0.8, None),
+    "card-measuring": ("v3/cards/card-7.png", 0.7, 0.8, None),
+    "xcoat-texture": ("v3/xcoat/xcoat-1.png", 0.85, 0.8, None),
+    "xcoat-plant": ("v3/xcoat/xcoat-2.png", 0.85, 0.8, None),
+    "xcoat-scrubber": ("v3/xcoat/xcoat-3.png", 0.85, 0.8, None),
+    "xcoat-drops": ("v3/xcoat/xcoat-4.png", 0.85, 0.8, None),
+    "xcoat-half": ("v3/xcoat/xcoat-5.png", 0.8, 0.8, None),
+    "xcoat-food": ("v3/xcoat/xcoat-6.png", 0.42, 0.8, (0.55, 0.5, 0.4)),
+    "xcoat-hall": (E + "monofloor-x-coat-dark-epoxy-hero.png", 1.0, 0.9, None),
+    "epoxy": (E + "endustriyel-zemin-kaplama-epoxy-application-hero.png", 0.8, 0.36, None),
+    "laser-screed": (E + "zemin-beton-imalati-laser-screed-hero.png", 0.2, 0.7, (0.62, 0.55, 0.75)),
+    "power-trowels": (E + "zemin-beton-imalati-power-trowel-hero-01.png", 0.26, 0.7, (0.6, 0.62, 0.7)),
+    "fresh-concrete": (E + "zbi-concrete-floor-band.jpg", 0.24, 0.6, (0.5, 0.6, 0.6)),
+    "polished-concrete": (E + "beton-zemin-parlatma-polished-concrete-hero.png", 0.2, 0.6, (0.68, 0.6, 0.75)),
+    "coating-work": (E + "kaplama-uygulama-01.png", 0.3, 0.6, (0.55, 0.55, 0.65)),
+    "coating-hall": (E + "kaplama-uygulama-02.png", 0.3, 0.6, (0.55, 0.55, 0.65)),
+    "narrow-aisle": (E + "duzeltme-photo-band-light.png", 0.26, 0.6, (0.5, 0.5, 0.7)),
+    "crack-repair": (E + "bakim-catlak-onarim-02.png", 0.34, 0.65, (0.5, 0.55, 0.6)),
+    "joint-repair": (E + "bakim-derz-onarim-01.png", 0.34, 0.65, (0.5, 0.55, 0.6)),
+    "renewed-hall": (E + "bakim-photo-band-light.png", 0.2, 0.6, (0.55, 0.55, 0.7)),
+    "instruments": (E + "performans-photo-band-light.png", 0.24, 0.6, (0.55, 0.5, 0.7)),
     "partners/dramix": (P + "bekaert-panel.webp", 0.2, 0.7, (0.5, 0.45, 0.8)),
     "partners/adfil": (P + "adfil-panel.webp", 0.26, 0.5, (0.5, 0.7, 0.85)),
     "partners/permaban": (P + "permaban-panel.webp", 0.3, 0.55, (0.7, 0.6, 0.7)),
@@ -110,6 +115,28 @@ def studio(light):
     return light * front + (0.003 + glow * np.array([0.012, 0.016, 0.025])) * (1 - front)
 
 
+def original(folder, name):
+    file = folder / name.replace("/", "__")
+    if not file.exists():
+        with urlopen(Request(site + name, headers={"User-Agent": "Mozilla/5.0"})) as answer:
+            file.write_bytes(answer.read())
+    return Image.open(file)
+
+
+def enlarge(shown, times):
+    """
+    For large and dense screens, which would do it themselves and leave it soft. Nothing is invented: detail as fine as a
+    pixel gets its contrast back, never beyond what lies around it, so that no edge gets a halo.
+    """
+    height, width = shown.shape[:2]
+    size = (round(width * times), round(height * times))
+    large = np.stack([np.asarray(Image.fromarray(shown[..., c].astype(np.float32)).resize(size, Image.LANCZOS)) for c in range(3)], axis=-1)
+    level = grey(large)[..., 0]
+    crisp = level + 0.9 * (level - gaussian_filter(level, 0.75 * times))
+    crisp = np.clip(crisp, minimum_filter(level, 3) - 0.01, maximum_filter(level, 3) + 0.01)
+    return large + (crisp - level)[..., None]
+
+
 def grade(image, exposure, colour, shade):
     light = linear(np.asarray(image.convert("RGB"), dtype=np.float64) / 255)
     height, width = light.shape[:2]
@@ -134,9 +161,9 @@ def grade(image, exposure, colour, shade):
     light = level + (light - level) * colour
     # A trace of navy in the shadows, none in the lights.
     light = light + np.array([0.0004, 0.0009, 0.0022]) * np.exp(-level / 0.02)
-    out = np.clip(display(light), 0, 1)
-    # Grain finer than one step of the scale keeps dark gradients from banding.
-    out = out + np.random.default_rng(3).normal(0, 0.0035, (height, width, 1))
+    out = enlarge(np.clip(display(light), 0, 1), 2 if width < 600 else 1.5)
+    # Grain as fine as one step of the scale keeps dark gradients from banding.
+    out = out + np.random.default_rng(3).normal(0, 0.004, (*out.shape[:2], 1))
     return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
 
 
@@ -176,22 +203,29 @@ def icons():
         icon.convert("RGB").save(root.parents[1] / "src" / "app" / f"{name}.png", optimize=True)
 
 
+def photo(folder, name):
+    source, *how = photos[name]
+    path = root / f"{name}.webp"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Visitors get smaller files made from this one, see assets/pictures.mjs. So it keeps nearly everything.
+    grade(original(folder, source), *how).save(path, quality=93, method=6)
+
+
+def logo(folder, name):
+    path = root / "logos" / f"{name}.webp"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    picture = original(folder, logos[name])
+    picture = mark(rocland(picture) if name == "rocland" else picture)
+    picture.thumbnail((640, 200), Image.LANCZOS)
+    picture.save(path, quality=88, alpha_quality=92, method=6)
+
+
 if __name__ == "__main__":
-    originals, only = Path(sys.argv[1]), set(sys.argv[2:])
-    for name, (source, *how) in photos.items():
-        if only and name not in only:
-            continue
-        path = root / f"{name}.webp"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        grade(Image.open(originals / source), *how).save(path, quality=80, method=6)
-    for name, source in logos.items():
-        if only and name not in only:
-            continue
-        path = root / "logos" / f"{name}.webp"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        logo = Image.open(originals / source)
-        logo = mark(rocland(logo) if name == "rocland" else logo)
-        logo.thumbnail((640, 200), Image.LANCZOS)
-        logo.save(path, quality=88, alpha_quality=92, method=6)
+    folder, only = Path(sys.argv[1]), set(sys.argv[2:])
+    folder.mkdir(parents=True, exist_ok=True)
+    with ProcessPoolExecutor() as workers:
+        jobs = [workers.submit(make, folder, name) for make, names in ((photo, photos), (logo, logos)) for name in names if not only or name in only]
+        for job in jobs:
+            job.result()
     if not only or "icons" in only:
         icons()

@@ -2,7 +2,7 @@
  * Renders the pictures that stand in for the plan of all floors on the references page, from the same code as the live
  * scene, for wide and for upright screens: public/images/plan-{wide,tall}.webp
  *
- *   npm install --no-save esbuild playwright
+ *   npm ci && npm ci --prefix lab
  *   node assets/plan/render-stills.mjs
  */
 import { join } from "node:path";
@@ -14,7 +14,7 @@ for (const [shape, width, height] of [["wide", 1440, 900], ["tall", 450, 850]]) 
   const page = await stage.open(width, height);
   await page.evaluate(() => window.still());
   await sharp(await page.screenshot())
-    .resize(...(shape === "wide" ? [1920, 1200] : [900, 1700]))
+    .resize(...(shape === "wide" ? [2560, 1600] : [900, 1700]))
     .webp(fine)
     .toFile(join(root, `public/images/plan-${shape}.webp`));
   await page.close();

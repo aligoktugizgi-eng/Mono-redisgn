@@ -1,5 +1,5 @@
 {
-  "widths": [384, 640, 828, 1200, 1600],
+  "widths": [384, 640, 828, 1200, 1600, 2048, 2560],
   "cards": {
     "home": "images/aisle-wide",
     "about": "photos/dark-floor",

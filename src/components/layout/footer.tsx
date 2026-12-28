@@ -27,7 +27,7 @@ export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
     <footer>
       <section
         aria-labelledby="footer-cta"
-        className="relative isolate overflow-clip bg-jet-soft bg-[radial-gradient(70%_160%_at_78%_100%,var(--color-navy-1),transparent)] py-section-tight rtl:bg-[radial-gradient(70%_160%_at_22%_100%,var(--color-navy-1),transparent)]"
+        className="relative isolate overflow-clip bg-jet-soft bg-[radial-gradient(70%_160%_at_var(--glow)_100%,color-mix(in_oklab,var(--color-navy-1)_50%,transparent),transparent)] py-section-tight [--glow:78%] rtl:[--glow:22%]"
       >
         {/* The floor of the hall once more, its lamps on the side where the button is. It fades out before it reaches the text. */}
         <div
