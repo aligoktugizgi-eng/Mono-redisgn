@@ -226,7 +226,9 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     sheet("coating", "coat-2", [topcoat], 0, holders[2], "deep"),
   ];
   const rain = quartzMaterial(on("coating", [topcoat, third]), coat.bed);
-  const quartz = place("coating", "grain", rain, 1);
+  const quartz = new Group();
+  parts.coating.group.add(quartz);
+  for (const name of meshes.keys()) if (name.startsWith("grain-")) place("coating", name, rain, 1, quartz);
   const primed = sheet("primer", "primer", [topcoat, coating], 3);
   place("base", "sides", concreteMaterial(slab, surfaces, true, cast), 4);
   place("base", "top", concreteMaterial(slab, surfaces, false, cast), 4);

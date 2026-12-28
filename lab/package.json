@@ -8,6 +8,7 @@
     "bits": "node bits.mjs",
     "part": "node part.mjs",
     "model": "node model.mjs",
+    "quartz": "node quartz.mjs",
     "render": "node jolteon.mjs",
     "squoosh": "node squoosh.mjs",
     "frame": "node frame.mjs",

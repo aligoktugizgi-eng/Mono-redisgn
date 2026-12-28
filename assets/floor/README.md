@@ -9,8 +9,13 @@ python model.py        # raw.glb
 npx gltfpack -i raw.glb -o ../../public/models/floor.glb -cc -mi -km -kv -vp 14 -vtf -vn 10
 ```
 
-`python textures.py 0.75 ../../public/textures coating` draws only the pictures of the coating: its cut edge and the quartz
+`python textures.py 1.5 ../../public/textures coating` draws only the pictures of the coating: its cut edge and the quartz
 that lies under the clear resin.
+
+No grain of that quartz was placed by hand. `npm run quartz` in lab/ throws 7,220 crushed crystals into a tile without edges
+and lets Rapier, a physics engine, move them until they lie still. That takes a minute and gives `quartz.json`. `textures.py`
+draws the bed from above, with the slope of every face and the shade between the grains. `model.py` sets the same grains as
+solid stones on the open step, each exactly on its own picture.
 
 The stone in the concrete is real. `textures.py` fetches these scans on its first run, all CC0, which means free for any use:
 "granular concrete" from Poly Haven, and Granite001A, 002A, 005A, 006A, Marble006, Marble012 and Rock050 from ambientCG. It

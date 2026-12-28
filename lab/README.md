@@ -14,6 +14,7 @@ npm start          # http://localhost:3222/lab/ with one example per library
 | `npm run check` | Opens all examples and says which ones run. Pictures land in `results/` |
 | `npm run bits GlareHover` | Fetches one component of [React Bits](https://reactbits.dev) as an example. It is not kept in the project because of its licence |
 | `npm run part ../assets/hero/cad/guard.sculta` | Builds a part drawn as text ([Sculta](https://github.com/wrong-nebula/forma), once Forma), checks it, and draws it |
+| `npm run quartz` | Drops 7,220 grains of quartz with real physics (Rapier) and writes down where they come to rest, for the epoxy layer of the 3D floor |
 | `npm run model` | Checks the site's models (glTF Validator) and lists what they weigh (glTF Transform) |
 | `npm run render ../public/models/floor.glb` | A picture of a model without a browser (Jolteon, in `vendor/`) |
 | `npx hullyeah-3d inspect ../public/models/floor.glb` | Holes, doubled points and wasted triangles of a mesh. It also makes lighter copies |

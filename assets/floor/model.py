@@ -6,7 +6,8 @@ import json, struct
 from pathlib import Path
 import numpy as np
 from scipy import ndimage as ndi
-from textures import X, Z, H, CUT, R2, layout
+from scipy.spatial import ConvexHull, HalfspaceIntersection
+from textures import X, Z, H, CUT, QUARTZ, R2, layout, settled
 
 HERE = Path(__file__).resolve().parent
 UP = np.array([0, 1.0, 0]); OUT = np.array([1, 0, 1]) / R2; ALONG = np.array([1, 0, -1]) / R2
@@ -176,19 +177,31 @@ def sheet(cut, tall, r, round_=0.014):
 sheets = {name: sheet(*size) for name, size in SHEETS.items()}
 
 # ---------------------------------------------------------------- quartz on the open step
-grain = Mesh(); p, f = ball(0); planes = rng.normal(size=(9, 3)); planes /= np.linalg.norm(planes, axis=1, keepdims=True)
-p = p * (1 / ((np.maximum(p @ planes.T / 0.8, 0) ** 8).sum(1) + 0.3) ** (1 / 8))[:, None]; grain.add(p, p / np.linalg.norm(p, axis=1, keepdims=True), None, f)
-def scatter(cut0, cut1, y, count, r0, r1, gap, sink):
-    """Grains between two diagonal cuts, none closer than gap."""
-    found = []; cells = {}; tries = 0
-    while len(found) < count and tries < count * 60:
-        tries += 1; q = rng.uniform([X - cut1, Z - cut1], [X, Z]); e = (q[0] + q[1] - (X + Z - cut1)) / R2
-        if not 0 < e < (cut1 - cut0) / R2 or min(X - q[0], Z - q[1]) < 0.004: continue
-        r = r0 + (r1 - r0) * rng.random() ** 2; g = gap * r; key = tuple((q // 0.02).astype(int))
-        if any(np.hypot(*(q - o[:2])) < g + gap * o[3] for dx in (-1, 0, 1) for dz in (-1, 0, 1) for o in cells.get((key[0] + dx, key[1] + dz), [])): continue
-        o = (q[0], q[1], y + r * sink, r); cells.setdefault(key, []).append(o); found.append(o)
-    return found
-grains = scatter(1.145, 1.29, 0.090, 1250, 0.0044, 0.0088, 0.86, 0.30) + scatter(1.16, 1.285, 0.0985, 260, 0.0040, 0.0068, 1.6, 0.35) + scatter(1.03, 1.138, 0.040, 42, 0.0032, 0.0056, 1.4, 0.55)
+def crushed(faces):
+    """A convex grain from its faces, each a direction and its distance from the middle."""
+    corners = HalfspaceIntersection(np.column_stack([faces[:, :3], -faces[:, 3]]), np.zeros(3)).intersections; hull = ConvexHull(corners)
+    p = corners[hull.vertices]; index = np.zeros(len(corners), int); index[hull.vertices] = np.arange(len(p)); f = index[hull.simplices]
+    inward = np.einsum("ij,ij->i", np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]), hull.equations[:, :3]) < 0
+    f[inward] = f[inward][:, ::-1]; m = Mesh(); m.add(p, p / np.linalg.norm(p, axis=1, keepdims=True), None, f); return m
+bed = json.loads((HERE / "quartz.json").read_text()); crystals = [crushed(np.array(faces)) for faces in bed["shapes"]]
+def step(cut0, cut1, y):
+    """The settled grains that show between two diagonal cuts. They lie exactly on their own picture."""
+    owner = settled(1200)[3]; seen, area = np.unique(owner[owner >= 0], return_counts=True); lying = np.array(bed["grains"])[seen[area > 200]]
+    out = []; low = np.quantile(lying[:, 3], 0.3)
+    for tx in range(-2, 3):
+        for tz in range(-2, 3):
+            for shape, r, cx, cy, cz, *turn in lying:
+                q = np.array([cx + tx * QUARTZ, cz + tz * QUARTZ]); e = (q.sum() - (X + Z - cut1)) / R2
+                if r * 0.6 < e < (cut1 - cut0) / R2 and min(X - q[0], Z - q[1]) > r * 0.8: out.append((int(shape), [q[0], y + cy - low, q[1]], turn, [r] * 3))
+    return out
+def loose(cut0, cut1, y, count):
+    """A few that fell beside it."""
+    out = []
+    while len(out) < count:
+        q = rng.uniform([X - cut1, Z - cut1], [X, Z]); e = (q.sum() - (X + Z - cut1)) / R2; r = rng.uniform(0.0036, 0.006); turn = rng.normal(size=4)
+        if 0 < e < (cut1 - cut0) / R2 and min(X - q[0], Z - q[1]) > 0.004: out.append((int(rng.integers(len(crystals))), [q[0], y + r * 0.6, q[1]], (turn / np.linalg.norm(turn)).tolist(), [r] * 3))
+    return out
+grains = step(1.145, 1.29, 0.090) + loose(1.03, 1.138, 0.040, 42)
 
 # ---------------------------------------------------------------- glb
 doc = dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[], accessors=[], bufferViews=[], buffers=[{}]); blob = bytearray()
@@ -208,8 +221,8 @@ def node(parent=None, **fields):
     (doc["scenes"][0]["nodes"] if parent is None else doc["nodes"][parent].setdefault("children", [])).append(index); return index
 node(name="sides", mesh=mesh("sides", base, uv=True)); node(name="crumbs", mesh=mesh("crumbs", crumbs, uv=True)); node(name="top", mesh=mesh("top", top, uv=True)); node(name="fibres", mesh=mesh("fibres", fibres))
 for name, m in sheets.items(): node(name=name, mesh=mesh(name, m))
-group = node(name="grains"); shape = mesh("grain", grain); q = rng.normal(size=(len(grains), 4)); q /= np.linalg.norm(q, axis=1, keepdims=True)
-for (x, z, y, r), spin in zip(grains, q): node(group, mesh=shape, translation=[x, y, z], rotation=spin.tolist(), scale=(r * rng.uniform(0.75, 1.15, 3)).tolist())
+group = node(name="grains"); kinds = [mesh(f"grain-{i}", crystal) for i, crystal in enumerate(crystals)]
+for shape, at, turn, size in grains: node(group, mesh=kinds[shape], translation=at, rotation=turn, scale=size)
 print(f"{len(grains)} grains, {len(spots)} fibres")
 while len(blob) % 4: blob.append(0)
 doc["buffers"][0]["byteLength"] = len(blob); text = json.dumps(doc, separators=(",", ":")).encode(); text += b" " * (-len(text) % 4)

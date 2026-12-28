@@ -10,13 +10,14 @@ Both give them away under CC0, for any use. They are fetched once and kept in sc
     python textures.py 0.33     quick look at a third of the size
     python textures.py 1.5 <folder> coating    only the pictures of the coating, or with "foil" only the plastic foil
 """
-import io, sys, time, urllib.request, zipfile
+import io, json, sys, time, urllib.request, zipfile
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
+from scipy.spatial.transform import Rotation
 
 HERE = Path(__file__).resolve().parent
 SCALE = float(sys.argv[1]) if len(sys.argv) > 1 and __name__ == "__main__" else 1.5
@@ -396,27 +397,45 @@ def strata(w=3072):
     return rgb
 
 QUARTZ = 0.6  # metres across one tile
+def settled(n):
+    """
+    The quartz bed seen from above, n pixels to a tile. Rapier has let every grain fall until it lay still (lab/quartz.mjs),
+    so they rest on their faces and on each other, with real gaps between them. Gives the height, the slope, how much
+    each face looks up, and which grain it belongs to.
+    """
+    bed = json.loads((HERE / "quartz.json").read_text()); shapes = [np.array(faces) for faces in bed["shapes"]]; px = QUARTZ / n
+    height = np.zeros((n, n)); slope = np.zeros((n, n, 2)); level = np.ones((n, n)); owner = np.full((n, n), -1)
+    for index, (shape, r, cx, cy, cz, *turn) in enumerate(bed["grains"]):
+        faces = shapes[int(shape)]; nx, ny, nz = Rotation.from_quat(turn).apply(faces[:, :3]).T; off = faces[:, 3] * r
+        i = np.arange(int((cx - r * 1.45) / px), int((cx + r * 1.45) / px) + 2); j = np.arange(int((cz - r * 1.45) / px), int((cz + r * 1.45) / px) + 2)
+        run = nx * ((i + 0.5) * px - cx)[None, :, None] + nz * ((j + 0.5) * px - cz)[:, None, None]
+        up, down = ny > 0.02, ny < -0.02; steep = ~(up | down)
+        planes = (off[up] - run[..., up]) / ny[up]; which = planes.argmin(-1); top = np.take_along_axis(planes, which[..., None], -1)[..., 0]
+        foot = ((off[down] - run[..., down]) / ny[down]).max(-1); at = np.ix_(j % n, i % n)
+        on = (top > foot) & (run[..., steep] < off[steep]).all(-1) & (top + cy > height[at])
+        height[at] = np.where(on, top + cy, height[at]); level[at] = np.where(on, ny[up][which], level[at]); owner[at] = np.where(on, index, owner[at])
+        slope[at] = np.where(on[..., None], np.stack([nx[up][which], nz[up][which]], -1), slope[at])
+    return height, slope, level, owner
+
 def quartz(n=1536, twice=2):
     """
-    Quartz thrown into wet resin until it takes no more, seen from above. Crushed grains have flat faces, so each
-    face holds one slope and flashes as a whole. RG is that slope, B the root of the tone, darker in the gaps.
+    Quartz thrown into wet resin until it takes no more. Crushed grains have flat faces, so each face holds one slope and
+    flashes as a whole. RG is that slope, B the root of the tone, darker where less of the sky reaches down.
     Made larger and shrunk, which leaves clean edges.
     """
-    small = n; n *= twice
-    rng = np.random.default_rng(411); px = QUARTZ / n; height = np.full((n, n), -9.0); slope = np.zeros((n, n, 2)); tone = np.full((n, n), 0.02)
-    count = 8200; size = (0.0030 + 0.0046 * rng.random(count) ** 1.7) / px; rest = rng.uniform(0, 0.0075, count) / px
+    small = n; n *= twice; px = QUARTZ / n; height, slope, level, owner = settled(n)
+    rng = np.random.default_rng(411); count = owner.max() + 1
     shades = rng.choice([0.035, 0.06, 0.10, 0.17, 0.28, 0.45, 0.70], count, p=[0.16, 0.20, 0.21, 0.17, 0.13, 0.09, 0.04]) * rng.uniform(0.8, 1.2, count)
-    for r, z0, shade, (cx, cy) in zip(size, rest, shades, rng.uniform(0, n, (count, 2))):
-        turn = rng.uniform(0, 2 * np.pi, 10); lean = np.concatenate([rng.uniform(0.02, 0.35, 2), rng.uniform(0.45, 0.8, 3), rng.uniform(0.92, 0.995, 5)]); off = r * rng.uniform(0.62, 1.0, 10)
-        nx, ny, nz = lean * np.cos(turn), lean * np.sin(turn), np.sqrt(1 - lean ** 2)
-        i = np.arange(int(cx - r * 1.5), int(cx + r * 1.5) + 2); j = np.arange(int(cy - r * 1.5), int(cy + r * 1.5) + 2)
-        dx, dy = (i + 0.5 - cx)[None, :, None], (j + 0.5 - cy)[:, None, None]
-        planes = (off - nx * dx - ny * dy) / nz; which = planes.argmin(-1); z = np.take_along_axis(planes, which[..., None], -1)[..., 0]
-        at = np.ix_(j % n, i % n); on = (z > -0.4 * r) & (z + z0 > height[at])
-        height[at] = np.where(on, z + z0, height[at]); slope[at] = np.where(on[..., None], np.stack([nx[which], ny[which]], -1), slope[at])
-        tone[at] = np.where(on, shade * (1 + 0.5 * (nz[which] - 0.6)), tone[at])
-    level = height.clip(-0.006 / px, None); deep = level - ndi.gaussian_filter(level, 0.006 / px, mode="wrap"); fine = level - ndi.gaussian_filter(level, 0.0016 / px, mode="wrap")
-    tone = tone * np.clip(0.80 + deep * px * 95 + fine * px * 120, 0.10, 1.35)
+    # How much of the sky each place sees: the horizon in twelve directions.
+    sky = np.zeros((n, n))
+    for turn in np.arange(12) * np.pi / 6:
+        rise = np.zeros((n, n))
+        for step in np.geomspace(2, 0.013 / px, 9):
+            dx, dy = int(round(step * np.cos(turn))), int(round(step * np.sin(turn)))
+            rise = np.maximum(rise, (np.roll(height, (-dy, -dx), (0, 1)) - height) / (np.hypot(dx, dy) * px))
+        sky += 1 / 12 / (1 + rise ** 2)
+    tone = np.where(owner < 0, 0.02, shades[owner] * (1 + 0.5 * (level - 0.6)))
+    tone *= 1.4 * sky ** 0.8 * np.clip(0.72 + (height - np.quantile(height, 0.3)) / 0.012, 0.35, 1.25)
     # Milky veins and clear places run through the crystals.
     yy, xx = np.mgrid[0:n, 0:n]; tone *= np.clip(1 + 0.9 * (look("marble", np.stack([xx.ravel(), yy.ravel()], -1) * px * 0.75 / QUARTZ, px)[:, 1].reshape(n, n) - 1), 0.4, 1.6)
     shrink = lambda a: a.reshape(small, twice, small, twice).mean((1, 3))
