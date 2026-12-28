@@ -28,6 +28,36 @@ node every-page.mjs /en/                                                        
   because they stand in for it on weak devices.
 - Speed and accessibility: the `chrome-devtools` server in `.mcp.json` has a Lighthouse audit and performance traces.
 
+## Measure on a real graphics card
+
+`speed.mjs` opens an invisible Chrome or Edge without a frame limit and measures what one picture of each scene costs. The numbers mean
+something only on a computer with a graphics card:
+
+```bash
+node .claude/skills/monoblok-motion-design/scripts/speed.mjs --serve --out .next/cache/speed     # after npm run build
+```
+
+| Screen | One picture may take |
+| --- | --- |
+| 60 Hz, most phones and laptops | 16.7 ms |
+| 120 Hz, iPad Pro | 8.3 ms |
+| 240 Hz, the owner's PC | 4.2 ms |
+
+Look at the worst value first. One long gap while scrolling is what people call "not smooth", however good the average is. It usually means
+that something loads, compiles or lays out the page at that moment. First values on an RTX 4070 Ti, 28 December 2026, 1920×1080: hall
+0.6 ms, floor under the hand 1.4 ms, but once 563 ms when scrolling away from the hall and up to 35 ms in the cut-open building.
+
+## Ask for a second opinion
+
+A checker counts and knows nothing about this company. So every finding goes past this skill before anything changes.
+
+1. **Machines first:** `every-page.mjs`, an accessibility check, a checker for generic looks.
+2. **Then one reviewer with one question**, for example "Where does the eye go first?" Several at once argue about taste.
+3. **Sort:** a fault (fix it), a matter of taste that this skill has settled (leave it), or a good point about layout or brand (ask the owner).
+
+Findings that are intended here: tall buttons in the floor viewer, two pictures held by `position: sticky`, text that waits below the
+window, more photographs than usual, hardly any colour.
+
 ## Judge them
 
 1. Look at the picture small, about the size of a stamp. Is the subject still clear?
@@ -35,7 +65,8 @@ node every-page.mjs /en/                                                        
 3. Put before and after side by side, same place, same size. Say what is better and what is worse.
 4. For motion, lay five to eight frames next to each other. Each one should be a picture that could stand alone, and the
    steps between them should shrink towards the end.
-5. Walk through the final check in `SKILL.md`.
+5. Disturb it: press twice, turn back halfway, scroll fast, resize, use only the keyboard, fill in far too long texts.
+6. Walk through the final check in `SKILL.md`.
 
 ## Sizes
 

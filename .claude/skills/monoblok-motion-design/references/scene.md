@@ -117,13 +117,16 @@ moves (1/75 s). There is no second effects library, because each one would draw 
 - Models go through `gltfpack`, textures are WebP. Now: floor model 161 KB, hall 469 KB. The four floors share one set of textures:
   2.0 MB and about 53 MB on the graphics chip on `high`, 0.45 MB and 14 MB on `low`. Spend more only where a close-up shows it.
 - A scene loads what it shows, and shortly before it is needed.
-- Compile shaders before the scene shows, or the first turn stutters.
+- Compile shaders before the scene shows, or the first turn stutters. On Windows the browser translates them for Direct3D, which takes
+  much longer than elsewhere. Measure a first visit there with `speed.mjs`.
 - Whatever 3D adds must not delay the headline. Measure before and after.
 
 ## When to add a tool
 
-The scenes need no physics, effects or animation library now. These would change that:
+The scenes need no physics, effects or animation library now. Tried with this project's versions on 28 December 2026, packed size for
+visitors: Rapier 0.21 with soft bodies 1.6 MB (our own ring 4 KB), React Three Rapier 0.8 MB without soft bodies, React
+Postprocessing 45 KB and another full picture per effect, Motion 55 KB, React Spring 17 KB. These would change that:
 
-- Many bodies that collide, or things that tear: Rapier, about 1.6 MB to load, on that page only.
+- Many bodies that collide, or things that tear: Rapier, on that page only and loaded when it is needed.
 - More than about 100 MB of textures on the graphics chip: KTX2 through glTF Transform.
 - Light that bounces between many surfaces: bake it in Blender, and keep the lamps' reflections live.

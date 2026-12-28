@@ -57,9 +57,9 @@ Report only what was seen in a browser. Say what was not tested.
 | Working on | Read |
 | --- | --- |
 | Colour, type, spacing, photographs, words | `references/brand.md` |
-| Entrances, scrolling, page changes, hover, films | `references/motion.md` |
+| Entrances, scrolling, page changes, hover, dragging, films | `references/motion.md` |
 | 3D: light, materials, camera, layers, physics, phones, loading | `references/scene.md` |
-| Taking pictures, measuring, checking all pages | `references/looking.md` |
+| Taking pictures, measuring speed, checking all pages, second opinions | `references/looking.md` |
 
 The project's `README.md` says where each part of the code is. `/en/design-system/` shows all tokens and components.
 
@@ -78,12 +78,14 @@ Go through this with pictures in front of you, not from memory.
 **Motion**
 - [ ] It says something about the thing that moves. Otherwise it goes.
 - [ ] It starts and ends without a jump, and an interruption halfway looks right.
+- [ ] One thing leads. No box moves together with its own content, and gaps in a group shrink.
 - [ ] Scrolling back plays it back. Nothing stays hidden or half open.
 - [ ] Nothing that was on screen when the page opened disappears to animate in again.
 
 **Hands**
 - [ ] Models turn, zoom and open by mouse, touch and keys. A vertical swipe still scrolls the page.
 - [ ] Everything to press is at least 44 px high, shows its focus and does what it says.
+- [ ] What is let go keeps the speed of the hand, and can be caught again on its way.
 
 **Every visitor**
 - [ ] 390×844, 834×1194, 1194×834 and 1440×900 hold up. No sideways scrolling.

@@ -1,6 +1,7 @@
 # Motion
 
-Contents: one clock, scrolling, entrances, scroll films, page changes, small answers, recipes, what goes wrong.
+Contents: one clock, scrolling, entrances, several things at once, scroll films, page changes, small answers, under the hand,
+recipes, what goes wrong.
 
 ## One clock
 
@@ -50,6 +51,27 @@ Server components only mark what moves (`marks.tsx`), and `entrances.ts` knows h
   `revertOnUpdate` calls them when the page changes.
 - Move `transform`, `opacity`, `clip-path` and masks. Never `width`, `top` or `margin`, which lay out the page again in each frame.
 
+## Several things at once
+
+Before writing any timing, list everything that moves on the same occasion and give each thing a part:
+
+| Part | What | Moves |
+| --- | --- | --- |
+| Lead | The one thing visitors must notice | First, furthest, longest |
+| Support | What belongs to it: text, button, neighbours | After it, less and shorter |
+| Background | Lines, small labels, light | Only lights up |
+| Still | All the rest, and every box whose content moves | Not at all |
+
+- Two leads mean the page has not decided what matters. Motion cannot repair that.
+- A box and its content never both perform. When a slab arrives, its text is already on it.
+- Together is the normal case. Things overlap when their order says something, and wait for each other only when they would cross.
+- Gaps shrink within a group (`stagger: { amount: 0.4, ease: "power1.out" }`). Equal gaps tick like a clock.
+- A second effect lands with the event it belongs to: light on the impact, a line when the layer stops. Not after a delay that
+  happens to look right.
+- Whatever leaves goes at once, faster and simpler than it came, and in the direction it came from.
+- What can be pressed works from the moment it is visible, even while its neighbours still move.
+- Trigger it twice in a row and turn back halfway. Then imagine seeing it for the fiftieth time.
+
 ## Scroll films
 
 The state of a film is a function of the scroll position and of nothing else. That makes it run backwards, start anywhere and
@@ -72,9 +94,18 @@ page. Never hold a visitor behind a loading animation.
 - Colour answers in 200 ms (`duration-200`), larger parts in 300 ms, panels in 500 ms with `ease-level`. Slower feels broken, because
   the visitor is waiting for it.
 - A hover shows what a press will do. An arrow moves 4 px in the direction it leads. Nothing grows or lifts just because it is touched.
-- What follows a hand has no duration. It follows one to one, and springs only after it is let go.
 - Any answer can be interrupted: use `overwrite: "auto"` and start from where things are, not from where they began.
 - Hover effects sit behind `(hover: hover)`, so they do not stick on touch screens.
+
+## Under the hand
+
+- While it is held, a thing follows one to one: no easing, no delay. Once let go, a spring takes over with the speed the hand had.
+- A flick counts as much as distance. A hand that rested before letting go has no speed, and a flick back means no.
+- At the end of its range it gives way less and less. It never hits a wall.
+- It can be caught in mid-flight. Start from where it is on screen, not from where it was going.
+- `pointercancel` means that the browser took over, usually to scroll. Go back to rest without judging the move.
+- Everything that can be dragged also has buttons and keys. What a key sets off happens at once, because people repeat keys.
+- With reduced motion the thing still follows the hand. Only the coasting and the bounce go.
 
 ## Recipes
 
@@ -104,5 +135,7 @@ media.add(motionOk, () => {
 
 - SplitText before the fonts are in breaks lines in the wrong place. Arabic is split into lines or words, never into letters.
 - Safari cuts off a glow outside negative `clip-path` insets. Use padding with an equal negative margin and `overflow: hidden`.
+- A CSS variable that changes on a parent in every frame lays out all its children anew. Set `transform` on the thing itself.
+- Something that is only see-through still takes clicks and focus. A closed panel also needs `visibility: hidden`.
 - A CSS transition on something GSAP moves makes both fight. Clear or avoid the transition.
 - A trigger measured while a picture above it had no height fires too early. Every picture gets its width and height.
