@@ -12,8 +12,8 @@ const PATIENCE = 8;
 export interface Budget {
   /** Millions of real pixels per picture: to start with, at most, and at most with a card that says how long it works. */
   readonly pixels: readonly [start: number, most: number, known: number];
-  /** Real pixels per pixel of the page: to start with and at most. */
-  readonly ratio: readonly [start: number, most: number];
+  /** Real pixels per pixel of the page, likewise. */
+  readonly ratio: readonly [start: number, most: number, known: number];
 }
 
 /**
@@ -25,7 +25,7 @@ export function reach(million: number, { pixels, ratio }: Budget, tells: boolean
   const real = window.devicePixelRatio || 1;
   const fill = (most: number) => Math.sqrt(most / million);
   const start = Math.min(real, ratio[0], fill(pixels[0]));
-  const most = Math.max(start, Math.min(Math.max(real, tells ? 2 : 1.5), ratio[1], fill(pixels[tells ? 2 : 1])));
+  const most = Math.max(start, Math.min(Math.max(real, tells ? 2 : 1.5), ratio[tells ? 2 : 1], fill(pixels[tells ? 2 : 1])));
   return { start, most, full: real / start };
 }
 

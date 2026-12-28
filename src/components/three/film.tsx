@@ -59,8 +59,8 @@ export interface ReelProps extends FilmProps {
 
 const settings = {
   /** rest: how long the air keeps drifting when nobody moves, in seconds. */
-  low: { pixels: [0.85, 1.4, 1.4], ratio: [1.5, 2], rest: 20 },
-  high: { pixels: [2.6, 5.2, 8.4], ratio: [1.75, 2], rest: 60 },
+  low: { pixels: [0.85, 1.4, 1.4], ratio: [1.5, 2, 2], rest: 20 },
+  high: { pixels: [2.6, 5.2, 8.4], ratio: [1.75, 2, 3], rest: 60 },
 } as const satisfies Record<Quality, Budget & { rest: number }>;
 
 /** Runs a film: size, mouse, scrolling and frames. `pictures` are those its surfaces need. */

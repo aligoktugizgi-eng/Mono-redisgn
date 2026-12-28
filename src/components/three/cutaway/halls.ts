@@ -10,6 +10,18 @@ export interface Hall {
   light: number;
   /** Where things stand on the floor, from left to right. */
   foot: readonly (readonly [x: number, y: number])[];
+  /** What stands in front of them. */
+  columns?: readonly Column[];
+}
+
+export interface Column {
+  /**
+   * Its sides, under the ceiling and at the foot, a little inside the edges of the picture: a column looks the same a
+   * hand's breadth higher, what is behind it does not.
+   */
+  sides: readonly [left: readonly [number, number], right: readonly [number, number]];
+  /** The box around its foot. */
+  foot: readonly [left: number, right: number, top: number, floor: number];
 }
 
 export const halls: Record<string, Hall> = {
@@ -25,8 +37,11 @@ export const halls: Record<string, Hall> = {
     horizon: 0.345,
     light: 1,
     foot: [
-      [0, 0.377], [0.1, 0.381], [0.35, 0.382], [0.352, 0.386], [0.374, 0.386], [0.376, 0.383], [0.54, 0.384], [0.541, 0.398], [0.601, 0.398], [0.602, 0.387],
-      [0.7, 0.388], [0.76, 0.392], [1, 0.396],
+      [0, 0.377], [0.1, 0.381], [0.35, 0.382], [0.54, 0.384], [0.602, 0.387], [0.7, 0.388], [0.76, 0.392], [1, 0.396],
+    ],
+    columns: [
+      { sides: [[0.3518, 0.3518], [0.3738, 0.3738]], foot: [0.3505, 0.3756, 0.3474, 0.386] },
+      { sides: [[0.5458, 0.5452], [0.595, 0.5942]], foot: [0.5432, 0.5978, 0.3315, 0.398] },
     ],
   },
   hangar: {
@@ -40,7 +55,11 @@ export const halls: Record<string, Hall> = {
     horizon: 0.34,
     light: 1.55,
     foot: [
-      [0, 0.386], [0.1, 0.381], [0.231, 0.381], [0.232, 0.407], [0.334, 0.407], [0.335, 0.374], [0.81, 0.374], [0.811, 0.381], [0.852, 0.381], [0.853, 0.374], [1, 0.374],
+      [0, 0.386], [0.1, 0.381], [0.231, 0.381], [0.335, 0.374], [1, 0.374],
+    ],
+    columns: [
+      { sides: [[0.2318, 0.234], [0.3318, 0.3326]], foot: [0.2326, 0.3346, 0.388, 0.407] },
+      { sides: [[0.813, 0.8112], [0.8538, 0.852]], foot: [0.8103, 0.853, 0.372, 0.381] },
     ],
   },
 };

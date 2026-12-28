@@ -12,15 +12,18 @@ import {
   SRGBColorSpace,
   Texture,
   Vector2,
+  Vector4,
   WebGLRenderer,
 } from "three";
-import type { Hall } from "./halls";
+import type { Column, Hall } from "./halls";
 
 /** Thickness of a slab, and from the top of one slab to the next, in window heights. A storey is as high as the window. */
 export const SLAB = 0.14;
 export const PITCH = 1 + SLAB;
 /** Rows of lamps in a hall. */
 const ROWS = 6;
+/** Columns a hall can have, at most. */
+const COLUMNS = 2;
 
 const common = /* glsl */ `
   uniform vec2 uFrame;
@@ -57,6 +60,9 @@ const hallFragment = /* glsl */ `
   uniform float uHorizon;
   /** Distance from the horizon to the foot of whatever stands farthest away. */
   uniform float uFar;
+  /** Columns in front of the rest, measured in the photograph: their sides, then the box around their foot. */
+  uniform vec4 uSides[ ${COLUMNS} ];
+  uniform vec4 uFeet[ ${COLUMNS} ];
   /** Lower edge of the slab above, and the front edge of the floor. */
   uniform vec2 uOpening;
   /** How far the lamps have come on, from 0 to 1. */
@@ -132,8 +138,20 @@ const hallFragment = /* glsl */ `
     float foot = vFoot - uHorizon;
     // Height of the eye over this floor, as a share of its height at home.
     float eye = ( uOpening.y - uHorizon ) / ( 1.0 - uHorizon );
-    float stands = uHorizon + foot * eye;
     grad = vec4( uCrop.x / uFrame.x, 0.0, 0.0, uCrop.y * px );
+
+    // From another height, a column slides past what is behind it.
+    float behindIt = ( at.y - foot * ( eye - 1.0 ) - 0.5 ) * uCrop.y + 0.5;
+    for ( int i = 0; i < ${COLUMNS}; i ++ ) {
+      vec4 box = uFeet[ i ];
+      float own = ( box.w - 0.5 ) / uCrop.y + 0.5 - uHorizon;
+      vec2 here = ( vec2( at.x, at.y - own * ( eye - 1.0 ) ) - 0.5 ) * uCrop + 0.5;
+      vec2 sides = here.y < box.z ? mix( uSides[ i ].xz, uSides[ i ].yw, max( here.y / box.z, 0.0 ) ) : box.xy;
+      if ( here.x > sides.x && here.x < sides.y ) foot = own;
+      // What the wider foot hides in the photograph is drawn out from right beside it.
+      else if ( here.x > box.x && here.x < box.y && behindIt > box.z ) at.x += ( here.x < sides.x ? box.x - 0.001 - here.x : box.y + 0.001 - here.x ) / uCrop.x;
+    }
+    float stands = uHorizon + foot * eye;
 
     vec3 colour;
     float lift = foot * ( eye - 1.0 );
@@ -273,6 +291,7 @@ export class Storeys {
       photo.colorSpace = SRGBColorSpace;
       photo.flipY = false;
       photo.anisotropy = 8;
+      const columns = Array.from({ length: COLUMNS }, (_, k) => hall.columns?.[k] ?? { sides: [[0, 0], [0, 0]], foot: [0, 0, 0, 0] } satisfies Column);
       const material = new ShaderMaterial({
         ...plain,
         transparent: false,
@@ -285,6 +304,8 @@ export class Storeys {
           uOpening: { value: new Vector2(0, 1) },
           uHorizon: { value: hall.horizon },
           uFar: { value: 0.02 },
+          uSides: { value: columns.map(({ sides }) => new Vector4(...sides.flat())) },
+          uFeet: { value: columns.map(({ foot }) => new Vector4(...foot)) },
           uLight: { value: hall.light },
           uLamps: { value: 0 },
         },
