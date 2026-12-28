@@ -402,6 +402,38 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
   transition: color 0s 900ms;
 }
 
+/* The finished hall at the end of every page. Its roof comes out of the black and its floor goes back into it. Live, the canvas
+   draws the same picture with lamps that can be switched, see components/three/closing. */
+.finished-hall {
+  --from: 34%;
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--from), #000 78%, transparent);
+  pointer-events: none;
+  @media (min-width: 64rem) {
+    --from: 24%;
+  }
+  & > canvas,
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 42%;
+    @media (min-width: 48rem) and (max-width: 63.99rem) {
+      object-position: 80% 42%;
+    }
+  }
+  & > canvas {
+    visibility: hidden;
+  }
+  &[data-live] > canvas {
+    visibility: visible;
+  }
+  &[data-live] > picture {
+    visibility: hidden;
+  }
+}
+
 /* A building cut open on the home page: halls as high as the window, and between them the edges of the floors.
    Live, the canvas stands still in the window and draws both behind the words, see components/three/cutaway. It
    reaches one window beyond the building either way, so that it already stands still when the first edge comes up. */
@@ -473,11 +505,6 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
   }
 }
 
-/* The floor behind the call to action. --lit runs from 0 to 1 while its lamps come on, from the far end. */
-.lamps {
-  mask-image: linear-gradient(to bottom, #000 calc(var(--lit, 1) * 150% - 50%), transparent calc(var(--lit, 1) * 150%));
-}
-
 /* A window onto a strip of digits, one line high. They come out of the dark and go back into it. */
 .reel {
   display: inline-block;
@@ -511,6 +538,19 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
 @utility slab {
   display: grid;
   gap: 3px;
+}
+
+/* The shade under words at the foot of a photograph. It thins out as slowly as light does, and leaves the upper half alone. */
+@utility foot {
+  --jet: var(--color-jet);
+  background: linear-gradient(
+    to top,
+    --alpha(var(--jet) / 94%),
+    --alpha(var(--jet) / 80%) 12%,
+    --alpha(var(--jet) / 52%) 27%,
+    --alpha(var(--jet) / 20%) 44%,
+    transparent 62%
+  );
 }
 
 /* A lamp follows the mouse below a group of slabs (page-motion.tsx), so only the joints between them catch its light. */

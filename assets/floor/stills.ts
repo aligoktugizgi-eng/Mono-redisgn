@@ -1,5 +1,5 @@
 /** Browser side of render-stills.mjs: draws the live model without the page around it. */
-import { Color, CustomToneMapping, DataTexture, PerspectiveCamera, Scene, TextureLoader, Vector3, WebGLRenderer, type Texture } from "three";
+import { Color, CustomToneMapping, PerspectiveCamera, Scene, TextureLoader, Vector3, WebGLRenderer, type Texture } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { Director } from "@/components/three/floor/director";
@@ -79,35 +79,6 @@ function apart(name: SheetName) {
   open.dispose();
 }
 
-/** The floor of the hall with nothing on it, for the call to action at the end of every page. */
-function hall(at: [number, number, number], to: [number, number, number], fov: number) {
-  floor.dress("coating", (target, values) => Object.assign(target, values));
-  for (const { setup } of Object.values(floor.parts)) setup.shown = setup.stops = 0;
-  // This also takes the crumbs away.
-  floor.parts.underlay.setup.shown = 1;
-  floor.arrange(0);
-  floor.parts.underlay.group.visible = false;
-  // The slab it would mirror is out of reach.
-  floor.ground.uLayer.value.y = 60;
-  floor.shared.uPower.value = 0.24;
-  // Black between the lamps, or the button and the words would stand on a grey floor.
-  floor.shared.uHall!.value = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
-  floor.shared.uHall!.value.needsUpdate = true;
-  // Under the model the lamps are only a trace on the ground. Here they are all there is to see.
-  floor.shared.uTubes.value.setScalar(1.91);
-  floor.shared.uRig.value.set(1, 0);
-  camera.fov = fov;
-  camera.zoom = 1;
-  camera.position.set(...at);
-  camera.lookAt(...to);
-  camera.updateProjectionMatrix();
-  // The page fades this picture itself, so its corners keep their light.
-  const open = new Lens(gl, { page: new Color(0, 0, 0), taps: 8, reach: 5, fall: [9, 10] });
-  open.setSize(innerWidth * devicePixelRatio, innerHeight * devicePixelRatio);
-  open.render(scene, camera, { distance: 5, aperture: 0 }, 0);
-  open.dispose();
-}
-
 /** One layer on its own, close to its cut corner. */
 function sample(system: SystemId, row: number) {
   const id = systems[system].rows[row] ?? "base";
@@ -132,4 +103,4 @@ function sample(system: SystemId, row: number) {
   lens.render(scene, camera, { distance: 1.3, aperture: 0 }, 0);
 }
 
-Object.assign(window, { still, film, apart, draw, corners, hall, sample, floor, camera, Director, systems });
+Object.assign(window, { still, film, apart, draw, corners, sample, floor, camera, Director, systems });

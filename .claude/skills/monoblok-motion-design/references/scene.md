@@ -157,3 +157,6 @@ Postprocessing 45 KB and another full picture per effect, Motion 55 KB, React Sp
 - Many bodies that collide, or things that tear: Rapier, on that page only and loaded when it is needed.
 - More than about 100 MB of textures on the graphics chip: KTX2 through glTF Transform.
 - Light that bounces between many surfaces: bake it in Blender, and keep the lamps' reflections live.
+- Lamps that switch on a picture: render the light of every group apart (light groups in Cycles), store three groups in the three
+  channels of one AVIF (4:4:4), and add them up in a shader before the film curve. Five groups at 3840 pixels cost about as much
+  as one photograph, and every step between dark and bright is right. See `closing/lamps.ts` and `assets/closing`.

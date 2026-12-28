@@ -45,7 +45,6 @@ export default function PageMotion() {
       const media = gsap.matchMedia();
       media.add(motionOk, () => {
         const undo = gsap.utils.toArray<HTMLElement>("[data-reveal-block]").flatMap(reveal);
-        gsap.utils.toArray<HTMLElement>("[data-lamps]").forEach(light);
         gsap.utils.toArray<HTMLElement>("[data-words]").forEach(words);
         gsap.utils.toArray<HTMLElement>("[data-opens]").forEach(open);
         gsap.utils.toArray<HTMLElement>("[data-track]").forEach(track);
@@ -97,16 +96,6 @@ export default function PageMotion() {
   }, [pathname]);
 
   return null;
-}
-
-/** The lamps over the floor behind the call to action come on as it scrolls into view, from the far end. */
-function light(floor: HTMLElement) {
-  if (floor.getBoundingClientRect().top < window.innerHeight) return;
-  gsap.fromTo(
-    floor,
-    { "--lit": 0 },
-    { "--lit": 1, duration: 2.8, ease: "power2.inOut", scrollTrigger: { trigger: floor, start: "clamp(top 72%)", once: true } },
-  );
 }
 
 /** A statement is read at the pace of the scrolling: its words come out of the dark one by one. */

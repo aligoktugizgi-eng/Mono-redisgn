@@ -43,6 +43,9 @@ is locked in `DESIGN.md`. `lab/` is a workbench with its own packages for trying
 | `src/components/three/bench` | Elastic ring to pick up, stretch and drop |
 | `src/components/three/cutaway` | The cut-open building on the home page |
 | `src/components/three/plan` | The floor plan of all projects |
+| `src/components/three/marking` | The floor that a page's main statement is painted on |
+| `src/components/three/closing` | The finished hall at the end of every page |
+| `assets` | How the 3D models, the light in them and the pictures are made. Each folder says how to run it |
 
 ## Content
 
@@ -140,6 +143,20 @@ the same for the keyboard. One of the four systems is the floor. The physics is 
 little and losing volume a lot, so whatever is pulled long gets thin. Lying on the floor it creeps back into its round
 shape (`recall`), so it never stays kinked. Beside the ring, a finger scrolls the page. The still picture comes from
 `node assets/bench/render-stills.mjs`.
+
+## Statements on the floor
+
+The main statement of a page is painted on a concrete floor, and scrolling takes a lamp down over it, the way a finished floor
+is looked over with a light held close. `<Statement finish="poured">` gives it the floor the page is about: `finishes.ts` has
+worn, trowelled, poured, sealed, polished, levelled and battered. The words stay ordinary text for reading, selecting and
+screen readers, and are simply white where 3D cannot run. `assets/marking` makes the surface.
+
+## The end of every page
+
+Behind the last call to action lies a finished hall at night. Its lamps go on bay by bay from the far end as it scrolls into
+view, and off again on the way back. It is one path-traced picture whose light is stored apart for every group of lamps
+(`assets/closing`). `lamps.ts` adds the groups up in a small shader of its own, without three.js, because this is on all pages.
+Without WebGL or with reduced motion the picture with all lamps on stands there.
 
 ## The cut-open building
 

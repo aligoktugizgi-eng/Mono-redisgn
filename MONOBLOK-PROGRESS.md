@@ -2,7 +2,7 @@
 
 This file says what is finished, what is being worked on and what is still open. It is brought up to date with every saved stage.
 
-Last update: 28 December 2026, 08:25 (UK)
+Last update: 28 December 2026, 15:20 (UK)
 
 ## Exact state
 
@@ -11,7 +11,7 @@ Last update: 28 December 2026, 08:25 (UK)
 - To test it: `npm test` (every page in three languages, and the ways visitors take through the site).
 - To go back to how it was before the tools were added: the commit is `9c62209`.
 - Nothing is online for the public. There is no hosting and nothing was paid for. There is a private preview page that only its owner can open.
-- The copy on the Windows PC is older. It is brought up to date only after its owner has seen what changes.
+- The copy on the Windows PC is brought up to date when its owner is there to allow it. It is a few saved stages behind.
 
 ## Finished
 
@@ -20,7 +20,19 @@ Last update: 28 December 2026, 08:25 (UK)
 - The toolkit: 21 skills, three browser and documentation servers, a `lab/` for React Bits, Motion, React Spring, Theatre.js, Rapier and the others, and tests for keyboard, screen reader and phone use.
 - The page no longer freezes on the first scroll. In the slowest test (no graphics card) the longest wait went from 1.9 seconds to 0.24.
 
-## In work: the night of 27 to 28 December
+## 28 December, during the day
+
+- [x] The end of every page is a finished hall at night now, instead of a navy strip. Its lamps go on bay by bay while you scroll, and the floor mirrors them
+- [x] The main statement of a page is painted on a real floor with a lamp passing over it: on the homepage, About, MonoDizayn, Distributors and all seven expertise pages, each on the floor it is about
+- [x] The hall at the top has real stretch film on its pallets, rack guards, bolts and tyre marks. Its light was worked out on the RTX 4070 Ti
+- [x] Project photos are brighter and clearer, and the shade under the words on photo cards leaves more of the picture free
+- [x] All pictures are sent as AVIF, which keeps more detail in less data
+- [x] On a 4K television the opening hall keeps the full sharpness of the screen. No photo is blurred by the page any more
+- [x] Sections stand closer together in low windows, so there are no empty screens in between
+- [x] Every control answers when it is pressed. Quartz grains fall and settle with real physics
+- [ ] A short film of the floor, 26 seconds. Begun, set aside for the website
+
+## The night of 27 to 28 December
 
 - [x] Glossy layers and the rubber ring mirror a real hall with its roof, trusses, racks and doors, not only strips of light
 - [x] Concrete, quartz and resin made from real scans in far higher resolution
@@ -42,7 +54,6 @@ Last update: 28 December 2026, 08:25 (UK)
 
 - The photo floors directly under the sawn slabs of the building are a little soft at full width, and so is one photo on the brands page on an iPad. Sharper ones need larger photographs.
 - The still pictures of the scroll films are 1920 pixels wide. They only show on devices where the live 3D does not run.
-- The wrap on the pallets in the hall could be softer. That needs the light of the hall worked out again, about 30 minutes.
 - Speed on a real iPad and iPhone is not measured yet. Safari's engine was tested here without a graphics chip.
 - Next.js 16 is a step of its own. Version 15 gets security updates until about the end of January 2027.
 

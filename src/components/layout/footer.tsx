@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Reveal } from "@/components/motion/marks";
+import { FinishedHall } from "@/components/three/closing/finished-hall";
 import { Name } from "@/components/ui/name";
 import { Sources } from "@/components/ui/picture";
 import { Container, DatumLine } from "@/components/ui/section";
 import { brands } from "@/content/brands";
 import type { Dictionary } from "@/lib/dictionary";
-import { hallFloorPicture } from "@/lib/opening-picture";
+import { closingPicture } from "@/lib/opening-picture";
 import { expertiseNav, routes, type Locale, type RouteKey } from "@/lib/routes";
 import { site } from "@/lib/site";
 import { Logo } from "./logo";
@@ -25,23 +26,20 @@ function Column({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
-  const floor = hallFloorPicture();
+  const hall = closingPicture();
   return (
     <footer>
+      {/* On a wide screen the text stands before the dark wall on the left. On an upright one it comes first, and the hall lies below it. */}
       <section
         aria-labelledby="footer-cta"
-        className="relative isolate overflow-clip bg-jet-soft bg-[radial-gradient(70%_160%_at_var(--glow)_100%,color-mix(in_oklab,var(--color-navy-1)_50%,transparent),transparent)] py-section-tight [--glow:78%] rtl:[--glow:22%]"
+        className="relative isolate overflow-clip pt-section-tight pb-[min(25rem,100vw)] lg:flex lg:min-h-[min(34rem,74svh)] lg:flex-col lg:justify-end lg:pb-section-tight"
       >
-        {/* The floor of the hall once more, its lamps on the side where the button is. It fades out before it reaches the text. */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-10 mask-[linear-gradient(to_top,#000_15%,transparent_50%)] opacity-70 mix-blend-screen lg:mask-[linear-gradient(to_left,#000_5%,transparent_33%)] xl:mask-[linear-gradient(to_left,#000_22%,transparent_56%)] rtl:-scale-x-100"
-        >
-          <picture data-lamps className="lamps block size-full">
-            <Sources picture={floor} media="(min-width: 48rem)" />
-            <img {...floor.tall} alt="" className="size-full object-cover object-bottom lg:object-[50%_60%]" />
+        <FinishedHall className="absolute inset-x-0 bottom-0 -z-10 h-[min(34rem,125vw)] lg:h-full rtl:-scale-x-100">
+          <picture>
+            <Sources picture={hall} media="(min-width: 48rem)" />
+            <img {...hall.tall} alt="" />
           </picture>
-        </div>
+        </FinishedHall>
         <Container>
           <Reveal className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
             <div className="max-w-2xl">

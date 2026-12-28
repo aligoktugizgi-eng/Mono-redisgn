@@ -15,7 +15,7 @@ export function watch(gl: WebGLRenderer, onLost: () => void) {
  * Whether the picture just drawn holds anything. Some devices take every step without complaint and still show black.
  * To be asked right after drawing. The answer comes when the card has a moment, so the page does not stand still for it.
  */
-export function shows(gl: WebGLRenderer) {
+export function shows(gl: Pick<WebGLRenderer, "getContext">) {
   const context = gl.getContext() as WebGL2RenderingContext;
   const { drawingBufferWidth: width, drawingBufferHeight: height, PIXEL_PACK_BUFFER } = context;
   const heights = [0.35, 0.5, 0.65];
