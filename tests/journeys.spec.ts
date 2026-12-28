@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { dictionaries } from "@/lib/dictionary";
+import { noPicks, search } from "@/lib/project-search";
 import { projects } from "@/lib/projects";
 import { mainNav, routes } from "@/lib/routes";
 import { expect, test } from "./visitor";
@@ -70,6 +71,42 @@ test("the enquiry form names what is missing and never claims to have sent anyth
   expect(mail.pathname).toBe("info@monoblok.com.tr");
   expect(mail.searchParams.get("body")).toContain("Two halls & a dock.");
   await expect(page.locator("main")).not.toContainText(/has been sent|thank you/i);
+});
+
+/** Opens a page whose scripts wait until the returned function is called, as on a slow phone. */
+async function openWithoutScripts(page: Page, path: string) {
+  let arrive = () => {};
+  const arrived = new Promise<void>((done) => (arrive = done));
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  return arrive;
+}
+
+test("what is typed before the scripts have arrived stays in the enquiry form", async ({ page }) => {
+  const arrive = await openWithoutScripts(page, routes.contact.en);
+  await page.locator("#name").fill("Ada");
+  await page.locator("#consent").check();
+  arrive();
+  await page.waitForLoadState("load");
+  await page.locator("#email").fill("ada@example.com");
+  await page.getByRole("checkbox", { name: "VNA" }).check({ force: true });
+  await expect(page.getByText(/^What will work on this floor.*: VNA|: VNA$/)).toBeVisible();
+  await expect(page.locator("#name")).toHaveValue("Ada");
+  await expect(page.locator("#consent")).toBeChecked();
+});
+
+test("a filter that is set before the scripts have arrived counts all the same", async ({ page }) => {
+  const arrive = await openWithoutScripts(page, routes.references.en);
+  const city = projects[0]!.city;
+  await page.locator("#list select").first().selectOption(city);
+  await page.locator("#list input[type=search]").fill("a");
+  arrive();
+  await expect(page.locator("#list [aria-live]")).toHaveText(new RegExp(`^${search({ ...noPicks, city, query: "a" }).length} `));
+  await expect(page.locator("#list select").first()).toHaveValue(city);
+  await expect(page.locator("#list input[type=search]")).toHaveValue("a");
 });
 
 test("the filters on References count right, and survive a reload", async ({ page }) => {

@@ -11,6 +11,12 @@ const address = (picks: Picks, project?: number) => {
   return `${location.pathname}${params.size ? `?${params}` : ""}`;
 };
 
+/** What was set in the fields before the scripts were there to hear it. */
+const early = (fields: HTMLElement) => {
+  const set = [...fields.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[name]")].filter(({ name, value }) => value !== noPicks[name as keyof Picks]);
+  return Object.fromEntries(set.map(({ name, value }) => [name, value])) as Partial<Picks>;
+};
+
 /**
  * What is searched for, and the project that is open. Both stand in the address of the page: a view can be shared
  * and survives a reload, and the browser's back button closes a project.
@@ -19,6 +25,16 @@ export function useExplorer() {
   const [picks, setPicks] = useState(noPicks);
   const [open, setOpen] = useState<number>();
   const late = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const fields = useRef<HTMLDivElement>(null);
+
+  const pick = useCallback((change: Partial<Picks>) => {
+    setPicks((now) => {
+      const next = { ...now, ...change };
+      clearTimeout(late.current);
+      late.current = setTimeout(() => history.replaceState(null, "", address(next)), pause);
+      return next;
+    });
+  }, []);
 
   // The page itself is built without an address, so it is read once the page stands.
   useEffect(() => {
@@ -29,21 +45,14 @@ export function useExplorer() {
       setOpen(projects.some((project) => project.n === n) ? n : undefined);
     };
     read();
+    const set = early(fields.current!);
+    if (Object.keys(set).length) pick(set);
     window.addEventListener("popstate", read);
     return () => {
       window.removeEventListener("popstate", read);
       clearTimeout(late.current);
     };
-  }, []);
-
-  const pick = useCallback((change: Partial<Picks>) => {
-    setPicks((now) => {
-      const next = { ...now, ...change };
-      clearTimeout(late.current);
-      late.current = setTimeout(() => history.replaceState(null, "", address(next)), pause);
-      return next;
-    });
-  }, []);
+  }, [pick]);
 
   const show = useCallback(
     (project: number) => {
@@ -68,5 +77,5 @@ export function useExplorer() {
     }
   }, [picks]);
 
-  return { picks, pick, open, show, close };
+  return { fields, picks, pick, open, show, close };
 }

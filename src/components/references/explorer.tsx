@@ -24,7 +24,7 @@ export interface ExplorerProps {
 
 /** All references: the pictured ones, all floors on one plan, the list with its search, and every project in detail. */
 export function Explorer({ locale, text, kinds, featured, systems, contact }: ExplorerProps) {
-  const { picks, pick, open, show, close } = useExplorer();
+  const { fields, picks, pick, open, show, close } = useExplorer();
   const found = useMemo(() => search(picks), [picks]);
   // Keeps the last one in the sheet while it closes.
   const [last, setLast] = useState(open);
@@ -44,7 +44,7 @@ export function Explorer({ locale, text, kinds, featured, systems, contact }: Ex
         open={open}
         onOpen={show}
       />
-      <Filters locale={locale} text={text.list} kinds={kinds} systems={systems} picks={picks} pick={pick} found={found.length} />
+      <Filters fields={fields} locale={locale} text={text.list} kinds={kinds} systems={systems} picks={picks} pick={pick} found={found.length} />
       <ProjectList locale={locale} text={text.list} kinds={kinds} projects={found} picks={picks} pick={pick} onOpen={show} />
       <ProjectSheet
         locale={locale}

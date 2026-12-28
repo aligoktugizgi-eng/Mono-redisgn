@@ -22,6 +22,12 @@ type State = "writing" | "sending" | "sent" | "failed" | "prepared";
 /** Kept for this visit only, in the visitor's own browser. */
 const memory = "enquiry";
 
+/** What was typed or ticked before the scripts were there to hear it. */
+const early = (form: HTMLFormElement): Partial<Draft> => {
+  const { consent, ...typed } = Object.fromEntries([...new FormData(form)].filter(([, value]) => value));
+  return { ...typed, ...(consent && { consent: true }) };
+};
+
 interface EnquiryProps {
   text: ContactText;
   /** Subjects for visitors who come from a page, by the name in its address. */
@@ -33,39 +39,37 @@ export function Enquiry({ text, subjects }: EnquiryProps) {
   const [draft, setDraft] = useState(empty);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [state, setState] = useState<State>("writing");
-  const restored = useRef(false);
+  const fields = useRef<HTMLFormElement>(null);
   const result = useRef<HTMLHeadingElement>(null);
   const change = (part: Partial<Draft>) => setDraft((now) => ({ ...now, ...part }));
 
   // What was typed before, and what the visitor was looking at when they came here.
   useEffect(() => {
+    let before: Partial<Draft> = {};
+    try {
+      before = JSON.parse(sessionStorage.getItem(memory) ?? "{}");
+    } catch {
+      // Storage can be switched off.
+    }
+    const typed = early(fields.current!);
+    const params = new URLSearchParams(location.search);
+    const subject = subjects[params.get("about") ?? ""];
+    setDraft((now) => ({ ...now, ...before, ...(subject && { subject }), ...typed }));
+
+    const n = Number(params.get("project"));
+    if (!n || typed.subject) return;
     let current = true;
-    const read = async () => {
-      let before: Partial<Draft> = {};
-      try {
-        before = JSON.parse(sessionStorage.getItem(memory) ?? "{}");
-      } catch {
-        // Storage can be switched off.
-      }
-      const params = new URLSearchParams(location.search);
-      let subject = subjects[params.get("about") ?? ""];
-      if (params.has("project")) {
-        const { projects } = await import("@/lib/projects");
-        const project = projects.find(({ n }) => n === Number(params.get("project")));
-        if (project) subject = text.like.replace("{name}", project.name);
-      }
-      if (!current) return;
-      restored.current = true;
-      setDraft((now) => ({ ...now, ...before, ...(subject && { subject }) }));
-    };
-    void read();
+    void import("@/lib/projects").then(({ projects }) => {
+      const project = projects.find((one) => one.n === n);
+      if (current && project) setDraft((now) => ({ ...now, subject: text.like.replace("{name}", project.name) }));
+    });
     return () => {
       current = false;
     };
   }, [subjects, text.like]);
 
   useEffect(() => {
-    if (!restored.current) return;
+    if (draft === empty) return;
     try {
       if (state === "sent") sessionStorage.removeItem(memory);
       else sessionStorage.setItem(memory, JSON.stringify(draft));
@@ -163,7 +167,7 @@ export function Enquiry({ text, subjects }: EnquiryProps) {
   }
 
   return (
-    <form noValidate onSubmit={submit} className="grid gap-x-20 gap-y-16 lg:grid-cols-[1fr_1.05fr]">
+    <form ref={fields} noValidate onSubmit={submit} className="grid gap-x-20 gap-y-16 lg:grid-cols-[1fr_1.05fr]">
       <div>
         <h2 className="text-h2">{brief.title}</h2>
         <p className="mt-3 text-muted">{brief.text}</p>
@@ -177,6 +181,7 @@ export function Enquiry({ text, subjects }: EnquiryProps) {
                   <label className="relative block">
                     <span className="sr-only">{brief.size}</span>
                     <input
+                      name="size"
                       inputMode="numeric"
                       value={draft.size}
                       onChange={(event) => change({ size: event.target.value })}
@@ -188,6 +193,7 @@ export function Enquiry({ text, subjects }: EnquiryProps) {
                   <label className="block">
                     <span className="sr-only">{brief.where}</span>
                     <input
+                      name="where"
                       value={draft.where}
                       onChange={(event) => change({ where: event.target.value })}
                       placeholder={brief.where}
@@ -241,6 +247,7 @@ export function Enquiry({ text, subjects }: EnquiryProps) {
             <label className="flex cursor-pointer items-start gap-4 text-small text-muted">
               <input
                 id="consent"
+                name="consent"
                 type="checkbox"
                 checked={draft.consent}
                 onChange={(event) => change({ consent: event.target.checked })}

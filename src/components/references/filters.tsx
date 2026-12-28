@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { useMemo } from "react";
+import { useMemo, type RefObject } from "react";
 import { SearchIcon } from "@/components/ui/icons";
 import { Container } from "@/components/ui/section";
 import { Select } from "@/components/ui/select";
@@ -12,6 +12,8 @@ import { categoryIds, type Category } from "@/lib/projects";
 import type { Locale } from "@/lib/routes";
 
 interface FiltersProps {
+  /** The search field and the lists, each named after what it sets. */
+  fields: RefObject<HTMLDivElement | null>;
   locale: Locale;
   text: ReferencesText["list"];
   kinds: Record<Category, string>;
@@ -21,7 +23,7 @@ interface FiltersProps {
   found: number;
 }
 
-export function Filters({ locale, text, kinds, systems, picks, pick, found }: FiltersProps) {
+export function Filters({ fields, locale, text, kinds, systems, picks, pick, found }: FiltersProps) {
   const counts = useMemo(() => countKinds(picks), [picks]);
   const all = [...counts.values()].reduce((sum, count) => sum + count, 0);
   const { query, category, city, status, system, sort } = picks;
@@ -51,12 +53,13 @@ export function Filters({ locale, text, kinds, systems, picks, pick, found }: Fi
         <h2 id="list-title" className="mb-8 text-h2 lg:mb-10">
           {text.title}
         </h2>
-        <div role="search" className="grid gap-5 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
+        <div ref={fields} role="search" className="grid gap-5 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
           <label className="relative block">
             <span className="mb-2 block text-small text-muted">{text.search}</span>
             <SearchIcon className="pointer-events-none absolute start-4 bottom-3.5 text-muted" />
             <input
               type="search"
+              name="query"
               value={query}
               onChange={(event) => pick({ query: event.target.value })}
               placeholder={text.searchHint}
@@ -66,8 +69,9 @@ export function Filters({ locale, text, kinds, systems, picks, pick, found }: Fi
             />
           </label>
           <div className="grid grid-cols-2 gap-5 lg:contents">
-            <Select label={text.city} value={city} onChange={(event) => pick({ city: event.target.value })} options={[["", text.allCities], ...cities.map((name): [string, string] => [name, name])]} />
+            <Select name="city" label={text.city} value={city} onChange={(event) => pick({ city: event.target.value })} options={[["", text.allCities], ...cities.map((name): [string, string] => [name, name])]} />
             <Select
+              name="status"
               label={text.status}
               value={status}
               onChange={(event) => pick({ status: event.target.value as Picks["status"] })}
@@ -78,12 +82,14 @@ export function Filters({ locale, text, kinds, systems, picks, pick, found }: Fi
               ]}
             />
             <Select
+              name="system"
               label={text.work}
               value={system}
               onChange={(event) => pick({ system: event.target.value as Picks["system"] })}
               options={[["", text.anyWork], ...recorded.map((key): [string, string] => [key, systems[key]!.name])]}
             />
             <Select
+              name="sort"
               label={text.sort}
               value={sort}
               onChange={(event) => pick({ sort: event.target.value as Picks["sort"] })}
