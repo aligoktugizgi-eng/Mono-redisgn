@@ -1,4 +1,4 @@
-import { CylinderGeometry, MathUtils, Mesh, PlaneGeometry, type Object3D, type WebGLRenderer } from "three";
+import { CylinderGeometry, MathUtils, Mesh, PlaneGeometry, type Object3D, type Texture, type WebGLRenderer } from "three";
 import type { Quality } from "@/lib/three-support";
 import { cameraHome } from "./framing";
 import { Hall } from "./hall";
@@ -24,8 +24,8 @@ function motor(at: number, ramp = 0.14) {
 export class Dock extends Hall {
   override readonly weight = 1.2;
 
-  constructor(gl: WebGLRenderer, model: Object3D, quality: Quality) {
-    super(gl, model, quality, { DOCK: 1, LAMPS: dock.lamps });
+  constructor(gl: WebGLRenderer, model: Object3D, ground: Texture, quality: Quality) {
+    super(gl, model, ground, quality, { DOCK: 1, LAMPS: dock.lamps });
     const gate = new Mesh(new PlaneGeometry(24, 14.7), createGateMaterial(this.shared));
     gate.position.set(0, 7.35, -dock.distance);
     const steel = createBollardMaterial(this.shared);
@@ -56,6 +56,6 @@ export class Dock extends Hall {
     shared.uTime.value = this.drift.seconds;
 
     optics.distance = closer;
-    optics.aperture = 0.0032;
+    optics.aperture = 0.0018;
   }
 }

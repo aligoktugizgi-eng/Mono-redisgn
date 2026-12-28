@@ -11,7 +11,7 @@
  */
 import { join } from "node:path";
 import sharp from "sharp";
-import { openStage, root } from "../stage.mjs";
+import { fine, openStage, root, small } from "../stage.mjs";
 
 const pictures = { aisle: ["aisle"], dock: ["dock"], "dock-open": ["dock", 9] };
 for (const service of ["levelling", "testing", "maintenance"]) Object.assign(pictures, { [service]: [service], [`${service}-done`]: [service, 9] });
@@ -25,7 +25,7 @@ for (const [shape, width, height] of [["wide", 1920, 1080], ["tall", 960, 1440]]
     await page.evaluate((moment) => window.still(...moment), moment);
     await sharp(await page.screenshot())
       .resize(width * 1.25, height * 1.25)
-      .webp({ quality: 82, effort: 6 })
+      .webp(fine)
       .toFile(join(root, `public/images/${name}-${shape}.webp`));
     await page.close();
   }
@@ -36,7 +36,7 @@ if (!only || only === "compare") {
     await page.evaluate((floor) => window.compare(...floor), floor);
     await sharp(await page.screenshot())
       .resize(2400)
-      .webp({ quality: 80, effort: 6 })
+      .webp(small)
       .toFile(join(root, `public/images/floor-${name}.webp`));
   }
 }

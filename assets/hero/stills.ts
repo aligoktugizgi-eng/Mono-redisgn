@@ -1,5 +1,5 @@
 /** Browser side of render-stills.mjs: draws the hall without the page around it. */
-import { CustomToneMapping, Points, WebGLRenderer } from "three";
+import { CustomToneMapping, Points, RepeatWrapping, SRGBColorSpace, TextureLoader, WebGLRenderer } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { Dock } from "@/components/three/hero/dock";
@@ -36,17 +36,24 @@ class Comparison extends Upkeep {
   }
 }
 
-const model = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/models/aisle.glb");
+const [model, ground] = await Promise.all([
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/models/aisle.glb"),
+  new TextureLoader().loadAsync("/textures/hall-ground.webp"),
+]);
+// As in hall-scene.tsx.
+ground.wrapS = ground.wrapT = RepeatWrapping;
+ground.colorSpace = SRGBColorSpace;
+ground.anisotropy = 8;
 const films = {
-  aisle: () => new Hall(gl, model.scene, "high"),
-  dock: () => new Dock(gl, model.scene, "high"),
-  levelling: () => new Upkeep(gl, model.scene, "high", "levelling"),
-  testing: () => new Upkeep(gl, model.scene, "high", "testing"),
-  maintenance: () => new Upkeep(gl, model.scene, "high", "maintenance"),
+  aisle: () => new Hall(gl, model.scene, ground, "high"),
+  dock: () => new Dock(gl, model.scene, ground, "high"),
+  levelling: () => new Upkeep(gl, model.scene, ground, "high", "levelling"),
+  testing: () => new Upkeep(gl, model.scene, ground, "high", "testing"),
+  maintenance: () => new Upkeep(gl, model.scene, ground, "high", "maintenance"),
 };
 
 function compare(service: "levelling" | "maintenance", before: boolean) {
-  const film = new Comparison(gl, model.scene, "high", service);
+  const film = new Comparison(gl, model.scene, ground, "high", service);
   film.before = before;
   film.sweepDust();
   film.resize(false, innerWidth, innerHeight, devicePixelRatio);

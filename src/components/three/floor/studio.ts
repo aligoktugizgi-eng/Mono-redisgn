@@ -8,6 +8,9 @@
  *
  * Positions, sizes and strengths are those of the path-traced picture in assets/floor/reference.py.
  */
+/** Brightness of the picture of the hall. Define it in a shader that has this picture, as `uHall`. */
+export const HALL = "2.2";
+
 /** How a layer spreads over the slab while it is poured. Used by surfaces, their shadows and the falling quartz. */
 export const course = /* glsl */ `
   /** Pours run along this line, towards the cut corner. */
@@ -169,6 +172,28 @@ export const studio = /* glsl */ `
     return t > 0.0 ? band( dot( q, side ), half_.x, s ) * band( dot( q, cross( to, side ) ), half_.y, s ) : 0.0;
   }
 
+  #ifdef HALL
+    /**
+     * The hall itself: roof, trusses, racks and doors, path-traced once in assets/hall/hall.py. Its long lights are left out
+     * there, because they are solved exactly below. Across 80 degrees, from 4 below the horizon to straight up, with more
+     * rows near the horizon.
+     */
+    uniform sampler2D uHall;
+    vec3 room( vec3 o, vec3 d, float a ) {
+      // The picture was taken from one place. So look up where the ray ends, at the roof, the far wall or the racks, as seen from there.
+      float t = min( min( ( 6.8 - o.y ) / max( d.y, 1e-3 ), ( 21.0 + o.z ) / max( - d.z, 1e-3 ) ), ( 9.0 - o.x * sign( d.x ) ) / max( abs( d.x ), 1e-3 ) );
+      vec3 q = o + d * t - vec3( 0.0, 1.1, 0.0 );
+      vec2 size = vec2( textureSize( uHall, 0 ) );
+      float up = clamp( ( atan( q.y, length( q.xz ) ) + 0.0698 ) / 1.6406, 0.0, 1.0 );
+      vec2 at = vec2( 0.5 + atan( q.x, - q.z ) / 1.3963, 1.5 - 0.5 * sqrt( 1.0 + 8.0 * up ) );
+      float lod = log2( max( a * 1.5 * size.x, 1.0 ) );
+      if ( lod < 1.5 ) return textureLod( uHall, at, lod ).rgb;
+      // Four looks beside each other, or the coarse levels would show their squares.
+      vec2 e = exp2( lod ) * 0.5 / size;
+      return 0.25 * ( textureLod( uHall, at + e, lod ).rgb + textureLod( uHall, at - e, lod ).rgb + textureLod( uHall, at + vec2( e.x, - e.y ), lod ).rgb + textureLod( uHall, at + vec2( - e.x, e.y ), lod ).rgb );
+    }
+  #endif
+
   /** The hall in a mirror: its long lights and faint daylight at the far end. Flat tops see nothing else. */
   vec3 hall( vec3 p, vec3 r, float rough, float facing ) {
     float a = rough * rough;
@@ -178,15 +203,19 @@ export const studio = /* glsl */ `
     float up = smoothstep( -0.03 - a, 0.03 + a, d.y );
     if ( d.y < 0.0 ) { o.y = - o.y; d.y = - d.y; }
     a += 0.05 * ( 1.0 - up );
-    // The far end, where daylight comes in through a row of dock doors.
-    float end = ( 20.0 + o.z ) / max( - d.z, 1e-3 );
-    float y = o.y + d.y * end;
-    float soft = end * ( 0.004 + 2.0 * a );
-    // On a dull finish, single doors and trusses melt into each other.
-    bool clear_ = a < 0.045;
-    float door = clear_ ? band( ( fract( ( o.x + d.x * end - LINES.x ) / LINES.y ) - 0.5 ) * LINES.y, 0.85, soft ) : 0.42;
-    vec3 light = vec3( 0.0050, 0.0060, 0.0076 );
-    light += COOL * ( 0.075 * ( 1.0 - smoothstep( -20.0 * a, 12.0 + 20.0 * a, y ) ) + 0.22 * door * past( 3.6 - y, soft ) ) * smoothstep( 0.0, 0.25, - d.z );
+    #ifdef HALL
+      vec3 light = room( o, d, a ) * HALL * dot( uTubes, vec4( 0.25 ) );
+    #else
+      // The far end, where daylight comes in through a row of dock doors.
+      float end = ( 20.0 + o.z ) / max( - d.z, 1e-3 );
+      float y = o.y + d.y * end;
+      float soft = end * ( 0.004 + 2.0 * a );
+      // On a dull finish, single doors and trusses melt into each other.
+      bool clear_ = a < 0.045;
+      float door = clear_ ? band( ( fract( ( o.x + d.x * end - LINES.x ) / LINES.y ) - 0.5 ) * LINES.y, 0.85, soft ) : 0.42;
+      vec3 light = vec3( 0.0050, 0.0060, 0.0076 );
+      light += COOL * ( 0.075 * ( 1.0 - smoothstep( -20.0 * a, 12.0 + 20.0 * a, y ) ) + 0.22 * door * past( 3.6 - y, soft ) ) * smoothstep( 0.0, 0.25, - d.z );
+    #endif
 
     // Seen flat, a finish spreads light less sideways than along the line of sight.
     float t = ( LINES.z - o.y ) / max( d.y, 0.02 );
@@ -201,12 +230,14 @@ export const studio = /* glsl */ `
     float inside = band( q.y + 16.0, 14.5, along );
     float joint = band( ( fract( q.y / LAMP.y ) - 0.5 ) * LAMP.y, LAMP.z, along );
     float lines = ( tray * ( 0.30 - 0.22 * joint ) + tube * 2.1 * ( 1.0 - joint ) ) * inside;
-    // The lamps light the roof around them, and the trusses that carry it.
-    if ( clear_ ) {
-      float roof = dot( 1.0 / ( 1.0 + 1.6 * from * from ), uTubes ) * inside;
-      float truss = band( ( fract( q.y / 2.6 ) - 0.5 ) * 2.6, 0.10, along ) * smoothstep( 1.6, 0.3, along );
-      light += WHITE * roof * ( 0.010 + 0.075 * truss );
-    }
+    #ifndef HALL
+      // The lamps light the roof around them, and the trusses that carry it.
+      if ( clear_ ) {
+        float roof = dot( 1.0 / ( 1.0 + 1.6 * from * from ), uTubes ) * inside;
+        float truss = band( ( fract( q.y / 2.6 ) - 0.5 ) * 2.6, 0.10, along ) * smoothstep( 1.6, 0.3, along );
+        light += WHITE * roof * ( 0.010 + 0.075 * truss );
+      }
+    #endif
     return ( light * uPower + WHITE * 15.0 * lines ) * mix( 0.14, 1.0, up );
   }
 

@@ -23,7 +23,7 @@ const settings = {
 /** Same as --color-jet. The corners of the picture fall off into it. */
 const PAGE = "#050505";
 /** Blur far behind the focus from the widest view. As with a real lens, it grows as the camera comes closer. */
-const iris = { open: 0.011, from: 7.9, growth: 0.65 };
+const iris = { open: 0.0042, from: 7.9, growth: 0.65 };
 /** How far the light falls behind when the camera moves off its rails. Reflections glide instead of sticking. */
 const LAG = 0.5;
 /** How far the light swings with the mouse, in radians. */

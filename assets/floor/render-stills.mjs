@@ -16,7 +16,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
-import { openStage, root } from "../stage.mjs";
+import { fine, openStage, root, small } from "../stage.mjs";
 
 const systems = ["coating", "xcoat", "polishing", "concrete"]; // the order in src/lib/floor-systems.ts
 const SAMPLE = 96;
@@ -30,21 +30,21 @@ async function viewer() {
   for (const system of systems.filter(drawn)) {
     await wide.evaluate((id) => window.still(id), system);
     const picture = sharp(await wide.screenshot()).resize(1800, 1500);
-    await picture.webp({ quality: 84, effort: 6 }).toFile(join(root, `public/images/floor-${system}.webp`));
+    await picture.webp(fine).toFile(join(root, `public/images/floor-${system}.webp`));
   }
 
-  const small = await open(300, 300);
+  const tile = await open(300, 300);
   const tiles = [];
   for (const [y, system] of systems.entries()) {
     for (let x = 0; x < 4; x++) {
-      await small.evaluate(([id, row]) => window.sample(id, row), [system, x]);
-      const input = await sharp(await small.screenshot()).resize(SAMPLE, SAMPLE).toBuffer();
+      await tile.evaluate(([id, row]) => window.sample(id, row), [system, x]);
+      const input = await sharp(await tile.screenshot()).resize(SAMPLE, SAMPLE).toBuffer();
       tiles.push({ input, left: x * SAMPLE, top: y * SAMPLE });
     }
   }
   await sharp({ create: { width: 4 * SAMPLE, height: 4 * SAMPLE, channels: 3, background: "#0a0a0a" } })
     .composite(tiles)
-    .webp({ quality: 82, effort: 6 })
+    .webp(small)
     .toFile(join(root, "public/images/floor-samples.webp"));
 }
 
@@ -57,7 +57,7 @@ async function film(crop, width, height) {
       await page.evaluate(([id, at]) => window.film(id, at), [system, scene]);
       const picture = sharp(await page.screenshot());
       if (scene) picture.resize(Math.round(width * 1.333));
-      await picture.webp({ quality: scene ? 78 : 82, effort: 6 }).toFile(join(root, `public/images/${system}${scene ? `-${scene}` : ""}-${crop}.webp`));
+      await picture.webp(scene ? small : fine).toFile(join(root, `public/images/${system}${scene ? `-${scene}` : ""}-${crop}.webp`));
     }
   }
 }
@@ -76,13 +76,13 @@ async function apart(crop, width, height) {
     `<rect width="${w}" height="${m}" fill="url(#b)"/>`,
     `<rect width="${w}" height="${m}" fill="url(#b)" transform="matrix(1 0 0 -1 0 ${h})"/>`,
   ].join("")}</svg>`;
-  await sharp(await page.screenshot()).composite([{ input: Buffer.from(edges) }]).webp({ quality: 82, effort: 6 }).toFile(join(root, `public/images/floor-apart-${crop}.webp`));
+  await sharp(await page.screenshot()).composite([{ input: Buffer.from(edges) }]).webp(fine).toFile(join(root, `public/images/floor-apart-${crop}.webp`));
 }
 
 async function hall(crop, width, height, ...view) {
   const page = await open(width, height);
   await page.evaluate((view) => window.hall(...view), view);
-  await sharp(await page.screenshot()).webp({ quality: 76, effort: 6 }).toFile(join(root, `public/images/hall-floor-${crop}.webp`));
+  await sharp(await page.screenshot()).webp(fine).toFile(join(root, `public/images/hall-floor-${crop}.webp`));
 }
 
 const wanted = (part) => !only || only === part;

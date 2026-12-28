@@ -1,7 +1,7 @@
 import { CustomBlending, DstAlphaFactor, ShaderMaterial, SrcAlphaFactor, Vector2, Vector4, type Color, type IUniform, type Texture } from "three";
 import { expose, stretch } from "../lens";
 import type { Glass } from "./glass";
-import { course, studio } from "./studio";
+import { course, HALL, studio } from "./studio";
 
 /** Heights in the coating, in metres: all of it, and the top of its quartz. As in assets/floor/textures.py. */
 export const coat = { tall: 0.2, bed: 0.09 };
@@ -19,6 +19,8 @@ export interface Surfaces {
   /** A bed of broadcast quartz from above: red and green hold the slope of each face, blue the root of its tone. */
   quartz: Texture;
   resin: Texture;
+  /** The hall around the model, for everything glossy to mirror. */
+  hall: Texture;
 }
 
 /** Values every material reads, so one assignment per frame drives the whole studio. */
@@ -34,6 +36,8 @@ export interface Shared {
   uHand: IUniform<Vector4>;
   /** 1 while resin is poured, 0 while machines work the concrete. */
   uWild: IUniform<number>;
+  /** The hall around everything, for whatever is glossy. */
+  uHall?: IUniform<Texture>;
 }
 
 /** Values that belong to one layer: where it is, and how strongly it is picked out. */
@@ -144,7 +148,7 @@ function material(
 ) {
   const overhead = { uAbove: { value: above.map(({ slab }) => slab) }, uBrink: { value: above.map(({ brink }) => brink) } };
   return new ShaderMaterial({
-    defines: { RAKED: "", ABOVE: above.length, ...more.defines },
+    defines: { RAKED: "", ABOVE: above.length, HALL, ...more.defines },
     uniforms: { ...shared, ...own, ...(above.length ? overhead : {}), ...uniforms },
     vertexShader: vertex,
     fragmentShader: varyings + course + studio + focus + fragmentShader,
@@ -351,7 +355,9 @@ export const trowel = /* glsl */ `
     vec3 broad = texture2D( uResin, vec2( arc * 0.71 + 0.4, lane * 0.23 + shift + x * 0.16 ) ).rgb;
     vec2 out_ = vec2( x, lift * way ) / R;
     float slope = ( fine.r - 0.5 ) * 0.7 + ( broad.g - 0.5 ) * 0.5;
-    return vec3( ( vec2( drive.y, -drive.x ) * out_.x + drive * out_.y ) * slope, ( fine.b - 0.5 ) * 0.45 + ( broad.b - 0.5 ) * 0.9 );
+    // Lanes overlap, so the marks of one fade where the next begins.
+    float worked = smoothstep( 0.31, 0.21, abs( x ) );
+    return worked * vec3( ( vec2( drive.y, -drive.x ) * out_.x + drive * out_.y ) * slope, ( fine.b - 0.5 ) * 0.45 + ( broad.b - 0.5 ) * 0.9 );
   }
 `;
 
@@ -529,7 +535,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       float t = max( p.y - uBelow.y, 0.0 ) / max( v.y, 0.12 );
       vec2 q = p.xz - v.xz * t;
       float spread = 0.0006 + t * haze;
-      vec3 stone = stoneAt( ( q + HALF ) / ( 2.0 * HALF ), clamp( log2( spread * 1100.0 ), 0.0, 8.0 ) );
+      vec3 stone = stoneAt( ( q + HALF ) / ( 2.0 * HALF ), clamp( log2( spread * 0.86 * float( textureSize( uSkin, 0 ).x ) ), 0.0, 9.0 ) );
       float on = onSlab( q, uBelow.x, spread, spread );
       return mix( vec3( 0.0035, 0.0040, 0.0050 ) * uPower, stone * received( vec3( q.x, uBelow.y, q.y ), vec3( 0.0, 1.0, 0.0 ) ) * 0.62, on );
     }
@@ -556,15 +562,15 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         marks.z += ( broad.r - 0.5 ) * 0.5;
       } else if ( uTrowel < 0.0 ) {
         vec2 pull = vec2( dot( at, vec2( COURSE.y, -COURSE.x ) ), dot( at, COURSE ) );
-        vec3 lines = texture2D( uResin, pull * vec2( 1.7, 0.045 ) ).rgb + texture2D( uResin, pull * vec2( 4.9, 0.11 ) ).rgb * 0.5 - 0.75;
-        marks = vec3( vec2( COURSE.y, -COURSE.x ) * lines.r, lines.b * 0.5 ) * -uTrowel * face;
-        slope += marks.xy * 0.16;
+        vec3 lines = texture2D( uResin, pull * vec2( 1.7, 0.045 ) ).rgb * 0.5 + texture2D( uResin, pull * vec2( 9.7, 0.13 ) ).rgb - 0.75;
+        marks = vec3( vec2( COURSE.y, -COURSE.x ) * lines.r, lines.b * 0.3 ) * -uTrowel * face;
+        slope += marks.xy * 0.034;
       }
       if ( uMineral < 0.99 ) {
         // Poured resin draws itself together at its rim, so lights bend there long before the edge.
-        vec4 room = exp( - vec4( HALF - at, HALF + at ) * 30.0 );
-        float corner = exp( - ( HALF.x + HALF.y - uShape.x - at.x - at.y ) * 0.70711 * 30.0 );
-        slope += ( room.xy - room.zw + corner * 0.70711 ) * 0.045 * face * ( 1.0 - uMineral );
+        vec4 room = exp( - vec4( HALF - at, HALF + at ) * 85.0 );
+        float corner = exp( - ( HALF.x + HALF.y - uShape.x - at.x - at.y ) * 0.70711 * 85.0 );
+        slope += ( room.xy - room.zw + corner * 0.70711 ) * 0.05 * face * ( 1.0 - uMineral );
       }
       vec3 n = normalize( g + vec3( slope.x, 0.0, slope.y ) * ( 0.35 + 0.65 * face ) );
       // A rounded edge can bend by a lot within one pixel. It then mirrors everything on its way, as a
@@ -666,8 +672,19 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         // The bend at the rim turns lights a long way, but what lies behind the plate hardly at all.
         vec3 d = refract( -v, normalize( mix( n, g, 0.8 * face ) ), 0.667 );
         vec3 through;
-        if ( soft < 2e-5 ) through = plate( p, d, uLayer.y, uShape.z, apart );
-        else {
+        if ( soft < 2e-5 && face > 0.5 ) through = plate( p, d, uLayer.y, uShape.z, apart );
+        else if ( soft < 2e-5 ) {
+          // The saw leaves the edge satin. It gathers looks from all around, over the width of a pixel too, so the far walls melt into each other.
+          through = vec3( 0.0 );
+          vec3 along = vec3( flat_.y, 0.0, -flat_.x );
+          vec3 dx = dFdx( vWorld ), dy = dFdy( vWorld );
+          for ( int i = 0; i < 12; i ++ ) {
+            float a = float( i ) * 2.39996 + 0.7, b = sqrt( ( float( i ) + 0.5 ) / 12.0 );
+            vec2 to = vec2( cos( a ), sin( a ) ) * b;
+            vec3 m = normalize( n + ( along * to.x + vec3( 0.0, to.y, 0.0 ) ) * 0.2 );
+            through += min( plate( p + dx * to.y * 0.5 + dy * to.x * 0.5, refract( -v, m, 0.667 ), uLayer.y, uShape.z, apart ), 2.0 ) / 12.0;
+          }
+        } else {
           // Within one pixel of a rounded edge the look sweeps over half the hall.
           through = vec3( 0.0 );
           for ( int i = 0; i < 4; i ++ ) {
@@ -690,7 +707,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         if ( face > 0.0 ) {
           // The underside mirrors the lights once more.
           mirror *= 1.0 + ( 1.0 - smoked ) * 0.8 * passes * face;
-          resin += below( p, v, uRough * 0.30 ) * passes * smoked * face;
+          resin += below( p, v, uRough * 0.07 ) * passes * smoked * face;
         }
         vec3 edge = vec3( 0.0 );
         if ( face < 1.0 ) {
@@ -841,7 +858,7 @@ export function groundMaterial(options: Options, surfaces: Surfaces, atlas: { ro
         float row = out_.z > 0.5 ? uRows.y : out_.z < -0.5 ? uRows.x : out_.x > 0.5 ? uRows.w : uRows.z;
         float up = q.y - uLayer.y;
         vec2 uv = vec2( side * uScale + 0.006, row + ( uLayer.z - up ) * uScale );
-        float lod = clamp( log2( 1.0 + blur * 520.0 ), 0.0, 7.0 );
+        float lod = clamp( log2( 1.0 + blur * 0.34 * float( textureSize( uSides, 0 ).x ) ), 0.0, 8.0 );
         vec3 stone = textureLod( uSides, uv, lod ).rgb;
         stone = mix( stone * ( 0.62 + 0.55 * stone.g ), vec3( 0.07 ), broken );
         vec3 lean = normalize( mix( mix( vec3( 0.0, 0.0, -sign( r.z ) ), vec3( -sign( r.x ), 0.0, 0.0 ), smoothstep( -blur, blur, turn ) ), vec3( 0.70711, 0.0, 0.70711 ), broken ) );

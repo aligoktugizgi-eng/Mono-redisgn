@@ -6,6 +6,9 @@ import { build } from "esbuild";
 import { chromium } from "playwright";
 
 export const root = join(import.meta.dirname, "..");
+/** For a picture that fills the window, and for a smaller one. Any less, and squares show in what is nearly black. */
+export const fine = { quality: 91, effort: 6, smartSubsample: true };
+export const small = { quality: 86, effort: 6, smartSubsample: true };
 const types = { ".webp": "image/webp", ".glb": "model/gltf-binary" };
 
 /** Bundles `entry` and returns a way to open it at a size. The script tells it is ready by setting `window.still`. */

@@ -7,7 +7,7 @@
  */
 import { join } from "node:path";
 import sharp from "sharp";
-import { openStage, root } from "../stage.mjs";
+import { fine, openStage, root } from "../stage.mjs";
 
 const stage = await openStage(join(import.meta.dirname, "stills.ts"));
 for (const [shape, width, height] of [["wide", 1440, 900], ["tall", 450, 850]]) {
@@ -15,7 +15,7 @@ for (const [shape, width, height] of [["wide", 1440, 900], ["tall", 450, 850]]) 
   await page.evaluate(() => window.still());
   await sharp(await page.screenshot())
     .resize(...(shape === "wide" ? [1920, 1200] : [900, 1700]))
-    .webp({ quality: 80, effort: 6 })
+    .webp(fine)
     .toFile(join(root, `public/images/plan-${shape}.webp`));
   await page.close();
 }

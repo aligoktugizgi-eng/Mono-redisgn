@@ -10,6 +10,8 @@ const SLOW = 1 / 22;
  * do not, it gets half as many, and climbs again to just below what failed. So the sharpness settles instead of
  * swinging. Where fewer pixels change nothing, something else sets the pace, such as a phone that saves power,
  * and the picture stays sharp.
+ *
+ * More pixels than the screen has are for clean edges only. They stay as long as they cost no time at all.
  */
 export class Pace {
   /** Real pixels per side, compared with the start. */
@@ -25,10 +27,11 @@ export class Pace {
   private given = 0;
   private before?: { share: number; time: number };
 
-  /** The most and the least it may be, compared with the start. */
+  /** The most and the least it may be, compared with the start, and where the screen has no more pixels to show. */
   constructor(
     private most = 1,
     private readonly least = 0.6,
+    private readonly full = Infinity,
   ) {}
 
   /** Takes the seconds since the last frame. */
@@ -48,6 +51,10 @@ export class Pace {
 
   private judge(time: number) {
     const { share, before } = this;
+    if (before && before.share < share && share > this.full && time > before.time * 1.12) {
+      this.most = before.share;
+      return this.go(before.share);
+    }
     if (time <= Math.max(SMOOTH, this.given * 1.2)) {
       this.before = undefined;
       this.bad = 0;

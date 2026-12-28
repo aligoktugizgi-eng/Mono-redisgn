@@ -1,12 +1,15 @@
 import { gsap } from "@/lib/gsap";
 import type { Quality } from "@/lib/three-support";
+import { Pace } from "../pace";
 import { halls } from "./halls";
 import { PITCH, SLAB, Storeys } from "./storeys";
 
 /** Share of the window a hall has to fill for its lamps to come on, and below which they go off again. */
 const share = { on: 0.42, off: 0.18 };
-/** Real pixels per frame, at most. */
-const pixels = { high: 5.8e6, low: 1.9e6 };
+/** Real pixels per frame, to start with and at most. */
+const pixels = { high: [3.4e6, 5.8e6], low: [1.2e6, 1.9e6] } as const;
+/** Real pixels per pixel of the page, at most. Screens with large pixels get the second, for clean edges. */
+const ratio = { most: 2, fine: 1.5 };
 
 /**
  * Takes the window down through the building, one to one with the page. Resolves once everything is ready and calls
@@ -42,11 +45,16 @@ export async function ride(building: HTMLElement, canvas: HTMLCanvasElement, qua
   if (gone) return stop;
 
   let [width, height] = [1, 1];
+  let pace = { start: 1, finds: new Pace() };
   const resize = () => {
     [width, height] = [stills[0]!.offsetWidth, stills[0]!.offsetHeight];
-    const most = Math.sqrt(pixels[quality] / (width * height));
-    drawing.resize(width, height, Math.min(window.devicePixelRatio || 1, 2, most));
+    const real = window.devicePixelRatio || 1;
+    const [first, last] = pixels[quality].map((number) => Math.min(ratio.most, Math.sqrt(number / (width * height)))) as [number, number];
+    const start = Math.min(real, first);
+    pace = { start, finds: new Pace(Math.max(1, Math.min(Math.max(real, ratio.fine), last) / start), undefined, real / start) };
+    sharpen();
   };
+  const sharpen = () => drawing.resize(width, height, pace.start * pace.finds.share);
   /** Where the building begins, down from the top of the window, in window heights. */
   const top = () => (building.getBoundingClientRect().top - canvas.getBoundingClientRect().top) / height;
 
@@ -64,11 +72,22 @@ export async function ride(building: HTMLElement, canvas: HTMLCanvasElement, qua
     });
 
   let drawn = "";
+  /** When the last picture was drawn, as long as one follows the other. */
+  let last = 0;
   const frame = () => {
     const at = top();
     switchLamps(at);
     const next = `${at.toFixed(5)} ${lamps.map(({ light }) => light.toFixed(3)).join()}`;
-    if (next === drawn) return;
+    const now = performance.now();
+    if (next === drawn) return void (last = 0);
+    const change = last ? pace.finds.note((now - last) / 1000) : "same";
+    if (change === "lost") {
+      stop();
+      return onLost();
+    }
+    last = now;
+    // Another size empties the canvas, so this comes before drawing.
+    if (change === "changed") sharpen();
     drawn = next;
     drawing.draw(at, lamps.map(({ light }) => light));
   };

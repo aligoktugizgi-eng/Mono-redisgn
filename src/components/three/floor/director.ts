@@ -20,7 +20,7 @@ const zooming = { range: [2.9, 9.4], step: 0.76 } as const;
 /** Zoomed in by hand, the lens focuses on what it finds here: up and down from the middle of the picture. */
 const middle = [-0.14, 0, 0.14];
 /** Depth of field: blur far behind the focus from the widest view, and how fast the focus travels to another layer. */
-const iris = { open: 0.0085, pull: 3.2 };
+const iris = { open: 0.0042, pull: 3.2 };
 /** The long lights come on one after the other. */
 const tubes = ["x", "y", "z", "w"] as const;
 const strike = { duration: 0.7, gap: 0.16, ease: "power2.out" };
@@ -523,7 +523,7 @@ export class Director {
     sharp.own = MathUtils.damp(sharp.own, own, iris.pull * 1.5, seconds);
     optics.distance = MathUtils.lerp(shot, sharp.there, sharp.own);
     // As with a real lens, the closer the camera, the shallower the focus. A hand that zooms in wants to inspect, so more stays sharp.
-    optics.aperture = iris.open * (wide.dist / view.dist) ** 1.3 * (1 - 0.45 * sharp.own);
+    optics.aperture = iris.open * (wide.dist / view.dist) ** 1.1 * (1 - 0.45 * sharp.own);
     return lifted || reaching || wet || (this.pulled && this.open !== this.gap) || Math.abs(sharp.own - own) > 0.01 || Math.abs(sharp.there - there) * own > 0.004 || Math.abs(sharp.height - height) + Math.abs(sharp.front - front) * near > 0.004 || swing.reach > 0.01;
   }
 

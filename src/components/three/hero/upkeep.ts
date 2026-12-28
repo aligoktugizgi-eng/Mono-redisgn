@@ -1,4 +1,4 @@
-import { MathUtils, type Object3D, type WebGLRenderer } from "three";
+import { MathUtils, type Object3D, type Texture, type WebGLRenderer } from "three";
 import type { Quality } from "@/lib/three-support";
 import type { Service } from "@/lib/routes";
 import { cameraHome } from "./framing";
@@ -42,10 +42,11 @@ export class Upkeep extends Hall {
   constructor(
     gl: WebGLRenderer,
     model: Object3D,
+    ground: Texture,
     quality: Quality,
     private readonly service: Service,
   ) {
-    super(gl, model, quality, { UPKEEP: 1 });
+    super(gl, model, ground, quality, { UPKEEP: 1 });
   }
 
   /** The text stays and leaves with the page. */
@@ -74,6 +75,6 @@ export class Upkeep extends Hall {
     shared.uTime.value = this.drift.seconds;
 
     optics.distance = 5;
-    optics.aperture = 0.0036;
+    optics.aperture = 0.002;
   }
 }

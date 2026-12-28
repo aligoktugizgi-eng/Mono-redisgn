@@ -53,6 +53,7 @@ export const surfaceFiles = (size: string) => ({
   strata: `/textures/floor-strata${size}.webp`,
   quartz: `/textures/floor-quartz${size}.webp`,
   resin: "/textures/floor-resin.webp",
+  hall: `/textures/hall${size}.webp`,
 });
 
 /** How much of the front corner is cut away, so every layer shows a step. Matches assets/floor/model.py. */
@@ -68,7 +69,7 @@ export const pours = [
 
 /** Pixel layout of the side picture, as written by assets/floor/textures.py. */
 const atlas = (() => {
-  const size = 1536;
+  const size = 3072;
   const unit = 840 * (size / 2048);
   const pad = Math.round(8 * (size / 2048));
   const row = Math.round(0.44 * unit);
@@ -131,10 +132,11 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     texture.flipY = false;
     texture.anisotropy = anisotropy;
   }
-  for (const name of ["sides", "top", "polished", "strata"] as const) surfaces[name].colorSpace = SRGBColorSpace;
+  for (const name of ["sides", "top", "polished", "strata", "hall"] as const) surfaces[name].colorSpace = SRGBColorSpace;
   for (const name of ["strata", "quartz", "resin"] as const) surfaces[name].wrapS = surfaces[name].wrapT = RepeatWrapping;
   // The floor of the hall is paved with it.
   surfaces.polished.wrapS = surfaces.polished.wrapT = MirroredRepeatWrapping;
+  surfaces.hall.wrapS = MirroredRepeatWrapping;
 
   source.updateMatrixWorld(true);
   const meshes = new Map<string, Mesh>();
@@ -153,6 +155,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     uTubes: { value: new Vector4(1, 1, 1, 1) },
     uHand: { value: new Vector4() },
     uWild: { value: 1 },
+    uHall: { value: surfaces.hall },
   };
   const made: ShaderMaterial[] = [];
   const root = new Group();

@@ -7,6 +7,10 @@ import { gsap, ScrollTrigger, SplitText } from "@/lib/gsap";
  * Nothing is hidden with visibility or display, only clear or cut away: the Tab key has to find the links in here.
  */
 
+/** Gaps between the members of a group shrink, so that it lands as one gesture instead of being counted out. */
+const gathering = gsap.parseEase("power1.out");
+const gathered = (each: number) => ({ each, ease: gathering });
+
 /** Blocks already on screen are left alone, so nothing a visitor is reading can blink. Returns what puts the page back. */
 export function reveal(block: HTMLElement): (() => void)[] {
   if (block.getBoundingClientRect().top < window.innerHeight) return [];
@@ -25,7 +29,7 @@ export function reveal(block: HTMLElement): (() => void)[] {
       linesClass: "reveal-line",
       autoSplit: true,
       onSplit: ({ lines }) =>
-        gsap.from(lines, { yPercent: 115, duration: 1.25, stagger: 0.1, ease: "power4.out", scrollTrigger: scrollTrigger() }),
+        gsap.from(lines, { yPercent: 115, duration: 1.25, stagger: gathered(0.1), ease: "power4.out", scrollTrigger: scrollTrigger() }),
     });
   }
 
@@ -34,7 +38,7 @@ export function reveal(block: HTMLElement): (() => void)[] {
       scaleX: 0,
       transformOrigin: isRtl() ? "right center" : "left center",
       duration: 1.3,
-      stagger: ROWS,
+      stagger: gathered(ROWS),
       clearProps: "transform,transformOrigin",
       // As soon as it shows. The footer's line sits too low on the page to climb any higher.
       scrollTrigger: scrollTrigger("top 96%"),
@@ -49,12 +53,13 @@ export function reveal(block: HTMLElement): (() => void)[] {
     else free.push(text);
   }
   if (block.offsetHeight > window.innerHeight) for (const text of free) sweep([text], { scrollTrigger: onItsOwn(text) });
-  else if (free.length) sweep(free, { delay: headings.length ? 0.2 : 0, stagger: 0.12, scrollTrigger: scrollTrigger() });
-  sheets.forEach((texts, rule) => slide(texts, rule, { delay: 0.3 + ROWS * rules.indexOf(rule), scrollTrigger: scrollTrigger() }));
+  else if (free.length) sweep(free, { delay: headings.length ? 0.2 : 0, stagger: gathered(0.12), scrollTrigger: scrollTrigger() });
+  const lines = rules.length - 1;
+  sheets.forEach((texts, rule) => slide(texts, rule, { delay: 0.3 + ROWS * lines * gathering(rules.indexOf(rule) / (lines || 1)), scrollTrigger: scrollTrigger() }));
 
   for (const list of of("each")) {
     const { length } = list.children;
-    sweep([...list.children], { delay: 0.2, duration: 1, stagger: { amount: Math.min(1, length * 0.08) }, scrollTrigger: scrollTrigger() });
+    sweep([...list.children], { delay: 0.2, duration: 1, stagger: { amount: Math.min(1, length * 0.08), ease: gathering }, scrollTrigger: scrollTrigger() });
   }
 
   const wide = of("widen");
@@ -113,8 +118,8 @@ function slide(texts: HTMLElement[], rule: HTMLElement, vars: gsap.TweenVars) {
 
 /** Words set in the narrowest cut of the typeface spread to their full width. Arabic has only one, so there light passes over them. */
 function widen(names: HTMLElement[], scrollTrigger: ScrollTrigger.Vars) {
-  if (document.documentElement.lang === "ar") return sweep(names, { stagger: 0.14, scrollTrigger });
-  const timing = { stagger: 0.14, delay: 0.1, scrollTrigger };
+  if (document.documentElement.lang === "ar") return sweep(names, { stagger: gathered(0.14), scrollTrigger });
+  const timing = { stagger: gathered(0.14), delay: 0.1, scrollTrigger };
   gsap.fromTo(names, { fontStretch: "62%" }, { fontStretch: "112%", duration: 1.7, ease: "power4.out", clearProps: "fontStretch", ...timing });
   gsap.from(names, { opacity: 0, duration: 0.7, ease: "power1.out", clearProps: "opacity", ...timing });
 }
@@ -249,7 +254,7 @@ function roll(figure: HTMLElement, delay: number, scrollTrigger: ScrollTrigger.V
     yPercent: (_, strip: HTMLElement) => -100 * (1 - 1 / (strip.textContent ?? "").split("\n").length),
     duration: 2.1,
     delay,
-    stagger: 0.16,
+    stagger: gathered(0.16),
     ease: "power4.inOut",
     onComplete: restore,
     scrollTrigger,

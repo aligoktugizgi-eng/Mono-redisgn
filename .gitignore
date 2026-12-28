@@ -9,6 +9,7 @@ next-env.d.ts
 public/sized
 assets/floor/raw.glb
 assets/floor/fracture.npz
+assets/floor/scans/
 __pycache__
 
 # What tests and tools write down

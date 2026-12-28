@@ -1,14 +1,16 @@
 """
-Surfaces for the floor model. Everything is computed, so there is nothing to license.
+Surfaces for the floor model.
 
 Concrete is one 3D packing of aggregate that every face of the slab slices through.
 Stones therefore continue around each corner, as they do in a real sawn sample.
+What fills them is real: scans of concrete, granite, marble and basalt from Poly Haven and ambientCG.
+Both give them away under CC0, for any use. They are fetched once and kept in scans/, which is not in git.
 
     python textures.py          writes public/textures/floor-*.webp and fracture.npz (for model.py)
     python textures.py 0.33     quick look at a third of the size
-    python textures.py 0.75 <folder> coating    only the pictures of the coating
+    python textures.py 1.5 <folder> coating    only the pictures of the coating
 """
-import sys, time
+import io, sys, time, urllib.request, zipfile
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
@@ -17,7 +19,7 @@ from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 
 HERE = Path(__file__).resolve().parent
-SCALE = float(sys.argv[1]) if len(sys.argv) > 1 and __name__ == "__main__" else 0.75
+SCALE = float(sys.argv[1]) if len(sys.argv) > 1 and __name__ == "__main__" else 1.5
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 and __name__ == "__main__" else HERE.parents[1] / "public" / "textures"
 
 # Half width, half depth, height and corner cut of the slab. Same units as the web model.
@@ -46,6 +48,62 @@ def fbm(p, freq, octaves=4, gain=0.5, seed=0):
 def smooth(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
+
+# ---------------------------------------------------------------- real surfaces
+Image.MAX_IMAGE_PIXELS = None
+SCANS = HERE / "scans"
+_haven = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/8k/granular_concrete/granular_concrete_%s_8k.jpg"
+_acg = "https://ambientcg.com/get?file=%s_2K-JPG.zip"
+# Where each scan comes from, and how many metres of the model it covers. The model is an enlarged sample, so stones are coarser here.
+SOURCES = {
+    "paste": (_haven % "diff", 3.0), "pasteheight": (_haven % "disp", 3.0),
+    "granite": (_acg % "Granite002A", 0.80), "rose": (_acg % "Granite001A", 0.80), "umber": (_acg % "Granite006A", 0.80), "fine": (_acg % "Granite005A", 0.70),
+    "marble": (_acg % "Marble012", 0.75), "black": (_acg % "Marble006", 0.60), "basalt": (_acg % "Rock050", 0.45),
+}
+_scans = {}
+def broad(a, wide):
+    """The slow drift in a tile: what is left after a blur of this share of its width. Worked out small, because it is smooth."""
+    n = len(a); small = np.asarray(Image.fromarray(a).resize((256, 256), Image.Resampling.BOX)); pad = 64
+    small = np.pad(ndi.gaussian_filter(small, wide * 256, mode="wrap"), pad, mode="wrap"); at = (np.arange(n) + 0.5) / n * 256 - 0.5 + pad
+    i = np.floor(at).astype(int); f = (at - i).astype(np.float32); rows = small[i] * (1 - f[:, None]) + small[i + 1] * f[:, None]
+    return rows[:, i] * (1 - f) + rows[:, i + 1] * f
+
+def fetch(name):
+    """The file of a scan. Comes from its maker the first time."""
+    url, file = SOURCES[name][0], SCANS / f"{name}.jpg"
+    if not file.exists():
+        SCANS.mkdir(exist_ok=True)
+        data = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})).read()
+        if url.endswith("zip"):
+            box = zipfile.ZipFile(io.BytesIO(data)); data = box.read(next(f for f in box.namelist() if f.endswith("_Color.jpg")))
+        file.write_bytes(data)
+    return file
+
+def to_linear(c): return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+def scan(name, px):
+    """A scan, made to fit pixels of this size: colour around a mean of 1, without the shades that are larger than a stone."""
+    tile = SOURCES[name][1]; n = max(16, min(4096, round(tile / px * 1.1)))
+    if (name, n) in _scans: return _scans[name, n]
+    image = Image.open(fetch(name))
+    if name.endswith("height"):
+        a = np.asarray(image.convert("F").resize((n, n), Image.Resampling.BOX), np.float32) / 255
+        a = a - broad(a, 0.03 / tile)
+    else:
+        a = to_linear(np.asarray(image.convert("RGB").resize((min(4096, max(n, 512)),) * 2, Image.Resampling.BOX), np.float32) / 255)
+        if len(a) != n: a = np.stack([np.asarray(Image.fromarray(a[..., c]).resize((n, n), Image.Resampling.BOX)) for c in range(3)], -1)
+        light = np.maximum(a @ np.array([0.2126, 0.7152, 0.0722], np.float32), 1e-4); hue = a / light[..., None]
+        calm = lambda b: b / broad(b.astype(np.float32), 0.06 / tile)
+        # Colour is kept, but held back, so that the floor stays grey.
+        a = calm(light)[..., None] * (1 + 0.45 * (np.stack([calm(hue[..., c]) for c in range(3)], -1) - 1))
+    _scans[name, n] = a.astype(np.float32)
+    return _scans[name, n]
+
+def look(name, uv, px):
+    """The scan at places given in metres."""
+    a = scan(name, px); at = (uv[:, ::-1] / SOURCES[name][1] * len(a)).T
+    layer = lambda b: ndi.map_coordinates(b, at, order=1, mode="grid-wrap")
+    return layer(a) if a.ndim == 2 else np.stack([layer(a[..., c]) for c in range(3)], -1)
 
 # ---------------------------------------------------------------- aggregate
 def plane_distance(c):
@@ -95,54 +153,40 @@ def stone_field(st, i, p):
     k = st["K"][i]
     f = np.maximum(q @ st["N"][i].T / st["D"][i], 0) ** k
     f = f.sum(-1) ** (1 / k)
-    return f + 0.085 * fbm(p + st["off"][i], 0.9 / st["R"][i], 3, 0.55, 3)
+    f = f + 0.085 * fbm(p + st["off"][i], 0.9 / st["R"][i], 3, 0.55, 3)
+    # Broken round where a tip would reach too far: faces look for a stone within 1.15 of its radius.
+    return np.maximum(f, 1 + 3 * (np.linalg.norm(p - st["C"][i], axis=-1) / st["R"][i] - 1.1))
 
 # Linear reflectance. Neutral on purpose: greys, basalt, a little beige, no blue.
 ROCK = np.array([[0.300, 0.300, 0.298], [0.430, 0.424, 0.410], [0.158, 0.158, 0.157], [0.068, 0.068, 0.067], [0.400, 0.368, 0.318], [0.215, 0.180, 0.148], [0.600, 0.596, 0.580], [0.330, 0.326, 0.320]])
 
-def mineral(st, ids, p):
-    """Colour and gloss of rock, evaluated in 3D so it follows every cut."""
-    kind = st["kind"][ids]; q = p + st["off"][ids]
-    rgb = ROCK[kind] * st["tone"][ids][:, None]
+# Which scan fills each of them, and how much of its contrast shows.
+FILL = [("marble", 0.9), ("fine", 1.0), ("black", 0.22), ("basalt", 0.7), ("rose", 0.55), ("umber", 0.6), ("marble", 0.5), ("granite", 0.5)]
+def mineral(st, ids, p, uv, px):
+    """Colour and gloss of rock. Every stone is cut from another place of its scan, and turned."""
+    kind = st["kind"][ids]; rgb = ROCK[kind] * st["tone"][ids][:, None]
     rgb *= 1 + st["warm"][ids][:, None] * np.array([0.022, 0.004, -0.026])
-    mottle = fbm(q, 26, 5, 0.6, 11); fine = fbm(q, 210, 3, 0.7, 17)
-    shade = 1 + 0.30 * mottle + 0.26 * fine
-    # Limestone and marble carry thin healed veins.
-    vein = np.exp(-(fbm(q, 17, 4, 0.5, 23) / 0.028) ** 2) * smooth(0.0, 0.35, fbm(q, 9, 2, 0.5, 29))
-    shade += np.where(np.isin(kind, [0, 2]), 0.85, np.where(np.isin(kind, [1, 4, 6]), -0.42, 0.0)) * vein
-    # Granite is a mosaic of separate crystals.
-    cell = value_noise(q, 330, 31); cell2 = value_noise(q, 190, 37)
-    crystal = np.where(cell > 0.66, 1.75, np.where(cell2 < 0.30, 0.22, 1.0))
-    shade = np.where(kind == 7, shade * crystal, shade)
-    # Basalt and dark limestone show pin-prick pale grains.
-    shade = np.where(np.isin(kind, [2, 3]) & (cell > 0.80), shade * 1.9, shade)
-    rough = np.select([kind == 3, kind == 7, np.isin(kind, [1, 6])], [0.34, 0.36, 0.40], 0.44) + 0.10 * mottle + 0.08 * fine
-    return rgb * np.clip(shade, 0.12, 2.6)[:, None], np.clip(rough, 0.22, 0.75)
+    turn = st["off"][ids, 2] * 9; c, s = np.cos(turn), np.sin(turn); own = st["off"][ids, :2]
+    at = np.stack([uv[:, 0] * c - uv[:, 1] * s, uv[:, 0] * s + uv[:, 1] * c], -1) + own
+    shade = np.ones((len(ids), 3))
+    for k, (name, much) in enumerate(FILL):
+        on = kind == k
+        if on.any(): shade[on] = np.clip(1 + much * (look(name, at[on], px) - 1), 0.12, 2.8)
+    # Shades that drift through a stone, evaluated in 3D so that they follow every cut.
+    drift = fbm(p + st["off"][ids], 20, 3, 0.55, 11); shade *= (1 + 0.16 * drift)[:, None]
+    rough = np.select([kind == 3, kind == 7, np.isin(kind, [1, 6])], [0.34, 0.36, 0.40], 0.44) + 0.10 * drift + 0.10 * (shade[:, 1] - 1)
+    grey = shade @ np.array([0.2126, 0.7152, 0.0722])
+    return rgb * (grey[:, None] + 0.6 * (shade - grey[:, None])), np.clip(rough, 0.22, 0.75)
 
-def mortar(p, seed, broken=False):
-    """Cement paste with graded sand. Returns colour, roughness and fine relief."""
-    n = p.shape[0]; rng = np.random.default_rng(seed)
-    lo, hi = p.min(0) - 0.01, p.max(0) + 0.01
-    warp = p + 0.0016 * np.stack([fbm(p, 260, 2, 0.5, s) for s in (41, 43, 47)], 1)
-    paste = 0.235 * (1 + 0.16 * fbm(p, 5, 5, 0.55, 53) + 0.13 * fbm(p, 120, 3, 0.6, 59))
-    rgb = paste[:, None] * np.array([1.0, 0.996, 0.985]); rough = np.full(n, 0.66) + 0.08 * fbm(p, 40, 3, 0.5, 61); relief = np.zeros(n)
-    # Fine to coarse, so larger grains sit on top.
-    for spacing, size, cover in ((0.0036, 0.0019, 0.62), (0.0062, 0.0033, 0.55), (0.0115, 0.0056, 0.42)):
-        # A thin slab of candidate grains around this face is enough.
-        span = hi - lo; count = int(np.prod(np.maximum(span, spacing * 2)) / spacing ** 3)
-        axis = int(np.argmin(span)) if span.min() < 0.05 else None
-        if axis is None: count = min(count, 900000)
-        c = rng.uniform(lo, np.maximum(hi, lo + spacing * 2), (count, 3))
-        d, i = cKDTree(c).query(warp, k=1, workers=1)
-        r = size * rng.uniform(0.45, 1.25, count)[i]; on = rng.random(count)[i] < cover
-        m = np.where(on, smooth(0.0005, -0.0005, d - r), 0)
-        tone = rng.choice([0.075, 0.15, 0.24, 0.33, 0.45, 0.60], count, p=[0.13, 0.20, 0.25, 0.22, 0.14, 0.06])[i] * (1 + 0.25 * fbm(p, 420, 2, 0.6, 67))
-        hue = np.clip(rng.normal(0.2, 0.8, count), -0.4, 2)[i]
-        grain = tone[:, None] * (1 + hue[:, None] * np.array([0.05, 0.008, -0.055]))
-        rgb = rgb * (1 - m[:, None]) + grain * m[:, None]
-        rough = rough * (1 - m) + (0.42 + 0.12 * rng.random(count)[i]) * m
-        relief = relief * (1 - m) + (0.00035 + 0.35 * np.maximum(r - d, 0) * (1.6 if broken else 0.35)) * m
-    return rgb, rough, relief
+def mortar(p, seed, uv, px, broken=False):
+    """Cement paste with its sand and pebbles, from the scan. Returns colour, roughness and fine relief."""
+    rng = np.random.default_rng(seed); at = uv + rng.uniform(0, 3, 2)
+    real = look("paste", at, px); high = look("pasteheight", at, px)
+    paste = 0.235 * (1 + 0.16 * fbm(p, 5, 5, 0.55, 53))
+    rgb = paste[:, None] * np.clip(1 + 1.25 * (real - 1), 0.1, 3) * np.array([1.0, 0.996, 0.985])
+    pebble = smooth(0.0, 0.05, high)
+    rough = 0.68 + 0.08 * fbm(p, 40, 3, 0.5, 61) - 0.20 * pebble
+    return rgb, rough, high * (0.030 if broken else 0.0055)
 
 def voids(rng, area, lo, hi):
     """Trapped air: mostly pin holes, a few large bubbles."""
@@ -176,12 +220,12 @@ def flat_face(args):
         cover = fbm(p, 2.6, 4, 0.55, 71) + 0.55 * fbm(p, 16, 3, 0.5, 73)
         inside = inside - 0.003 - smooth(-0.50, 0.42, cover) * 0.030
     mask = smooth(-0.0007, 0.0007, inside)
-    flat = p.reshape(-1, 3)
-    rgb, rough, relief = mortar(flat, seed)
+    flat = p.reshape(-1, 3); uv = (g[..., ::-1] * px).reshape(-1, 2)
+    rgb, rough, relief = mortar(flat, seed, uv, px)
     if ground and ground != "deep":
         calm = rgb.mean(0); rgb = calm + (rgb - calm) * 0.62
     rgb = rgb.reshape(nv, nu, 3); rough = rough.reshape(nv, nu); relief = relief.reshape(nv, nu)
-    on = mask > 0; m_rgb, m_rough = mineral(st, who[on], p[on])
+    on = mask > 0; m_rgb, m_rough = mineral(st, who[on], p[on], uv.reshape(nv, nu, 2)[on], px)
     rgb[on] = rgb[on] * (1 - mask[on][:, None]) + m_rgb * mask[on][:, None]
     rough[on] = rough[on] * (1 - mask[on]) + m_rough * mask[on]
     relief[on] = relief[on] * (1 - mask[on]) + 0.0007 * mask[on]
@@ -225,7 +269,7 @@ def flat_face(args):
             yy, xx = np.mgrid[a0:a1, b0:b1]; s, t = (xx - x) * px, (yy - y) * px
             along, across = s * np.cos(a) + t * np.sin(a), -s * np.sin(a) + t * np.cos(a)
             d = np.hypot(np.maximum(abs(along) - long, 0), across); w = smooth(0.0034, 0.0024, d); edge = np.exp(-((d - 0.0037) / 0.0011) ** 2)
-            tone = dull * (0.36 + 0.08 * np.sin(along * 2600))
+            tone = dull * (0.34 + 0.05 * np.sin(along * 700 + x))
             rgb[a0:a1, b0:b1] = rgb[a0:a1, b0:b1] * (1 - w * (1 - 0) - 0.45 * edge * (1 - w))[..., None] + (tone * w)[..., None] * np.array([1.0, 0.995, 0.985])
             rough[a0:a1, b0:b1] = rough[a0:a1, b0:b1] * (1 - w) + 0.26 * w
     return name, rgb, np.clip(rough, 0.2, 0.95), relief, px
@@ -281,17 +325,17 @@ def broken_face(args):
             drop = any_ & (lo < hh) & (hh < hi + 0.004); hh[drop] = np.maximum(lo[drop], hh[drop] - 0.04); ww[drop] = -1
         else:           # split clean through
             hh[crossed] = ndi.gaussian_filter(hh, 5)[crossed]; ww[crossed] = i
-    pos = base + h[..., None] * out; flat = pos.reshape(-1, 3)
-    rgb, rough, relief = mortar(flat, seed, broken=True)
-    rgb = rgb.reshape(nv, nu, 3) * 1.12; rough = rough.reshape(nv, nu) + 0.16; relief = relief.reshape(nv, nu) * 2.2
-    on = who >= 0; m_rgb, m_rough = mineral(st, who[on], pos[on])
+    pos = base + h[..., None] * out; flat = pos.reshape(-1, 3); uv = np.stack([u, v], -1)
+    rgb, rough, relief = mortar(flat, seed, uv.reshape(-1, 2), px, broken=True)
+    rgb = rgb.reshape(nv, nu, 3) * 1.35; rough = rough.reshape(nv, nu) + 0.16; relief = relief.reshape(nv, nu) * 1.1
+    on = who >= 0; m_rgb, m_rough = mineral(st, who[on], pos[on], uv[on], px)
     dust = smooth(-0.1, 0.6, fbm(pos[on], 30, 4, 0.6, 113))[:, None] * 0.38
     rgb[on] = m_rgb * (1 - dust) + 0.25 * dust; rough[on] = m_rough + 0.12; relief[on] = 0.0006 * fbm(pos[on], 160, 3, 0.6, 127)
     h = np.clip(h + relief, -0.028, 0.105)
     # Paste stays lighter on ridges and darker in the hollows.
     cavity = h - ndi.gaussian_filter(h, 0.012 / px); rgb *= np.clip(1 + cavity * 14, 0.7, 1.2)[..., None]
     # A lamp from above leaves the hollows darker than an even sky would.
-    rgb *= (0.05 + 0.95 * sky(h, px) ** 2.1)[..., None]
+    rgb *= (0.05 + 0.95 * sky(h, px) ** 1.3)[..., None]
     return "broken", rgb, np.clip(rough, 0.3, 0.98), h, px
 
 # ---------------------------------------------------------------- resin
@@ -315,7 +359,7 @@ def resin(n=512):
 
 # Heights in the coating, as in model.py: base coat, quartz broadcast, deep gloss finish. The cut picture is one unit long.
 STRATA, BASE, BED = 0.2, 0.040, 0.090
-def strata(w=2048):
+def strata(w=3072):
     """Cut edge of the coating: base coat, quartz broadcast, deep gloss finish."""
     h = round(w * STRATA); rng = np.random.default_rng(401); x = (np.arange(w) + 0.5) / w; y = STRATA * (1 - (np.arange(h) + 0.5) / h); xx, yy = np.meshgrid(x, y)
     ring = np.stack([np.cos(2 * np.pi * xx) / (2 * np.pi), np.sin(2 * np.pi * xx) / (2 * np.pi), yy], -1)  # wraps without a seam
@@ -332,9 +376,10 @@ def strata(w=2048):
             at = np.ix_(j, i % w); dx = ((i + 0.5) / w - cx[k])[None, :]; dy = yy[j, 0][:, None] - cy[k]
             # A crushed grain, sawn through: straight sides, no two alike.
             turn, off = rng.uniform(0, 2 * np.pi) + np.arange(6) * np.pi / 3 + rng.uniform(-0.45, 0.45, 6), r[k] * rng.uniform(0.62, 1.0, 6)
-            d = (np.cos(turn) * dx[..., None] + np.sin(turn) * dy[..., None] - off).max(-1); m = smooth(0.0005, -0.0005, d) * cover; rim = 1 - 0.45 * np.exp(-((d / 0.0010) ** 2))
+            d = (np.cos(turn) * dx[..., None] + np.sin(turn) * dy[..., None] - off).max(-1); m = smooth(0.4 / w, -0.6 / w, d) * cover; rim = 1 - 0.45 * np.exp(-((d / 0.0008) ** 2))
             # A crystal is clear in one place and milky in another.
-            shade = 1 + 0.32 * fbm(ring[at] + k, 190, 3, 0.6, 405) + 0.22 * np.sign(np.cos(turn[0]) * dx + np.sin(turn[0]) * dy)
+            uv = np.stack(np.broadcast_arrays(dx, dy), -1).reshape(-1, 2) * 2.5 + rng.uniform(0, 1, 2); real = look("marble", uv, 2.5 / w)[:, 1].reshape(m.shape)
+            shade = np.clip(1 + 1.1 * (real - 1), 0.35, 1.9) * (1 + 0.16 * np.sign(np.cos(turn[0]) * dx + np.sin(turn[0]) * dy)) * (1 + 14 * np.clip(-d, 0, 0.012) - 0.05)
             rgb[at] = rgb[at] * (rim * (1 - m))[..., None] + (tone[k] * shade * m)[..., None] * (1 + hue[k] * np.array([0.035, 0.0, -0.03]))
     grains(900, 0.002, BASE - 0.003, 0.0008, 0.0022, [0.02, 0.035, 0.06, 0.10], 0.8)
     crystals = [0.035, 0.06, 0.11, 0.17, 0.26, 0.38, 0.52]
@@ -342,11 +387,13 @@ def strata(w=2048):
     return rgb
 
 QUARTZ = 0.6  # metres across one tile
-def quartz(n=768):
+def quartz(n=1536, twice=2):
     """
     Quartz thrown into wet resin until it takes no more, seen from above. Crushed grains have flat faces, so each
     face holds one slope and flashes as a whole. RG is that slope, B the root of the tone, darker in the gaps.
+    Made larger and shrunk, which leaves clean edges.
     """
+    small = n; n *= twice
     rng = np.random.default_rng(411); px = QUARTZ / n; height = np.full((n, n), -9.0); slope = np.zeros((n, n, 2)); tone = np.full((n, n), 0.02)
     count = 8200; size = (0.0030 + 0.0046 * rng.random(count) ** 1.7) / px; rest = rng.uniform(0, 0.0075, count) / px
     shades = rng.choice([0.035, 0.06, 0.10, 0.17, 0.28, 0.45, 0.70], count, p=[0.16, 0.20, 0.21, 0.17, 0.13, 0.09, 0.04]) * rng.uniform(0.8, 1.2, count)
@@ -361,7 +408,10 @@ def quartz(n=768):
         tone[at] = np.where(on, shade * (1 + 0.5 * (nz[which] - 0.6)), tone[at])
     level = height.clip(-0.006 / px, None); deep = level - ndi.gaussian_filter(level, 0.006 / px, mode="wrap"); fine = level - ndi.gaussian_filter(level, 0.0016 / px, mode="wrap")
     tone = tone * np.clip(0.80 + deep * px * 95 + fine * px * 120, 0.10, 1.35)
-    return np.stack([slope[..., 0] * 0.5 + 0.5, slope[..., 1] * 0.5 + 0.5, np.sqrt(tone.clip(0, 1))], -1)
+    # Milky veins and clear places run through the crystals.
+    yy, xx = np.mgrid[0:n, 0:n]; tone *= np.clip(1 + 0.9 * (look("marble", np.stack([xx.ravel(), yy.ravel()], -1) * px * 0.75 / QUARTZ, px)[:, 1].reshape(n, n) - 1), 0.4, 1.6)
+    shrink = lambda a: a.reshape(small, twice, small, twice).mean((1, 3))
+    return np.stack([shrink(slope[..., 0]) * 0.5 + 0.5, shrink(slope[..., 1]) * 0.5 + 0.5, np.sqrt(shrink(tone).clip(0, 1))], -1)
 
 # ---------------------------------------------------------------- atlas
 def normal_map(height, px, strength=1.0):
@@ -393,6 +443,7 @@ def main():
     jobs.append((flat_face, (st, "polished", np.array([-X, H - 0.02, -Z]) - np.array([1, 0, 1]) * pad * te, np.array([te, 0, 0]), np.array([0, 0, te]), tw, th, 207, "deep")))
     bh = L["broken"][2]; bw = int(round((CUT * R2 + 0.06) * bh / H))
     jobs.append((broken_face, (st, bw, bh, 206)))
+    for name in SOURCES: scan(name, te); scan(name, e)  # once for all of them
     faces = {}
     with ProcessPoolExecutor(4) as pool:
         for future in [pool.submit(fn, a) for fn, a in sorted(jobs, key=lambda j: -(j[1][5] * j[1][6] if len(j[1]) > 5 else j[1][1] * j[1][2] * 3))]:
@@ -405,25 +456,25 @@ def main():
     colour[y:y + hh, x:x + ww] = rgb; detail[y:y + hh, x:x + ww] = pack_detail(h, px, r)
     np.savez_compressed(HERE / "fracture.npz", h=h.astype(np.float32), px=px, rect=np.array([x, y, ww, hh]), size=size, top=np.array([tw, th, pad]))
     top = faces["top"]
-    save("floor-sides", to_srgb(colour), 80); save("floor-sides-n", detail, 86)
-    save("floor-top", to_srgb(top[0]), 80); save("floor-top-n", pack_detail(top[2], top[3], top[1], 0.9), 86)
-    save("floor-polished", to_srgb(faces["polished"][0]), 80)
-    coating(); save("floor-resin", resin(), 94, small=False)
-    print("done %.1fs" % (time.time() - t))
+    save("floor-sides", to_srgb(colour), 62); save("floor-sides-n", detail, 62)
+    save("floor-top", to_srgb(top[0]), 64); save("floor-top-n", pack_detail(top[2], top[3], top[1], 0.9), 64)
+    save("floor-polished", to_srgb(faces["polished"][0]), 62)
+    coating(); save("floor-resin", resin(), 94, small=0)
+    print("done %.1fs" % (time.time() - t), flush=True)
 
 def coating():
-    save("floor-strata", to_srgb(strata()), 86); save("floor-quartz", quartz(), 86)
+    save("floor-strata", to_srgb(strata()), 72); save("floor-quartz", quartz(), 62)
 
 def pack_detail(height, px, rough, strength=1.0):
     """Red and green hold the surface slope, blue the roughness."""
     n = normal_map(height, px, strength)
     return np.stack([n[..., 0] * 0.5 + 0.5, n[..., 1] * 0.5 + 0.5, rough], -1)
 
-def save(name, a, quality, small=True):
+def save(name, a, quality, small=3):
     image = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)); OUT.mkdir(parents=True, exist_ok=True)
     image.save(OUT / f"{name}.webp", quality=quality, method=6, use_sharp_yuv=True)
     if small:  # phones
-        image.resize((image.width // 2, image.height // 2), Image.Resampling.LANCZOS).save(OUT / f"{name}-sm.webp", quality=quality - 4, method=6, use_sharp_yuv=True)
+        image.resize((image.width // small, image.height // small), Image.Resampling.LANCZOS).save(OUT / f"{name}-sm.webp", quality=quality + 8, method=6, use_sharp_yuv=True)
 
 if __name__ == "__main__":
     coating() if "coating" in sys.argv else main()

@@ -13,6 +13,7 @@ import {
   type Object3D,
   type ShaderMaterial,
   type WebGLRenderer,
+  type Texture,
 } from "three";
 import type { Quality } from "@/lib/three-support";
 import type { Film } from "../film";
@@ -99,6 +100,7 @@ export class Hall implements Film {
   constructor(
     private readonly gl: WebGLRenderer,
     model: Object3D,
+    ground: Texture,
     quality: Quality,
     /** DOCK: the hall ends at the dock door, see dock.ts. UPKEEP: its floor is being worked on, see upkeep.ts. */
     defines: Defines = {},
@@ -138,7 +140,7 @@ export class Hall implements Film {
 
     this.floor = new Mesh(
       new PlaneGeometry(atDock ? 24 : 9, 90).rotateX(-Math.PI / 2).translate(0, 0, -38),
-      createFloorMaterial(shared, this.smeared.texture, defines),
+      createFloorMaterial(shared, this.smeared.texture, ground, defines),
     );
     const { geometry, material } = createDust(shared, this.set.dust, defines);
     this.dust = new Points(geometry, material);
@@ -203,7 +205,7 @@ export class Hall implements Film {
     shared.uTime.value = this.drift.seconds;
 
     optics.distance = MathUtils.lerp(9, floorShot.focus, dive);
-    optics.aperture = MathUtils.lerp(0.0032, 0.0085, dive);
+    optics.aperture = MathUtils.lerp(0.0011, 0.0026, dive);
   }
 
   draw() {

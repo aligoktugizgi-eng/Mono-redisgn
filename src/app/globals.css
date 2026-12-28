@@ -106,12 +106,16 @@
   html {
     color-scheme: dark;
     background: var(--color-jet);
+    scrollbar-color: var(--color-line-strong) var(--color-jet);
+    caret-color: var(--color-soft);
     scroll-padding-top: calc(var(--spacing-header) + 1rem);
     -webkit-text-size-adjust: 100%;
   }
 
   html:has(dialog[open]) {
     overflow: hidden;
+    /* Where scroll bars take room of their own, the page keeps its width while a menu or a photograph is open. */
+    scrollbar-gutter: stable;
   }
 
   body {
@@ -372,8 +376,8 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
   }
   [data-slab] {
     height: var(--slab);
-    border-top: 1px solid rgb(232 236 241 / 0.5);
-    background: #0a0a0a;
+    border-top: 1px solid color-mix(in srgb, var(--color-soft) 50%, transparent);
+    background: var(--color-jet-soft);
     & > img {
       width: 100%;
       height: 100%;
@@ -565,7 +569,7 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
       inset: 0;
       z-index: 1;
       border-bottom: 1px solid var(--color-soft);
-      background: linear-gradient(to top, rgb(233 234 236 / 0.09), transparent 7rem);
+      background: linear-gradient(to top, color-mix(in srgb, var(--color-soft) 9%, transparent), transparent 7rem);
       translate: 0 -100%;
       pointer-events: none;
       /* Closing, it stays out of sight until the slab is gone. */
@@ -650,7 +654,7 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
       --from: inset(0 100% 0 0);
     }
     &::backdrop {
-      background: rgb(5 5 5 / 0.72);
+      background: color-mix(in srgb, var(--color-jet) 72%, transparent);
       opacity: 0;
       transition:
         opacity 420ms,
@@ -734,7 +738,7 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
     position: absolute;
     inset: auto -0.8rem -0.6rem;
     height: 1.6rem;
-    background: radial-gradient(closest-side, rgb(236 237 239 / 0.34), transparent);
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--color-soft) 34%, transparent), transparent);
   }
   .across > & {
     inset: 1rem 100% 1rem auto;

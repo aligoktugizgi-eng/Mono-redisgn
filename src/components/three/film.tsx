@@ -60,12 +60,13 @@ const settings = {
   /**
    * pixels: real pixels per frame in millions, to start with and at most. Large screens would otherwise pay for
    * detail nobody sees.
-   * ratio: real pixels per pixel of the page, likewise.
+   * ratio: real pixels per pixel of the page, likewise. Screens with large pixels get up to `fine`, for clean edges.
    * rest: how long the air keeps drifting when nobody moves, in seconds.
    */
   low: { pixels: [0.85, 1.4], ratio: [1.5, 2], rest: 20 },
   high: { pixels: [2.6, 5.2], ratio: [1.75, 2], rest: 60 },
 } as const satisfies Record<Quality, object>;
+const fine = 1.5;
 
 /** Runs a film: size, mouse, scrolling and frames. `pictures` are those its surfaces need. */
 export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled, onRatio, onAway }: ReelProps, pictures: Iterable<Texture> = []) {
@@ -76,8 +77,10 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
 
   const now = useRef({ frames: 0, still: 0 });
   const million = (size.width * size.height * film.weight) / 1e6;
-  const [start, most] = [0, 1].map((i) => Math.min(window.devicePixelRatio, ratio[i]!, Math.sqrt(pixels[i]! / million))) as [number, number];
-  const [pace] = useState(() => new Pace(most / start));
+  const real = window.devicePixelRatio;
+  const start = Math.min(real, ratio[0], Math.sqrt(pixels[0] / million));
+  const most = Math.max(start, Math.min(Math.max(real, fine), ratio[1], Math.sqrt(pixels[1] / million)));
+  const [pace] = useState(() => new Pace(most / start, undefined, real / start));
   const [share, setShare] = useState(1);
   useLayoutEffect(() => onRatio(Math.min(most, start * share)), [start, most, share, onRatio]);
   // A new size or resolution empties the canvas, so draw again before the browser can show that.
