@@ -1,6 +1,6 @@
 /**
  * Makes the files that visitors download from the pictures in public/images and public/photos: each picture in the widths
- * listed in src/lib/pictures.json, and a card with the logo for every page, shown when someone shares a link.
+ * listed in src/lib/pictures.json, as AVIF and as WebP, and a card with the logo for every page, shown when someone shares a link.
  *
  * `npm run build` runs this first. It skips what is up to date and removes what is no longer needed.
  */
@@ -24,9 +24,15 @@ const pictures = [...(await list("images")), ...(await list("photos"))];
 /** Photographs hide more than the 3D pictures do, where squares would show in what is nearly black. */
 const quality = (source) => (source.includes(`${path.sep}photos${path.sep}`) ? 82 : 88);
 
-/** Never larger than it is. The widest size is what the largest screens get. */
+/**
+ * Never larger than it is. The widest size is what the largest screens get.
+ * The setting for AVIF was found by comparing: on the darkest concrete it holds clearly more of the grain than the WebP, in less data.
+ */
 async function size(source, target, width) {
-  await sharp(source).resize({ width, withoutEnlargement: true }).webp({ quality: quality(source), effort: 5, smartSubsample: true }).toFile(target);
+  const picture = sharp(source).resize({ width, withoutEnlargement: true });
+  if (target.endsWith(".avif")) picture.avif({ quality: 70, effort: 3, chromaSubsampling: "4:2:0" });
+  else picture.webp({ quality: quality(source), effort: 5, smartSubsample: true });
+  await picture.toFile(target);
 }
 
 const shade = Buffer.from(
@@ -43,9 +49,11 @@ async function card(source, target) {
     .toFile(target);
 }
 
+/** Logos are too small to gain from it. */
+const formats = (f) => (f.startsWith(path.join("photos", "logos")) ? [f] : [f, f.replace(/webp$/, "avif")]);
 const partners = pictures.filter((f) => path.dirname(f) === path.join("photos", "partners")).map((f) => [path.basename(f, ".webp"), f]);
 const jobs = [
-  ...pictures.flatMap((f) => widths.map((width) => ({ from: f, to: path.join(String(width), f), make: (a, b) => size(a, b, width) }))),
+  ...pictures.flatMap((f) => widths.flatMap((width) => formats(f).map((to) => ({ from: f, to: path.join(String(width), to), make: (a, b) => size(a, b, width) })))),
   ...[...Object.entries(cards).map(([page, f]) => [page, `${f}.webp`]), ...partners].map(([page, f]) => ({ from: f, to: path.join("cards", `${page}.jpg`), make: card })),
 ];
 

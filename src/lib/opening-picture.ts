@@ -48,5 +48,8 @@ export const apartPicture = () => framed("floor-apart", apart, false);
 /** All floors in the list on one plan, on the references page. */
 export const planPicture = () => framed("plan", plan, false);
 
+/** The floor of the hall by itself, under the call to action at the end of every page. */
+export const hallFloorPicture = () => framed("hall-floor", { wide: [2400, 760], tall: [900, 1000] }, false);
+
 /** The stage with things to pick up, on the home page. */
 export const benchPicture = () => framed("bench", plan, false);

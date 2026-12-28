@@ -21,7 +21,7 @@ export function PartnerWall({ locale }: { locale: Locale }) {
             <li key={id}>
               <Link
                 href={partnerPath(id, locale)}
-                className="group/mark grid h-28 place-items-center bg-jet-soft transition-colors duration-300 hover:bg-navy-2 focus-visible:outline-offset-[-4px] lg:h-34"
+                className="group/mark press-slab grid h-28 place-items-center bg-jet-soft lg:h-34"
               >
                 <PartnerLogo id={id} name={partnerText[locale][id].name} className="opacity-65 transition-opacity duration-300 group-hover/mark:opacity-100 group-focus-visible/mark:opacity-100" />
               </Link>
@@ -30,7 +30,7 @@ export function PartnerWall({ locale }: { locale: Locale }) {
           <li className="md:col-span-2 xl:col-span-1">
             <Link
               href={routes.distributors[locale]}
-              className="group/all flex h-28 flex-col justify-between bg-jet-raised p-4 font-medium transition-colors duration-300 hover:bg-navy-2 focus-visible:outline-offset-[-4px] lg:h-34"
+              className="group/all press-slab flex h-28 flex-col justify-between bg-jet-raised p-4 font-medium lg:h-34"
             >
               <ArrowIcon className="self-end text-muted transition-colors duration-300 group-hover/all:text-soft" />
               {action}

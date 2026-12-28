@@ -50,7 +50,7 @@ export function Featured({ locale, text, items, onOpen }: FeaturedProps) {
                 type="button"
                 aria-label={step < 0 ? text.previous : text.next}
                 onClick={() => move(step)}
-                className="grid size-12 place-items-center rounded-cut border border-line-strong text-muted transition-colors hover:border-control hover:text-soft"
+                className="press grid size-12 place-items-center rounded-cut border border-control text-muted hover:border-soft hover:text-soft"
               >
                 <ArrowIcon className={step < 0 ? "rotate-180" : undefined} />
               </button>

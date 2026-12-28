@@ -4,6 +4,30 @@
 /* Laptop windows: wide, but too short for roomy panels. */
 @custom-variant laptop (@media (min-width: 64rem) and (max-height: 56rem));
 
+/*
+ * What text is set in until Archivo arrives, as wide as Archivo is, so no line breaks anew when it does. Headings are set wider and
+ * have their own. Only Latin letters: the fonts of computers know Arabic too and would take it away from the typeface chosen for it.
+ */
+@font-face {
+  font-family: "Stand-in";
+  src: local("Arial"), local("Roboto"), local("Liberation Sans");
+  unicode-range: U+0000-024F, U+2000-22FF;
+  size-adjust: 99%;
+  ascent-override: 88.7%;
+  descent-override: 21.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Stand-in";
+  src: local("Arial"), local("Roboto"), local("Liberation Sans");
+  unicode-range: U+0000-024F, U+2000-22FF;
+  font-stretch: 112%;
+  size-adjust: 115.8%;
+  ascent-override: 75.8%;
+  descent-override: 18.1%;
+  line-gap-override: 0%;
+}
+
 /* ------------------------------------------------------------------ */
 /* Tokens                                                              */
 /* ------------------------------------------------------------------ */
@@ -36,7 +60,7 @@
   --color-muted: #9c9fa5;
   --color-error: #e3a3a3;
 
-  --font-sans: var(--font-archivo, system-ui), var(--font-plex-arabic, system-ui), system-ui, sans-serif;
+  --font-sans: var(--font-archivo), "Stand-in", var(--font-plex-arabic, system-ui), system-ui, sans-serif;
 
   /* Fluid type: 360px to 1440px viewports */
   --text-display: clamp(2.625rem, 1.75rem + 3.9vw, 5.25rem);
@@ -59,7 +83,8 @@
   --text-small--line-height: 1.55;
 
   /* Layout rhythm */
-  --spacing-gutter: clamp(1.25rem, 0.6rem + 2.9vw, 3.5rem);
+  /* Pictures reach the edges of a phone held sideways. Text keeps clear of its camera. */
+  --spacing-gutter: max(clamp(1.25rem, 0.6rem + 2.9vw, 3.5rem), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --spacing-section: clamp(4.5rem, 3rem + 6.6vw, 9rem);
   --spacing-section-tight: clamp(3rem, 2.3rem + 3.1vw, 5rem);
   --spacing-header: 4.5rem;
@@ -72,6 +97,8 @@
   --radius-cut: 2px;
 
   --ease-level: cubic-bezier(0.22, 0.8, 0.2, 1);
+  /* What was pressed comes back: a stiff spring that does not swing, for 300 ms. Worked out with Motion's spring(). */
+  --ease-release: linear(0, 0.298, 0.641, 0.838, 0.932, 0.972, 0.989, 0.996, 0.998, 1);
 
   /* CSS entrances, for what must move before scripts run. Scroll entrances live in page-motion.tsx. */
   --animate-rise: rise 700ms var(--ease-level) both;
@@ -143,6 +170,26 @@
   :focus-visible {
     outline: 2px solid var(--color-soft);
     outline-offset: 3px;
+  }
+
+  /*
+   * Phones flash a blue box over what is tapped. Here everything answers for itself, and what has no answer of its own dims.
+   * Two quick taps on a button are two taps, not a zoom into the page.
+   */
+  a,
+  button,
+  summary,
+  select,
+  label {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button,
+  summary {
+    user-select: none;
+  }
+  :where(a, button, summary):not(.press, .press-slab):active {
+    opacity: 0.7;
   }
 
   ::selection {
@@ -445,6 +492,39 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
   gap: 3px;
 }
 
+/* Small things give way under the finger at once, and come back a little slower. */
+@utility press {
+  transition:
+    color 200ms,
+    background-color 200ms,
+    border-color 200ms,
+    opacity 200ms,
+    scale 300ms var(--ease-release);
+  &:active {
+    scale: 0.975;
+    transition-duration: 75ms;
+  }
+}
+
+/* A slab is too heavy for that. It takes on navy, and more of it when pressed. */
+@utility press-slab {
+  transition:
+    color 250ms,
+    background-color 250ms;
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-navy-2);
+    }
+  }
+  &:active {
+    background-color: var(--color-navy-3);
+    transition-duration: 75ms;
+  }
+  &:focus-visible {
+    outline-offset: -4px;
+  }
+}
+
 @utility link-line {
   text-decoration: underline;
   text-decoration-color: var(--color-line-strong);
@@ -469,13 +549,13 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
   position: absolute;
   inset: 0;
   clip-path: inset(100% 0 0);
-  & > img {
+  & img {
     scale: 1.14;
   }
   &[data-before] {
     z-index: 1;
     clip-path: inset(0);
-    & > img {
+    & img {
       scale: 1;
     }
   }
@@ -483,7 +563,7 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
     z-index: 2;
     clip-path: inset(0);
     transition: clip-path 760ms var(--ease-level);
-    & > img {
+    & img {
       scale: 1;
       transition: scale 1400ms var(--ease-level);
     }

@@ -33,7 +33,7 @@ export function LinkCard({ href, title, children, level = 1, className }: LinkCa
       className={clsx(
         levels[level],
         pad,
-        "group/card relative flex min-h-52 flex-col justify-between gap-10 transition-colors duration-300 hover:bg-navy-2 focus-visible:outline-offset-[-4px]",
+        "group/card press-slab relative flex min-h-52 flex-col justify-between gap-10",
         className,
       )}
     >

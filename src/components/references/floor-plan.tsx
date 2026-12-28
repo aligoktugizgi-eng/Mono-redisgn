@@ -11,6 +11,7 @@ import { Container } from "@/components/ui/section";
 import type { ReferencesText } from "@/content/references";
 import { around, layPlan, type FloorPlan as Layout } from "@/lib/floor-plan";
 import { formatArea, formatNumber } from "@/lib/numbers";
+import { Sources } from "@/components/ui/picture";
 import { planPicture } from "@/lib/opening-picture";
 import { noPicks, type Picks } from "@/lib/project-search";
 import { placeOf, type Category, type Project } from "@/lib/projects";
@@ -126,7 +127,7 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
     >
       {/* A window wider than the picture shows a slice of it. A narrower one shows the whole floor, with black above and below it. */}
       <picture className="absolute inset-0 -z-10 [container-type:size] rtl:-scale-x-100">
-        <source media="(min-width: 48rem)" srcSet={still.wide.srcSet} sizes="100vw" />
+        <Sources picture={still} media="(min-width: 48rem)" />
         {/* eslint-disable-next-line @next/next/no-img-element -- next/image cannot switch pictures by screen */}
         <img
           {...still.tall}

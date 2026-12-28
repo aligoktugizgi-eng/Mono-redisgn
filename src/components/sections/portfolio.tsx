@@ -47,7 +47,7 @@ export function Portfolio({ items, groups, label }: PortfolioProps) {
               setActive(Math.max(0, items.findIndex((item) => id === groups[0]!.id || item.group === id)));
             }}
             className={clsx(
-              "min-h-11 rounded-cut border px-4 text-small font-medium transition-colors",
+              "press min-h-11 rounded-cut border px-4 text-small font-medium",
               id === group ? "border-soft bg-soft text-jet" : "border-line-strong text-muted hover:border-control hover:text-soft",
             )}
           >

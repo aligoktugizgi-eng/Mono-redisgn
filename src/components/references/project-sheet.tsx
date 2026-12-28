@@ -102,7 +102,7 @@ export function ProjectSheet({ locale, text, kinds, featured, systems, contact, 
               type="button"
               onClick={onClose}
               aria-label={words.close}
-              className="fixed end-4 top-4 z-10 grid size-12 place-items-center rounded-cut bg-jet/80 text-soft backdrop-blur-md transition-colors hover:bg-navy-2"
+              className="press fixed end-[max(1rem,env(safe-area-inset-right))] top-4 z-10 grid size-12 place-items-center rounded-cut bg-jet/80 text-soft backdrop-blur-md hover:bg-navy-2 active:bg-navy-3"
             >
               <CloseIcon />
             </button>
@@ -165,7 +165,7 @@ export function ProjectSheet({ locale, text, kinds, featured, systems, contact, 
                   key={step}
                   type="button"
                   onClick={() => onOpen(other.n)}
-                  className={`flex min-h-16 items-center gap-4 bg-jet-raised px-gutter transition-colors hover:bg-navy-2 md:px-10 ${step > 0 ? "justify-end text-end" : "text-start"}`}
+                  className={`press-slab flex min-h-16 items-center gap-4 bg-jet-raised px-gutter md:px-10 ${step > 0 ? "justify-end text-end" : "text-start"}`}
                 >
                   {step < 0 && <ArrowIcon className="shrink-0 rotate-180 text-muted" />}
                   <span className="min-w-0">

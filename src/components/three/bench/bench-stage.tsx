@@ -9,6 +9,7 @@ import { Name } from "@/components/ui/name";
 import { Container } from "@/components/ui/section";
 import type { HomeText } from "@/content/home";
 import { systemIds, type SystemId } from "@/lib/floor-systems";
+import { Sources } from "@/components/ui/picture";
 import { benchPicture } from "@/lib/opening-picture";
 import type { FilmProps } from "../film";
 import { FilmStage } from "../film-stage";
@@ -80,7 +81,7 @@ export function BenchStage({ text, systems }: BenchStageProps) {
       className="relative isolate flex h-[min(100svh,48rem)] min-h-[36rem] flex-col justify-between overflow-hidden bg-jet lg:h-[min(100svh,62rem)]"
     >
       <picture className="absolute inset-0 -z-10">
-        <source media="(orientation: landscape)" srcSet={still.wide.srcSet} sizes="100vw" />
+        <Sources picture={still} media="(orientation: landscape)" />
         {/* eslint-disable-next-line @next/next/no-img-element -- next/image cannot switch pictures by screen */}
         <img {...still.tall} alt="" loading="lazy" className="size-full object-cover" />
       </picture>
@@ -142,7 +143,7 @@ export function BenchStage({ text, systems }: BenchStageProps) {
                     handle.current?.finish(id);
                   }}
                   className={clsx(
-                    "rounded-cut border p-[3px] transition-colors duration-300",
+                    "press rounded-cut border p-[3px]",
                     id === system ? "border-soft" : "border-control/60 hover:border-soft/70",
                   )}
                 >

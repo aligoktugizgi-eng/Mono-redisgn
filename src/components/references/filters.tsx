@@ -36,7 +36,7 @@ export function Filters({ fields, locale, text, kinds, systems, picks, pick, fou
         aria-pressed={category === id}
         onClick={() => pick({ category: id })}
         className={clsx(
-          "flex min-h-11 items-center gap-2 rounded-cut border px-4 text-small font-medium whitespace-nowrap transition-colors",
+          "press flex min-h-11 items-center gap-2 rounded-cut border px-4 text-small font-medium whitespace-nowrap",
           category === id ? "border-soft bg-soft text-jet" : "border-line-strong text-muted hover:border-control hover:text-soft",
           !count && category !== id && "opacity-40",
         )}
@@ -65,7 +65,7 @@ export function Filters({ fields, locale, text, kinds, systems, picks, pick, fou
               placeholder={text.searchHint}
               autoComplete="off"
               enterKeyHint="search"
-              className="block min-h-12 w-full appearance-none rounded-cut border border-line-strong bg-jet-soft ps-12 pe-4 text-base text-soft transition-colors placeholder:text-muted hover:border-control focus:border-soft"
+              className="block min-h-12 w-full appearance-none rounded-cut border border-control bg-jet-soft ps-12 pe-4 text-base text-soft transition-colors placeholder:text-muted hover:border-muted focus:border-soft"
             />
           </label>
           <div className="grid grid-cols-2 gap-5 lg:contents">

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { about } from "@/content/about";
 import { brandsText } from "@/content/brands";
 import { contactText } from "@/content/contact";
@@ -11,6 +11,9 @@ import { partnerText } from "./partners";
 import type pictures from "./pictures.json";
 import { locales, pathOf, slugsFor, type ExpertiseKey, type InnerPage, type Locale, type PartnerId, type RouteKey } from "./routes";
 import { site } from "./site";
+
+/** On a phone held sideways, pictures reach the edges of the glass. --spacing-gutter keeps the text clear of the camera. */
+export const rootViewport: Viewport = { themeColor: "#050505", viewportFit: "cover" };
 
 export function rootMetadata(locale: Locale): Metadata {
   const { meta } = dictionaries[locale];

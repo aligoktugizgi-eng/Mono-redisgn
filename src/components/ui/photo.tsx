@@ -1,6 +1,6 @@
 import clsx from "clsx";
-import Image from "next/image";
 import { photoFocus } from "@/lib/photos";
+import { Picture } from "./picture";
 
 interface PhotoProps {
   /** File in /photos, made by assets/photos/prepare.py. */
@@ -9,21 +9,19 @@ interface PhotoProps {
   alt?: string;
   /** Width of the whole photo on screen, as for the sizes attribute of an image. In a tall box that is more than the box is wide. */
   sizes: string;
-  priority?: boolean;
   /** Loads even while something covers it. */
   eager?: boolean;
   className?: string;
 }
 
 /** Fills the nearest positioned box. */
-export function Photo({ name, alt = "", sizes, priority, eager, className }: PhotoProps) {
+export function Photo({ name, alt = "", sizes, eager, className }: PhotoProps) {
   return (
-    <Image
+    <Picture
       src={`/photos/${name}.webp`}
       alt={alt}
       fill
       sizes={sizes}
-      priority={priority}
       loading={eager ? "eager" : undefined}
       style={{ objectPosition: photoFocus[name] }}
       className={clsx("object-cover", className)}

@@ -2,7 +2,6 @@
 
 import clsx from "clsx";
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Quiet } from "@/components/three/quiet";
@@ -10,6 +9,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { Slab } from "@/components/ui/card";
 import { ArrowIcon, MinusIcon, PlusIcon, ResetIcon } from "@/components/ui/icons";
 import { Name } from "@/components/ui/name";
+import { Picture } from "@/components/ui/picture";
 import { stars, systemIds, type FloorText, type SystemId } from "@/lib/floor-systems";
 import { detectQuality, prefersReducedMotion, type Quality } from "@/lib/three-support";
 import { OPENED } from "../film-stage";
@@ -159,7 +159,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                 setAway(null);
               }}
               className={clsx(
-                "relative px-gutter py-4 text-start transition-colors duration-300 focus-visible:outline-offset-[-4px] lg:px-8 lg:py-6 laptop:py-3.5",
+                "relative px-gutter py-4 text-start transition-colors duration-300 focus-visible:outline-offset-[-4px] active:bg-navy-3 active:opacity-100 active:duration-75 lg:px-8 lg:py-6 laptop:py-3.5",
                 active ? "bg-navy-1" : "bg-jet-soft hover:bg-jet-raised",
               )}
             >
@@ -298,7 +298,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                     aria-disabled={limit === -way}
                     onClick={() => zoom(way)}
                     className={clsx(
-                      "pointer-events-auto grid size-11 place-items-center rounded-cut border border-control bg-jet-soft/70 text-soft transition-[color,background-color,border-color,opacity] duration-200",
+                      "press pointer-events-auto grid size-11 place-items-center rounded-cut border border-control bg-jet-soft/70 text-soft",
                       limit === -way ? "opacity-45" : "hover:border-soft hover:bg-navy-2 active:bg-navy-3",
                     )}
                   >
@@ -333,7 +333,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                     onPointerEnter={(event) => event.pointerType !== "touch" && setOnList(index)}
                     onPointerLeave={() => setOnList(-1)}
                     className={clsx(
-                      "relative flex flex-col items-center gap-2.5 px-1 py-4 text-center transition-colors duration-300 focus-visible:outline-offset-[-4px]",
+                      "relative flex flex-col items-center gap-2.5 px-1 py-4 text-center transition-colors duration-300 focus-visible:outline-offset-[-4px] active:bg-navy-3 active:opacity-100 active:duration-75",
                       "lg:flex-row-reverse lg:justify-between lg:gap-6 lg:px-8 lg:py-5 lg:text-start laptop:py-2.5",
                       active ? "bg-navy-1" : index === hovered ? "bg-jet-raised" : "bg-jet-soft",
                     )}
@@ -430,7 +430,7 @@ function Stills({ system, alt, hidden }: { system: SystemId; alt: string; hidden
   const wanted = systemIds.filter((id) => id === "coating" || id === shown || (id === system && !hidden));
 
   return wanted.map((id) => (
-    <Image
+    <Picture
       key={id}
       src={`/images/floor-${id}.webp`}
       alt={id === shown ? alt : ""}

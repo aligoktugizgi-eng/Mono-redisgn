@@ -2,9 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Reveal } from "@/components/motion/marks";
 import { Name } from "@/components/ui/name";
+import { Sources } from "@/components/ui/picture";
 import { Container, DatumLine } from "@/components/ui/section";
 import { brands } from "@/content/brands";
 import type { Dictionary } from "@/lib/dictionary";
+import { hallFloorPicture } from "@/lib/opening-picture";
 import { expertiseNav, routes, type Locale, type RouteKey } from "@/lib/routes";
 import { site } from "@/lib/site";
 import { Logo } from "./logo";
@@ -23,6 +25,7 @@ function Column({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
+  const floor = hallFloorPicture();
   return (
     <footer>
       <section
@@ -35,16 +38,8 @@ export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
           className="absolute inset-0 -z-10 mask-[linear-gradient(to_top,#000_15%,transparent_50%)] opacity-70 mix-blend-screen lg:mask-[linear-gradient(to_left,#000_5%,transparent_33%)] xl:mask-[linear-gradient(to_left,#000_22%,transparent_56%)] rtl:-scale-x-100"
         >
           <picture data-lamps className="lamps block size-full">
-            <source media="(min-width: 48rem)" srcSet="/images/hall-floor-wide.webp" width={2400} height={760} />
-            <img
-              src="/images/hall-floor-tall.webp"
-              width={900}
-              height={1000}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className="size-full object-cover object-bottom lg:object-[50%_60%]"
-            />
+            <Sources picture={floor} media="(min-width: 48rem)" />
+            <img {...floor.tall} alt="" className="size-full object-cover object-bottom lg:object-[50%_60%]" />
           </picture>
         </div>
         <Container>

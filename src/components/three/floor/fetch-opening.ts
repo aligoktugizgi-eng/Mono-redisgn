@@ -1,5 +1,6 @@
 import type { SystemId } from "@/lib/floor-systems";
 import { openingPicture } from "@/lib/opening-picture";
+import { avif } from "@/lib/picture-loader";
 
 /** Kept, so the browser has no reason to forget them. */
 const fetched = new Map<SystemId, HTMLImageElement>();
@@ -10,6 +11,7 @@ export function fetchOpening(system: SystemId) {
   const { wide, tall } = openingPicture(system);
   const { src, srcSet = "", sizes = "" } = window.matchMedia("(orientation: landscape)").matches ? wide : tall;
   const picture = new Image();
+  document.createElement("picture").append(Object.assign(document.createElement("source"), { type: "image/avif", sizes, srcset: avif(srcSet) ?? "" }), picture);
   Object.assign(picture, { sizes, srcset: srcSet, src });
   fetched.set(system, picture);
 }

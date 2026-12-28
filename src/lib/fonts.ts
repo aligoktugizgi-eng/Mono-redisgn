@@ -6,4 +6,6 @@ export const archivo = Archivo({
   axes: ["wdth"],
   variable: "--font-archivo",
   display: "swap",
+  // Its stand-in is in globals.css.
+  adjustFontFallback: false,
 });

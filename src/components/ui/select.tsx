@@ -13,7 +13,7 @@ export function Select({ label, options, className, ...props }: SelectProps) {
     <label className={clsx("relative block", className)}>
       <span className="mb-2 block text-small text-muted">{label}</span>
       <select
-        className="block min-h-12 w-full cursor-pointer appearance-none truncate rounded-cut border border-line-strong bg-jet-soft ps-4 pe-10 text-base text-soft transition-colors hover:border-control focus:border-soft"
+        className="block min-h-12 w-full cursor-pointer appearance-none truncate rounded-cut border border-control bg-jet-soft ps-4 pe-10 text-base text-soft transition-colors hover:border-muted focus:border-soft"
         {...props}
       >
         {options.map(([value, name]) => (

@@ -1,5 +1,4 @@
 import clsx from "clsx";
-import Image from "next/image";
 import { Reveal } from "@/components/motion/marks";
 import { Compare } from "@/components/sections/compare";
 import { Gallery } from "@/components/sections/gallery";
@@ -13,6 +12,7 @@ import { SupplyLine } from "@/components/sections/supply-line";
 import { DataSheet, Figure } from "@/components/ui/card";
 import { Faq } from "@/components/ui/faq";
 import { PhotoCard } from "@/components/ui/photo-card";
+import { Picture } from "@/components/ui/picture";
 import { Container, Section } from "@/components/ui/section";
 import { comparison, expertiseLabels, expertiseText } from "@/content/expertise";
 import { dictionaries } from "@/lib/dictionary";
@@ -32,7 +32,7 @@ const statementPhoto: Partial<Record<ExpertiseKey, string>> = {
 /** The floor these two services find. Both leave the same one behind. */
 const found: Partial<Record<ExpertiseKey, string>> = { levelling: "floor-uneven", maintenance: "floor-worn" };
 
-const floor = (picture: string) => <Image src={`/images/${picture}.webp`} alt="" fill sizes="(orientation: portrait) 180vw, 100vw" draggable={false} className="object-cover" />;
+const floor = (picture: string) => <Picture src={`/images/${picture}.webp`} alt="" fill sizes="(orientation: portrait) 180vw, 100vw" draggable={false} className="object-cover" />;
 
 /** One column for each product line, or two rows for five of them. */
 const productColumns: Record<number, string> = { 1: "", 2: "md:grid-cols-2", 3: "md:grid-cols-3", 5: "md:grid-cols-6 md:*:col-span-2 md:*:nth-[-n+2]:col-span-3" };
