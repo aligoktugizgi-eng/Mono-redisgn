@@ -40,7 +40,7 @@ Astar bağlar.
 
 11
 00:00:26,360 --> 00:00:28,160
-Reçine mühürler.
+Reçine korur.
 
 12
 00:00:32,890 --> 00:00:35,957
@@ -56,7 +56,7 @@ En ağır trafiğin altında performans.
 
 15
 00:00:42,890 --> 00:00:46,930
-Tek bir ekip tasarlar, uygular ve test eder.
+Tasarım, uygulama ve test, tek ekipte.
 
 16
 00:00:46,920 --> 00:00:49,190

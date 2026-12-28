@@ -2,12 +2,13 @@
 The film's sound: narration, score, effects on their pictures, air of the hall, and a few quiet layers made here (sub, light sweeps, ticks).
     python mix/mix.py            writes mix/film.wav (48 kHz, 24 bit), the stems and a report
 """
-import json, sys
+import json, os, sys
 import numpy as np, soundfile as sf, pyloudnorm
 from scipy import signal
 from scipy.ndimage import maximum_filter1d, uniform_filter1d
 from hits import load, SR
 sys.path.insert(0, "film"); import cut
+LANG = os.environ.get("FILM_LANG", "en"); TAG = "" if LANG == "en" else "_" + LANG
 N = int(cut.END * SR); T = np.arange(N) / SR; S = cut.START
 rng = np.random.default_rng(4)
 db = lambda v: 10 ** (v / 20)
@@ -152,13 +153,13 @@ def limiter(x, ceiling):
 
 if __name__ == "__main__":
     meter = pyloudnorm.Meter(SR); loud = lambda x: meter.integrated_loudness(x)
-    voice = np.load("mix/voice.npy")[:N].astype(float); talk = follow(voice, .03, .38); talk = np.clip(talk / db(-24), 0, 1)
+    voice = np.load(f"mix/voice{TAG}.npy")[:N].astype(float); talk = follow(voice, .03, .38); talk = np.clip(talk / db(-24), 0, 1)
     v = np.repeat(voice[:, None], 2, 1); v = v + reverb(v, ROOM) * db(-19) + reverb(highpass(v, 220), HALL) * db(-25.5)
     v *= db(-16.5 - loud(v))
     fx, air = effects(); m = score(meter)
     # under the voice the score steps back, most of all where words live; a line that starts on a chord gets more room
     band = signal.butter(4, (300, 5000), "bandpass", fs=SR, output="sos"); a, r = signal.sosfilt(band, v.mean(1)), signal.sosfilt(band, m.mean(1)); room = np.zeros(N)
-    for s, d, w in cut.VOICE:
+    for s, d in [(s, d) for s, d, _ in cut.VOICE] if LANG == "en" else json.load(open(f"mix/parts{TAG}.json")):            # part by part, so that pauses inside a line do not count
         i, j = int(s * SR), int((s + d) * SR); over = 10 * np.log10(np.mean(a[i:j] ** 2) / np.mean(r[i:j] ** 2)); room[max(0, i - int(.06 * SR)):j] = np.clip(13.0 - over, 2.5, 12.0)
     room = -np.minimum(uniform_filter1d(-room, int(.16 * SR)), 0); room = signal.sosfiltfilt(signal.butter(1, 3.0, fs=SR, output="sos"), room).clip(0)
     words = signal.sosfiltfilt(signal.butter(2, (700, 4500), "bandpass", fs=SR, output="sos"), m, axis=0)
@@ -167,9 +168,9 @@ if __name__ == "__main__":
     mix *= db(-14.6 - loud(mix)); out, g = limiter(mix, db(-1.25)); more = -14.2 - loud(out); out, g = limiter(mix * db(more), db(-1.25))
     fade = np.clip((cut.END - T) / .35, 0, 1); out *= fade[:, None]
     peak = 20 * np.log10(np.abs(signal.resample_poly(out, 4, 1, axis=0)).max()); print(f"loudness {loud(out):.1f} LUFS, true peak {peak:.1f} dBTP, limiter at most {20*np.log10(g.min()):.1f} dB, below -1 dB for {np.mean(g < db(-1))*100:.1f}% of the time")
-    for name, x in (("voice", v), ("music", m), ("effects", fx), ("air", air)): sf.write(f"mix/{name}.wav", x, SR, subtype="PCM_24"); print(f"  {name:8s} {loud(x):6.1f} LUFS")
-    sf.write("mix/film.wav", out, SR, subtype="PCM_24")
+    for name, x in (("voice", v), ("music", m), ("effects", fx), ("air", air)): sf.write(f"mix/{name}{TAG}.wav", x, SR, subtype="PCM_24"); print(f"  {name:8s} {loud(x):6.1f} LUFS")
+    sf.write(f"mix/film{TAG}.wav", out, SR, subtype="PCM_24")
     # how far the voice stands above everything else, line by line, in the band that carries words
     band = signal.butter(4, (300, 5000), "bandpass", fs=SR, output="sos"); a, r = signal.sosfilt(band, v.mean(1)), signal.sosfilt(band, (m + fx + air).mean(1))
-    for (s, d, w) in cut.VOICE:
+    for (s, d, w) in cut.VOICE if LANG == "en" else [(s, d, "") for s, d in json.load(open(f"mix/parts{TAG}.json"))]:
         i, j = int(s * SR), int((s + d) * SR); print(f"  {s:6.2f}  voice over the rest {10*np.log10(np.mean(a[i:j]**2)/np.mean(r[i:j]**2)):5.1f} dB   {w}")

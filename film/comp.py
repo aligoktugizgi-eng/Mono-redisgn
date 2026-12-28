@@ -445,62 +445,73 @@ class Film:
                 a = self.text(a, t, sub, start + 0.14, stop, x + 4, y + 84, 50, "Regular", spacing=0.004, colour=mix(np.array(SOFT), np.array(WHITE), (dark - 0.35) / 0.37), shade=dark, **pace)
         return a
 
-    def titles(self, a, t):
-        S = cut.START
-        spoken = {w: (s, s + d) for s, d, w in cut.VOICE}
-        for word, shot, stop in (("Stone.", "stone", S["polished"] - 0.15), ("Steel.", "steel", S["resin"] - 0.05), ("Resin.", "resin", S["block"] - 0.10)):
-            a = self.text(a, t, word[:-1], spoken[word][0] - 0.12, stop, 240, 1780, 190, "Light", spacing=-0.03, colour=WHITE, shade=0.3)
-        for head, sub, shot, nxt in (("Concrete", "Structure and crack control", "concrete", "primer"), ("Primer", "Adhesion and sealing", "primer", "seal"), ("Epoxy resin", "Wear and impact resistance", "seal", "close")):
-            a = self.label(a, t, head, sub, S[shot] + 0.18, S[nxt] - 0.02)
-        a = self.label(a, t, "MONOFLOOR X-COAT", "Up to 3× the wear resistance of classic multilayer epoxy", S["xcoat"] + 0.45, S["hangar"] - 0.08)
-        for head, shot, nxt in (("Design", "draw", "apply"), ("Application", "apply", "test"), ("Test & control", "test", "years")):
-            a = self.label(a, t, head, None, S[shot] + 0.04, S[nxt] - 0.02)
+    # What stands on screen, in the words of the official site
+    WORDS = {
+        "en": dict(concrete=("Concrete", "Structure and crack control"), primer=("Primer", "Adhesion and sealing"), seal=("Epoxy resin", "Wear and impact resistance"),
+                   xcoat="Up to 3× the wear resistance of classic multilayer epoxy", draw="Design", apply="Application", test="Test & control",
+                   years="years of experience", metres="square metres delivered", point=","),
+        "tr": dict(concrete=("Beton", "Taşıma ve çatlak kontrolü"), primer=("Astar", "Aderans ve yüzey kapatma"), seal=("Epoksi reçine", "Aşınma ve darbe dayanımı"),
+                   xcoat="Klasik çok katlı epoksiye göre 3 kata varan aşınma direnci", draw="Tasarım", apply="Uygulama", test="Test ve kontrol",
+                   years="yıl deneyim", metres="metrekare endüstriyel zemin uygulaması", point="."),
+    }
+
+    def titles(self, a, t, lang="en"):
+        S, W, V = cut.START, self.WORDS[lang], cut.VOICES[lang]
+        for i, stop in ((3, S["polished"] - 0.15), (4, S["resin"] - 0.05), (5, S["block"] - 0.10)):                 # stone, steel, resin
+            a = self.text(a, t, V[i][2][:-1], V[i][0] - 0.12, stop, 240, 1780, 190, "Light", spacing=-0.03, colour=WHITE, shade=0.3)
+        for shot, nxt in (("concrete", "primer"), ("primer", "seal"), ("seal", "close")):
+            a = self.label(a, t, *W[shot], S[shot] + 0.18, S[nxt] - 0.02)
+        a = self.label(a, t, "MONOFLOOR X-COAT", W["xcoat"], S["xcoat"] + 0.45, S["hangar"] - 0.08)
+        for shot, nxt in (("draw", "apply"), ("apply", "test"), ("test", "years")):
+            a = self.label(a, t, W[shot], None, S[shot] + 0.04, S[nxt] - 0.02)
         # numbers count up and settle
-        for shot, nxt, goal, sub in (("years", "metres", 29, "years of experience"), ("metres", "sign", 30_000_000, "square metres delivered")):
+        for shot, nxt, goal, sub in (("years", "metres", 29, W["years"]), ("metres", "sign", 30_000_000, W["metres"])):
             start, stop = S[shot] + 0.25, S[nxt] - 0.05
             if start <= t <= stop:
                 k = ty.ease((t - start) / 1.25)
                 n = goal if k > 0.9995 else int(goal * k)
                 if goal > 1000:
                     n = n if n == goal else n // 1000 * 1000 + (n // 7) % 1000
-                words = f"{n:,}" + ("+" if n == goal else "")
+                show = lambda v: f"{v:,}".replace(",", W["point"])
+                words = show(n) + ("+" if n == goal else "")
                 size = 560 if goal < 1000 else 400
-                full = ty.width(f"{goal:,}+", "Light", size * self.s, -0.045) / self.s
+                full = ty.width(show(goal) + "+", "Light", size * self.s, -0.045) / self.s
                 x0 = 1920 - full / 2
-                shown = ty.width(f"{n:,}+", "Light", size * self.s, -0.045) / self.s          # the "+" keeps its place while the number runs
+                shown = ty.width(show(n) + "+", "Light", size * self.s, -0.045) / self.s          # the "+" keeps its place while the number runs
                 a = self.text(a, t, words, start, stop, x0 + full - shown, 800 if goal < 1000 else 1290, size, "Light", spacing=-0.045, colour=WHITE, shade=0.25)
                 a = self.text(a, t, sub, start + 0.3, stop, 1920, 935 if goal < 1000 else 1420, 74, "Regular", spacing=0.002, anchor="centre", colour=SOFT, shade=0.3)
-        last = "Every success stands on solid ground."
+        begins, _, last = V[-1]
         # the closing line stands in the dark between the sign and its mirror image
-        a = self.text(a, t, last, spoken[last][0] - 0.05, cut.SIGN_OFF - 0.05, 1920, 1206, 112, "Light", spacing=-0.018, anchor="centre", colour=WHITE, into=1.3, out=0.4)
-        a = self.text(a, t, "monoblok.com.tr", spoken[last][0] + 1.35, cut.SIGN_OFF - 0.05, 1920, 1318, 52, "Regular", spacing=0.02, anchor="centre", colour=SOFT, into=1.1, out=0.4)
+        a = self.text(a, t, last, begins - 0.05, cut.SIGN_OFF - 0.05, 1920, 1206, 112, "Light", spacing=-0.018, anchor="centre", colour=WHITE, into=1.3, out=0.4)
+        a = self.text(a, t, "monoblok.com.tr", begins + 1.35, cut.SIGN_OFF - 0.05, 1920, 1318, 52, "Regular", spacing=0.02, anchor="centre", colour=SOFT, into=1.1, out=0.4)
         return a
 
-    TITLED = ("Stone.", "Steel.", "Resin.", "Monoblok.", "Every success stands on solid ground.")
+    TITLED = (3, 4, 5, 17, 18)                              # lines that are already on screen as titles
 
-    def subtitles(self, a, t):
-        for i, (start, long, words) in enumerate(cut.VOICE):
-            if words in self.TITLED:
-                continue                                    # already on screen as a title
-            stop = cut.leaves(i)
+    def subtitles(self, a, t, lang="en"):
+        for i, (start, long, words) in enumerate(cut.VOICES[lang]):
+            if i in self.TITLED:
+                continue
+            stop = cut.leaves(i, cut.VOICES[lang])
             if start - 0.06 <= t <= stop:
                 wide = ty.width(words, "Regular", 78 * self.s)
                 shade = self.shade(a, 1920 - wide / 2 / self.s, 1935, wide, 100, 0.55, 0.92)
                 a = self.text(a, t, words, start - 0.06, stop, 1920, 2010, 78, "Regular", spacing=0.0, anchor="centre", colour=(0.93, 0.935, 0.945), into=0.28, out=0.22, rise=0.0, soft=0.05, shade=shade)
         return a
 
-    def versions(self, t):
-        """The finished frame without and with subtitles."""
-        a = np.ascontiguousarray(self.picture(t), np.float32)
-        a = self.titles(a, t)
-        n = int(round(t * cut.FPS))
-        spoken = any(s - 0.1 <= t <= s + d + 0.5 and w not in self.TITLED for s, d, w in cut.VOICE)
-        b = self.subtitles(a.copy(), t) if spoken else None
-        clean = grade.grain(np.clip(a, 0, 1), n, 0.0125, 1.35)
-        return clean, clean if b is None else grade.grain(np.clip(b, 0, 1), n, 0.0125, 1.35)
+    def versions(self, t, langs=("en",)):
+        """The finished frame without and with subtitles, for every language in turn. The picture itself is made once."""
+        base, n, out = np.ascontiguousarray(self.picture(t), np.float32), int(round(t * cut.FPS)), []
+        for lang in langs:
+            a = self.titles(base.copy(), t, lang)
+            spoken = any(s - 0.1 <= t <= s + d + 0.5 and i not in self.TITLED for i, (s, d, _) in enumerate(cut.VOICES[lang]))
+            b = self.subtitles(a.copy(), t, lang) if spoken else None
+            clean = grade.grain(np.clip(a, 0, 1), n, 0.0125, 1.35)
+            out += [clean, clean if b is None else grade.grain(np.clip(b, 0, 1), n, 0.0125, 1.35)]
+        return out
 
     def frame(self, t):
-        return self.versions(t)[1 if SUBTITLES else 0]
+        return self.versions(t, (os.environ.get("FILM_LANG", "en"),))[1 if SUBTITLES else 0]
 
 
 if __name__ == "__main__":
@@ -520,7 +531,7 @@ if __name__ == "__main__":
         sheet = np.concatenate([np.concatenate(shots[i:i + cols], 1) for i in range(0, len(shots), cols)], 0)
         cv2.imwrite(out, sheet[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 92])
     elif sys.argv[1] == "part":
-        # comp.py part WIDTH first last clean.mov subtitled.mov : frames first…last-1 as ProRes, for export.py
+        # comp.py part WIDTH first last clean.mov subtitled.mov [clean-tr.mov subtitled-tr.mov] : frames first…last-1 as ProRes, for export.py
         width, first, last = (int(x) for x in sys.argv[2:5])
         film = Film(width)
 
@@ -529,10 +540,11 @@ if __name__ == "__main__":
                                      "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int+full_chroma_inp", "-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le",
                                      "-vendor", "apl0", "-qscale:v", "5", "-threads", "2", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", path], stdin=subprocess.PIPE)
 
-        out = [writer(p) for p in sys.argv[5:7]]
+        out = [writer(p) for p in sys.argv[5:]]
+        langs = ("en", "tr")[:len(out) // 2]
         began = time.time()
         for f in range(first, last):
-            for w, a in zip(out, film.versions(f / cut.FPS)):
+            for w, a in zip(out, film.versions(f / cut.FPS, langs)):
                 w.stdin.write((a * 65535 + 0.5).astype("<u2").tobytes())
         for w in out:
             w.stdin.close()

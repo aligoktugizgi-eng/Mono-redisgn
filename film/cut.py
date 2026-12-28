@@ -4,6 +4,7 @@ Every cut sits on the music: 72 beats a minute, a chord every eight or four beat
 A voice line is (start, seconds it is expected to last, words). Real lengths replace the estimates once the voice exists.
 """
 import json
+import os
 from pathlib import Path
 
 FPS = 24
@@ -60,21 +61,34 @@ VOICE = [
     (53.6, 1.0, "Monoblok."),
     (55.3, 2.6, "Every success stands on solid ground."),
 ]
-_real = Path(__file__).resolve().parent / "voice.json"      # written by the voice step: [[start, seconds], ...]
-if _real.exists():
-    VOICE = [(a, d, w) for (a, d), (_, _, w) in zip(json.loads(_real.read_text()), VOICE)]
+TURKISH = ["İlk duvardan önce.", "İlk makineden önce.", "Zemin vardır.", "Taş.", "Çelik.", "Reçine.", "Zemin bir yüzey değil,", "bir sistemdir.",
+           "Beton taşır.", "Astar bağlar.", "Reçine korur.", "Dar koridorda milimetrik düzlük.", "Kimyasala, yağa, yüke direnç.", "En ağır trafiğin altında performans.",
+           "Tasarım, uygulama ve test, tek ekipte.", "Yirmi dokuz yılı aşkın süredir.", "Otuz milyon metrekareyi aşkın zeminde.", "Monoblok.", "Her başarının sağlam bir zemini vardır."]
+
+
+def spoken(name, words):
+    """The real times of a narration, written by the voice step as [[start, seconds], ...]; the estimates until it exists."""
+    real = Path(__file__).resolve().parent / name
+    times = json.loads(real.read_text()) if real.exists() else [(a, d) for a, d, _ in VOICE]
+    assert len(times) == len(words)
+    return [(a, d, w) for (a, d), w in zip(times, words)]
+
+
+VOICES = {"en": spoken("voice.json", [w for _, _, w in VOICE]), "tr": spoken("voice_tr.json", TURKISH)}
+VOICE = VOICES[os.environ.get("FILM_LANG", "en")]
 START = dict(SHOTS)
 END = START["end"]
 NAMES = [n for n, _ in SHOTS[:-1]]
 
 
-def leaves(i):
+def leaves(i, voice=None):
     """When subtitle i goes: a moment after the voice, or with the picture if the shot changes in that moment."""
-    start, long_, _ = VOICE[i]
+    voice = voice or VOICE
+    start, long_, _ = voice[i]
     end = start + long_
     stop = end + 0.45
-    if i + 1 < len(VOICE):
-        stop = min(stop, VOICE[i + 1][0] - 0.05)
+    if i + 1 < len(voice):
+        stop = min(stop, voice[i + 1][0] - 0.05)
     for _, at in SHOTS:
         if end < at < stop:
             stop = at - 0.01

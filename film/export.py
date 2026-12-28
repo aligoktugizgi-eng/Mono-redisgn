@@ -1,7 +1,8 @@
 """
 Renders the film shot by shot, several at a time, and joins the parts with the sound.
     python export.py WIDTH folder [shot ...]        only the named shots are rendered again; the others are taken from the folder
-    python export.py join folder                    joins what is there: clean.mov and subtitled.mov, both with sound
+    python export.py join folder                    joins what is there: clean.mov and subtitled.mov (and -tr, the Turkish film), with sound
+The picture is made once; titles, subtitles and sound differ. LANGS=en leaves the Turkish film out.
 """
 import os
 import subprocess
@@ -14,6 +15,8 @@ import cut
 
 HERE = Path(__file__).resolve().parent
 WORK = HERE.parent
+LANGS = os.environ.get("LANGS", "en tr").split()
+KINDS = [f"{k}{'' if l == 'en' else '-' + l}" for l in LANGS for k in ("clean", "subs")]
 
 
 def frames(name):
@@ -34,7 +37,7 @@ def pieces(names, longest=30):
 def render(width, folder, names, workers):
     def one(piece):
         name, i, a, b = piece
-        files = [str(folder / f"{name}.{i}.{kind}.mov") for kind in ("clean", "subs")]
+        files = [str(folder / f"{name}.{i}.{kind}.mov") for kind in KINDS]
         r = subprocess.run([sys.executable, str(HERE / "comp.py"), "part", str(width), str(a), str(b), *files], capture_output=True, text=True, env={**os.environ, "GRADE_THREADS": "1", "NUMBA_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"})
         assert r.returncode == 0, f"{piece}: {r.stderr[-1500:]}"
         print(f"{time.strftime('%H:%M:%S')} {name}.{i} {r.stdout.strip()}", flush=True)
@@ -48,13 +51,15 @@ def render(width, folder, names, workers):
 
 
 def join(folder):
-    for kind, out in (("clean", "clean.mov"), ("subs", "subtitled.mov")):
+    for kind in KINDS:
         parts = [folder / f"{name}.{i}.{kind}.mov" for name, i, _, _ in pieces(cut.NAMES)]
         missing = [p.name for p in parts if not p.exists()]
         assert not missing, missing
+        sound = "mix/film_tr.wav" if kind.endswith("-tr") else "mix/film.wav"
         (folder / f"{kind}.txt").write_text("".join(f"file '{p}'\n" for p in parts))
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(folder / f"{kind}.txt"), "-i", str(WORK / "mix/film.wav"), "-map", "0:v", "-map", "1:a", "-c", "copy", str(folder / out)], check=True)
-        print(folder / out, flush=True)
+        out = folder / (kind.replace("subs", "subtitled") + ".mov")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(folder / f"{kind}.txt"), "-i", str(WORK / sound), "-map", "0:v", "-map", "1:a", "-c", "copy", str(out)], check=True)
+        print(out, flush=True)
 
 
 if __name__ == "__main__":
