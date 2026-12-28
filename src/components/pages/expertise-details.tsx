@@ -155,7 +155,7 @@ export function ExpertiseDetails({ locale, id }: { locale: Locale; id: Expertise
                 const { name, short } = partnerText[locale][partner];
                 return (
                   <li key={partner} data-reveal="picture" className="grid">
-                    <PhotoCard href={partnerPath(partner, locale)} photo={`partners/${partner}`} title={name} sizes="(min-width: 48rem) 60vw, 150vw">
+                    <PhotoCard href={partnerPath(partner, locale)} photo={`partners/${partner}`} title={name} sizes={`(min-width: 48rem) ${products.length > 1 ? 60 : 100}vw, 150vw`}>
                       {short}
                     </PhotoCard>
                   </li>

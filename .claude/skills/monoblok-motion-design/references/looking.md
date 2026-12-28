@@ -21,9 +21,12 @@ node look.mjs /en/ --at "[data-reveal=slab]" --frames 0,14,30,60,110 --out /tmp/
 node look.mjs /en/ --at "[data-floor-panel]" --live --frames 260 --out /tmp/floor3d          # with 3D
 node look.mjs / --size 390x844 --touch --out /tmp/phone                               # a phone
 node every-page.mjs /en/                                                              # errors on every page
+node soft.mjs /en/ /en/expertise/ --size 1194x834 --density 2                         # pictures shown larger than they are
 ```
 
 - `BASE=http://localhost:3111` points them at another address.
+- A new tool may skip drawing only once a scene is live. The scenes look at their own first picture, and one that finds it empty gives up.
+- Try fields and filters before the scripts have arrived, too. `tests/journeys.spec.ts` shows how to hold the scripts back.
 - The still pictures of the 3D scenes come from `node assets/<scene>/render-stills.mjs`. Render them again after changing a scene,
   because they stand in for it on weak devices.
 - Speed and accessibility: the `chrome-devtools` server in `.mcp.json` has a Lighthouse audit and performance traces.

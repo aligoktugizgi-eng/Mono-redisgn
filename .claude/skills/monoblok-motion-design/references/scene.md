@@ -73,6 +73,9 @@ Physically based values in linear colour. The eye forgives a wrong colour sooner
 - Clear layers have thickness. They bend the picture behind them (index about 1.5) and their edges catch light.
 - Fine normals get rougher with distance (specular antialiasing), otherwise they sparkle.
 - Any new material is judged in a close-up, at grazing light and next to a photograph of the real one.
+- Creases, trowel marks and pores come from scans. Noise that was drawn for one material looks torn or woven on another.
+- A pattern that repeats shows as a grid once the contrast is stretched. Lay the same texture over itself, turned and at another size.
+- A clear plate needs a cut edge that scatters. Without it, its far side glitters as soon as the model moves.
 
 ## The lens
 

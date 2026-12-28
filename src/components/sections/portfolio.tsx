@@ -100,7 +100,7 @@ export function Portfolio({ items, groups, label }: PortfolioProps) {
 
         <div className="max-lg:hidden">
           <div className="sticky top-28 flex h-[min(74svh,40rem)] flex-col">
-            <Deck photos={items.map((item) => item.photo)} active={active} sizes="45vw" className="grow rounded-cut" />
+            <Deck photos={items.map((item) => item.photo)} active={active} sizes="max(45vw, 50rem)" className="grow rounded-cut" />
             <div key={active} className="flex min-h-32 animate-focus items-start gap-8 pt-6">
               <Image src={logo.src} width={logo.width} height={logo.height} alt="" sizes="12rem" className="max-h-12 w-32 shrink-0 object-contain object-left rtl:object-right" />
               <p className="text-muted">{short}</p>

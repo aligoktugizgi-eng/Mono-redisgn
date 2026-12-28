@@ -35,7 +35,7 @@ export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
           className="absolute inset-0 -z-10 mask-[linear-gradient(to_top,#000_15%,transparent_50%)] opacity-70 mix-blend-screen lg:mask-[linear-gradient(to_left,#000_5%,transparent_33%)] xl:mask-[linear-gradient(to_left,#000_22%,transparent_56%)] rtl:-scale-x-100"
         >
           <picture data-lamps className="lamps block size-full">
-            <source media="(min-width: 64rem)" srcSet="/images/hall-floor-wide.webp" width={2400} height={760} />
+            <source media="(min-width: 48rem)" srcSet="/images/hall-floor-wide.webp" width={2400} height={760} />
             <img
               src="/images/hall-floor-tall.webp"
               width={900}

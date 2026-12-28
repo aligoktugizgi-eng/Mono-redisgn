@@ -2,7 +2,7 @@
 
 This file says what is finished, what is being worked on and what is still open. It is brought up to date with every saved stage.
 
-Last update: 28 December 2026, 05:30 (UK)
+Last update: 28 December 2026, 08:20 (UK)
 
 ## Exact state
 
@@ -10,7 +10,8 @@ Last update: 28 December 2026, 05:30 (UK)
 - To see the site: `npm ci`, `npm run build`, `npm start`, then open http://localhost:3000. README.md says more.
 - To test it: `npm test` (every page in three languages, and the ways visitors take through the site).
 - To go back to how it was before the tools were added: the commit is `9c62209`.
-- Nothing is online for the public. There is no hosting and nothing was paid for.
+- Nothing is online for the public. There is no hosting and nothing was paid for. There is a private preview page that only its owner can open.
+- The copy on the Windows PC is older. It is brought up to date only after its owner has seen what changes.
 
 ## Finished
 
@@ -30,11 +31,19 @@ Last update: 28 December 2026, 05:30 (UK)
 - [x] References plan: the picture shown first and the live plan show the same floor, so nothing jumps
 - [x] Weak pictures repaired: Barikell and Rinol DRT Polish show their machines, two photos have quieter colours
 - [x] Every page tested in three languages for broken pictures, sideways scrolling and accessibility. That found step texts that were too pale and one wrongly built list. Both are repaired
-- [ ] Remaining pages looked at on tablet and phone
-- [ ] Floor viewer and exploded layers: another round on materials and light
+- [x] Floor viewer and exploded layers: the clear top coat has a solid cut edge that no longer glitters while the floor turns, the sheet under the concrete is creased like real foil (from a scan), and levelled concrete has irregular marks instead of a woven grid. All pictures of the floors are redrawn from this
+- [x] Brands page: on phones and tablets the photo stands beside or above the text, not under it. On laptops the photos are brighter and the upright names are centred
+- [x] The last hall on the homepage is as bright as the other three
+- [x] All 28 pages checked at PC and iPad Pro size for pictures that are shown larger than they are. Ten were a little soft on the iPad, and eight of them arrive larger now. The check is part of the project (`soft.mjs`)
+- [x] Upright tablets get the sharp wide picture of the hall floor at the foot of every page, with its light beside the button
+- [x] What a visitor types or picks before the page has finished loading is kept, in the contact form and in the project filters. It used to get lost
 
 ## Open
 
+- The photo floors directly under the sawn slabs of the building are a little soft at full width, and so is one photo on the brands page on an iPad. Sharper ones need larger photographs.
+- The still pictures of the scroll films are 1920 pixels wide. They only show on devices where the live 3D does not run.
+- The wrap on the pallets in the hall could be softer. That needs the light of the hall worked out again, about 30 minutes.
+- Speed on a real iPad and iPhone is not measured yet. Safari's engine was tested here without a graphics chip.
 - Next.js 16 is a step of its own. Version 15 gets security updates until about the end of January 2027.
 
 ## Needs you

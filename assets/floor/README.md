@@ -15,6 +15,8 @@ that lies under the clear resin.
 The stone in the concrete is real. `textures.py` fetches these scans on its first run, all CC0, which means free for any use:
 "granular concrete" from Poly Haven, and Granite001A, 002A, 005A, 006A, Marble006, Marble012 and Rock050 from ambientCG. It
 grades every pebble, sets it into the slab, and sands, polishes or trowels the surface the way the real floor is finished.
+The creases of the sheet under the concrete come from Foil003, also from ambientCG. `foil` in place of `coating` in the command
+above draws only them.
 
 What the glossy layers mirror is a hall that Blender's path tracer lit once. `../hall/ground.py` makes its floor from the
 same scan, and the floor of the hall at the top of the pages with it:

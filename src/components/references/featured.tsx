@@ -66,7 +66,7 @@ export function Featured({ locale, text, items, onOpen }: FeaturedProps) {
           const main = projects.find((project) => project.n === entries[0]);
           const content = (
             <>
-              <Photo name={photo} sizes="(min-width: 64rem) 66vw, 150vw" className="-z-20" />
+              <Photo name={photo} sizes="(min-width: 64rem) max(66vw, 66rem), 150vw" className="-z-20" />
               <Lamp className="-z-15" />
               <span aria-hidden="true" className="absolute inset-0 -z-10 bg-linear-to-t from-jet/95 via-jet/25 via-45% to-transparent" />
               <span className="flex w-full items-end justify-between gap-6">
