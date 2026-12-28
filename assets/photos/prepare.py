@@ -4,8 +4,8 @@ Run with Pillow, numpy and scipy:  python assets/photos/prepare.py <folder for t
 What the folder does not hold yet is downloaded: the lossless files that the current site keeps beside its smaller ones.
 The name "icons" makes the icons of the site from the official white logo in public/images.
 
-Dark originals stay nearly as they are. Bright ones are printed down like night shots: less exposure, deeper
-shadows with a trace of navy, quieter colours. Logos on white become soft white marks on nothing.
+Dark originals stay nearly as they are. Bright ones are printed as night shots, see night(). Logos on white become soft
+white marks on nothing.
 """
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import binary_dilation, binary_erosion, gaussian_filter, maximum_filter, minimum_filter
+from scipy.ndimage import binary_dilation, binary_erosion, gaussian_filter, maximum_filter, minimum_filter, uniform_filter
 
 root = Path(__file__).resolve().parents[2] / "public" / "photos"
 site = "https://monoblok.com.tr/storage/upload/files/public/site-assets/monoblok/assets/"
@@ -23,24 +23,17 @@ P = "partners/"
 D = "brand/dealers/"
 B = "brand/"
 
-# name: (original, exposure, colour, shade)
+# Dark originals. name: (original, exposure, colour, shade)
 #   exposure  how much of the light is kept     colour  how much of the saturation
 #   shade     (x, y, strength): where the light falls, the rest of the frame sinks away from there
 photos = {
-    "warehouse": ("v3/op/op-1.png", 0.62, 0.8, (0.5, 0.35, 0.5)),
     "heavy-industry": ("v3/op/op-2.png", 0.8, 0.8, None),
     "hangar": ("v3/op/op-3.png", 0.95, 0.9, None),
-    "public-hall": ("v3/op/op-4.png", 0.39, 0.6, (0.58, 0.45, 0.55)),
     "deflectometer": ("v3/perf/perf-1.png", 0.85, 0.85, None),
     "moisture-meter": ("v3/perf/perf-2.png", 0.85, 0.85, None),
     "schmidt-hammer": ("v3/perf/perf-3.png", 0.85, 0.85, None),
     "straightedge": ("v3/perf/perf-4.png", 0.8, 0.85, None),
     "dark-floor": ("v3/perf/perf-5.png", 0.85, 0.85, None),
-    "bosphorus-bridge": ("v3/ref/ref-1.png", 0.3, 0.75, (0.7, 0.5, 0.6)),
-    "akasya": ("v3/ref/ref-2.png", 0.5, 0.8, (0.65, 0.5, 0.4)),
-    "istanbul-airport": ("v3/ref/ref-3.png", 0.34, 0.8, (0.6, 0.6, 0.5)),
-    "hayat-kimya": ("v3/ref/ref-4.png", 0.5, 0.75, (0.5, 0.5, 0.4)),
-    "turkish-cargo": ("v3/ref/ref-5.png", 0.36, 0.8, (0.6, 0.5, 0.5)),
     "card-concrete": ("v3/cards/card-1.png", 0.7, 0.8, None),
     "card-coating": ("v3/cards/card-2.png", 0.75, 0.8, None),
     "card-gloss": ("v3/cards/card-3.png", 0.7, 0.8, None),
@@ -53,33 +46,44 @@ photos = {
     "xcoat-scrubber": ("v3/xcoat/xcoat-3.png", 0.85, 0.8, None),
     "xcoat-drops": ("v3/xcoat/xcoat-4.png", 0.85, 0.8, None),
     "xcoat-half": ("v3/xcoat/xcoat-5.png", 0.8, 0.35, None),
-    "xcoat-food": ("v3/xcoat/xcoat-6.png", 0.42, 0.8, (0.55, 0.5, 0.4)),
     "xcoat-hall": (E + "monofloor-x-coat-dark-epoxy-hero.png", 1.0, 0.9, None),
     "epoxy": (E + "endustriyel-zemin-kaplama-epoxy-application-hero.png", 0.8, 0.36, None),
-    "laser-screed": (E + "zemin-beton-imalati-laser-screed-hero.png", 0.2, 0.7, (0.62, 0.55, 0.75)),
-    "power-trowels": (E + "zemin-beton-imalati-power-trowel-hero-01.png", 0.26, 0.7, (0.6, 0.62, 0.7)),
-    "fresh-concrete": (E + "zbi-concrete-floor-band.jpg", 0.24, 0.6, (0.5, 0.6, 0.6)),
-    "polished-concrete": (E + "beton-zemin-parlatma-polished-concrete-hero.png", 0.2, 0.6, (0.68, 0.6, 0.75)),
-    "coating-work": (E + "kaplama-uygulama-01.png", 0.3, 0.6, (0.55, 0.55, 0.65)),
-    "coating-hall": (E + "kaplama-uygulama-02.png", 0.3, 0.6, (0.55, 0.55, 0.65)),
-    "narrow-aisle": (E + "duzeltme-photo-band-light.png", 0.26, 0.6, (0.5, 0.5, 0.7)),
-    "crack-repair": (E + "bakim-catlak-onarim-02.png", 0.34, 0.65, (0.5, 0.55, 0.6)),
-    "joint-repair": (E + "bakim-derz-onarim-01.png", 0.34, 0.65, (0.5, 0.55, 0.6)),
-    "renewed-hall": (E + "bakim-photo-band-light.png", 0.2, 0.6, (0.55, 0.55, 0.7)),
-    "instruments": (E + "performans-photo-band-light.png", 0.24, 0.6, (0.55, 0.5, 0.7)),
-    "partners/dramix": (P + "bekaert-panel.webp", 0.2, 0.7, (0.5, 0.45, 0.8)),
-    "partners/adfil": (P + "adfil-panel.webp", 0.26, 0.5, (0.5, 0.7, 0.85)),
-    "partners/permaban": (P + "permaban-panel.webp", 0.3, 0.55, (0.7, 0.6, 0.7)),
-    "partners/rocland": (P + "rocland-panel.webp", 0.26, 0.55, (0.5, 0.55, 0.75)),
-    "partners/perk": (P + "perk-panel.webp", 0.2, 0.55, (0.5, 0.6, 0.8)),
     "partners/rinol-drt-polish": (P + "rinol-drt-polish-panel.webp", 0.4, 0.2, (0.5, 0.3, 0.6)),
-    "partners/rinol": (P + "rinol-panel.webp", 0.2, 0.6, (0.5, 0.5, 0.8)),
-    "partners/rinol-crete": (P + "rinol-crete-panel.webp", 0.26, 0.55, (0.35, 0.6, 0.8)),
-    "partners/monoblok-flooring-test-laboratuvar": (P + "monoblok-flooring-test-laboratuvar-panel.webp", 0.32, 0.45, (0.6, 0.45, 0.7)),
-    "partners/monoblok-service": (P + "monoblok-service-panel.webp", 0.45, 0.6, (0.45, 0.5, 0.6)),
-    "partners/perfector": (P + "perfector-panel.webp", 0.36, 0.6, (0.5, 0.5, 0.6)),
     "partners/joint-fighter": (P + "joint-fighter-panel.webp", 0.5, 0.3, (0.6, 0.5, 0.6)),
     "partners/barikell": (P + "barikell-panel.webp", 0.6, 0.72, "studio"),
+}
+# Bright originals. name: (original, level, colour, shade)
+#   level     how bright the print is on average, from 0 to 1
+nights = {
+    "warehouse": ("v3/op/op-1.png", 0.2, 0.8, (0.5, 0.35, 0.4)),
+    "public-hall": ("v3/op/op-4.png", 0.19, 0.6, (0.58, 0.45, 0.4)),
+    "bosphorus-bridge": ("v3/ref/ref-1.png", 0.25, 0.8, (0.7, 0.5, 0.4)),
+    "akasya": ("v3/ref/ref-2.png", 0.29, 0.72, (0.7, 0.6, 0.35)),
+    "istanbul-airport": ("v3/ref/ref-3.png", 0.29, 0.7, (0.75, 0.62, 0.35)),
+    "hayat-kimya": ("v3/ref/ref-4.png", 0.25, 0.75, (0.55, 0.62, 0.35)),
+    "turkish-cargo": ("v3/ref/ref-5.png", 0.25, 0.75, (0.62, 0.5, 0.35)),
+    "xcoat-food": ("v3/xcoat/xcoat-6.png", 0.24, 0.8, (0.55, 0.5, 0.4)),
+    "laser-screed": (E + "zemin-beton-imalati-laser-screed-hero.png", 0.2, 0.7, (0.62, 0.55, 0.4)),
+    "power-trowels": (E + "zemin-beton-imalati-power-trowel-hero-01.png", 0.16, 0.7, (0.6, 0.62, 0.4)),
+    "fresh-concrete": (E + "zbi-concrete-floor-band.jpg", 0.22, 0.6, (0.5, 0.6, 0.4)),
+    "polished-concrete": (E + "beton-zemin-parlatma-polished-concrete-hero.png", 0.18, 0.6, (0.68, 0.6, 0.4)),
+    "coating-work": (E + "kaplama-uygulama-01.png", 0.21, 0.6, (0.55, 0.55, 0.4)),
+    "coating-hall": (E + "kaplama-uygulama-02.png", 0.23, 0.6, (0.55, 0.55, 0.4)),
+    "narrow-aisle": (E + "duzeltme-photo-band-light.png", 0.25, 0.6, (0.5, 0.5, 0.4)),
+    "crack-repair": (E + "bakim-catlak-onarim-02.png", 0.2, 0.65, (0.5, 0.55, 0.4)),
+    "joint-repair": (E + "bakim-derz-onarim-01.png", 0.23, 0.65, (0.5, 0.55, 0.4)),
+    "renewed-hall": (E + "bakim-photo-band-light.png", 0.26, 0.6, (0.55, 0.55, 0.4)),
+    "instruments": (E + "performans-photo-band-light.png", 0.29, 0.6, (0.55, 0.5, 0.4)),
+    "partners/dramix": (P + "bekaert-panel.webp", 0.23, 0.7, (0.5, 0.45, 0.4)),
+    "partners/adfil": (P + "adfil-panel.webp", 0.23, 0.6, (0.5, 0.7, 0.4)),
+    "partners/permaban": (P + "permaban-panel.webp", 0.22, 0.6, (0.7, 0.6, 0.4)),
+    "partners/rocland": (P + "rocland-panel.webp", 0.2, 0.6, (0.5, 0.55, 0.4)),
+    "partners/perk": (P + "perk-panel.webp", 0.25, 0.6, (0.5, 0.6, 0.4)),
+    "partners/rinol": (P + "rinol-panel.webp", 0.25, 0.6, (0.5, 0.5, 0.4)),
+    "partners/rinol-crete": (P + "rinol-crete-panel.webp", 0.24, 0.6, (0.35, 0.6, 0.4)),
+    "partners/monoblok-flooring-test-laboratuvar": (P + "monoblok-flooring-test-laboratuvar-panel.webp", 0.22, 0.6, (0.6, 0.45, 0.4)),
+    "partners/monoblok-service": (P + "monoblok-service-panel.webp", 0.26, 0.6, (0.45, 0.5, 0.4)),
+    "partners/perfector": (P + "perfector-panel.webp", 0.2, 0.6, (0.5, 0.5, 0.4)),
 }
 logos = {
     "dramix": D + "bekaert.png", "adfil": D + "adfil.png", "permaban": D + "permaban.png", "rocland": D + "rocland.png",
@@ -177,32 +181,72 @@ def enlarge(shown, times):
     return large + (crisp - level)[..., None]
 
 
+def sink(light, shade):
+    x0, y0, strength = shade
+    height, width = light.shape[:2]
+    y, x = np.mgrid[0:height, 0:width]
+    return light * (1 - strength * smooth(np.hypot((x / width - x0) / 0.75, (y / height - y0) / 0.8)))[..., None]
+
+
+def even(level, radius, edge=0.35):
+    """The light without its texture: smooth within a surface, sharp where one ends (a guided filter)."""
+    mean = lambda v: uniform_filter(v, 2 * radius + 1, mode="nearest")
+    middle = mean(level)
+    spread = mean(level * level) - middle * middle
+    kept = spread / (spread + edge * edge)
+    return mean(kept) * level + mean(middle - kept * middle)
+
+
+def night(image, level, colour, shade):
+    """
+    Day for night. Printed down evenly, daylight turns grey: so every stop below the brightest lights falls further than one
+    stop, until the print is as bright on average as `level`. Windows, lamps and wet floors stay bright and all else goes dark.
+    Texture is left out of that, because it is no matter of light. Lamplight keeps its colour, the sky loses some.
+    """
+    light = sink(linear(np.asarray(image.convert("RGB"), dtype=np.float64) / 255), shade)
+    stops = np.log2(np.clip(grey(light)[..., 0], 1e-5, None))
+    base = even(stops, max(4, light.shape[1] // 60))
+    white = np.percentile(base, 99.3)
+
+    def printed(pick, deep, high):
+        out = light[pick] * 2 ** (np.log2(high) + (base[pick] - white) * deep + (stops - base)[pick] * 1.25 - stops[pick])[..., None]
+        value = grey(out)
+        out = out * (value / (value + 0.006)) ** 0.5
+        # The brightest parts roll off instead of clipping.
+        return np.where(out > 0.5, 0.5 + (1 - np.exp(-(out - 0.5) / 0.4)) * 0.4, out)
+
+    few, every = (slice(None, None, 4),) * 2, (slice(None),) * 2
+    low, top, high = 1.0, 2.6, 0.6
+    for _ in range(9):
+        deep = (low + top) / 2
+        low, top = (deep, top) if display(printed(few, deep, high)).mean() > level else (low, deep)
+    while high > 0.2 and display(printed(few, deep, high)).mean() > level * 1.02:
+        high *= 0.96
+    light = printed(every, deep, high)
+    value = grey(light)
+    lamps = smooth((light[..., :1] - light[..., 2:]) / (value + 1e-4) * 1.6) * smooth((colour - 0.6) / 0.1)
+    return finish(value + (light - value) * (colour + (1 - colour) * lamps))
+
+
 def grade(image, exposure, colour, shade):
     light = linear(np.asarray(image.convert("RGB"), dtype=np.float64) / 255)
-    height, width = light.shape[:2]
     if shade == "studio":
         light = studio(light)
-        height, width = light.shape[:2]
     elif shade:
-        x0, y0, strength = shade
-        y, x = np.mgrid[0:height, 0:width]
-        away = np.hypot((x / width - x0) / 0.75, (y / height - y0) / 0.8)[..., None]
-        light = light * (1 - strength * smooth(away))
-    if exposure < 0.4 and shade != "studio":
-        # Daylight has little contrast. Pulled apart around its brightest third, it reads as lamps at night.
-        level = np.clip(grey(light), 1e-6, None)
-        light = light * (level / 0.62) ** 0.75
-        exposure *= 1.5
+        light = sink(light, shade)
     light = light * exposure
     # A toe: what is dim already goes deeper. The brightest parts roll off instead of clipping.
     level = grey(light)
     light = light * (level / (level + 0.018)) ** 0.42
     light = light / (1 + 0.22 * light)
     level = grey(light)
-    light = level + (light - level) * colour
+    return finish(level + (light - level) * colour)
+
+
+def finish(light):
     # A trace of navy in the shadows, none in the lights.
-    light = light + np.array([0.0004, 0.0009, 0.0022]) * np.exp(-level / 0.02)
-    out = enlarge(np.clip(display(light), 0, 1), 2 if width < 600 else 1.5)
+    light = light + np.array([0.0004, 0.0009, 0.0022]) * np.exp(-grey(light) / 0.02)
+    out = enlarge(np.clip(display(light), 0, 1), 2 if light.shape[1] < 600 else 1.5)
     # Grain as fine as one step of the scale keeps dark gradients from banding.
     out = out + np.random.default_rng(3).normal(0, 0.004, (*out.shape[:2], 1))
     return Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8))
@@ -245,11 +289,11 @@ def icons():
 
 
 def photo(folder, name):
-    source, *how = photos[name]
+    source, *how = photos.get(name) or nights[name]
     path = root / f"{name}.webp"
     path.parent.mkdir(parents=True, exist_ok=True)
     # Visitors get smaller files made from this one, see assets/pictures.mjs. So it keeps nearly everything.
-    grade(original(folder, source), *how).save(path, quality=93, method=6)
+    (grade if name in photos else night)(original(folder, source), *how).save(path, quality=93, method=6)
 
 
 def logo(folder, name):
@@ -265,7 +309,7 @@ if __name__ == "__main__":
     folder, only = Path(sys.argv[1]), set(sys.argv[2:])
     folder.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor() as workers:
-        jobs = [workers.submit(make, folder, name) for make, names in ((photo, photos), (logo, logos)) for name in names if not only or name in only]
+        jobs = [workers.submit(make, folder, name) for make, names in ((photo, {**photos, **nights}), (logo, logos)) for name in names if not only or name in only]
         for job in jobs:
             job.result()
     if not only or "icons" in only:
