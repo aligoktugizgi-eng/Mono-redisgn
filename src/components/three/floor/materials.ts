@@ -490,7 +490,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         #ifndef GLASS
           return seen( p, d, 0.12, 1.0 );
         #else
-        if ( d.y > -0.04 ) return seen( p, d, 0.12, 1.0 );
+        if ( d.y > -0.04 ) return seen( p, d, haze > 0.0 ? 0.42 : 0.12, 1.0 );
         vec3 q = p + d * min( max( p.y - uNext.y, 0.0 ) / - d.y, 4.0 );
         if ( inset( q.xz, uNext.x ) < 0.0 ) q = p + d * min( p.y / - d.y, 7.0 );
         vec4 c = uEye * vec4( q, 1.0 );
@@ -510,6 +510,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         float way = 0.0;
         float haze = 0.0;
         float lost = 0.0;
+        float kept = 1.0;
         vec3 light = vec3( 0.0 );
         for ( int i = 0; i < 3; i ++ ) {
           vec3 s = vec3( d.x < 0.0 ? -1.0 : 1.0, d.y < 0.0 ? -1.0 : 1.0, d.z < 0.0 ? -1.0 : 1.0 );
@@ -532,9 +533,16 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
             if ( mod( k, 2.0 ) > 0.5 ) { u = 1.0 - u; d.y = - d.y; }
             o.y = ( u - 0.5 ) * tall;
           }
-          // The sides are sawn, which scatters what they let out or throw back. Clear, the far ones would glitter with single grains.
-          if ( m.y == 0.0 ) haze = SAWN_HAZE;
           vec3 out_ = refract( d, - m, 1.5 );
+          if ( m.y == 0.0 ) {
+            // The sides are sawn, which scatters what they let out. Clear, the far ones would glitter with single grains.
+            haze = SAWN_HAZE;
+            // Polished, they would throw back what meets them at a flat angle, and every number of bounces would end in a hard line.
+            vec3 aside = 1.5 * ( d - m * dot( d, m ) );
+            float most = length( aside );
+            if ( most > 0.94 ) out_ = aside * ( 0.94 / most ) + m * 0.341;
+            kept = 1.0 - 0.62 * smoothstep( 0.35, 1.45, most );
+          }
           if ( dot( out_, out_ ) > 0.0 ) {
             // Where it lies on the next resin there is no surface to bend at.
             light = beyond( o + centre, m.y == 0.0 ? out_ : normalize( mix( d, out_, apart ) ), haze );
@@ -545,7 +553,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
           d = reflect( d, m );
         }
         // Light that has entered through the top wanders to the edges, which glow faintly in the colour of the resin.
-        return light * exp( - way * vec3( 0.95, 0.74, 0.60 ) ) + vec3( 0.0105, 0.0150, 0.0230 ) * uPower * ( 1.0 - exp( - way * 1.3 ) );
+        return light * kept * exp( - way * vec3( 0.95, 0.74, 0.60 ) ) + vec3( 0.0105, 0.0150, 0.0230 ) * uPower * ( 1.0 - exp( - way * 1.3 ) );
       }
     #endif
 

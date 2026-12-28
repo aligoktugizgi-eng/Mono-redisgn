@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { ArrowIcon } from "@/components/ui/icons";
 import { Photo } from "@/components/ui/photo";
 
@@ -17,30 +17,39 @@ export interface BrandPanel {
   related: { href: string; label: string; page: string };
 }
 
+/** How much wider the open panel is than a closed one. */
+const WIDER = 3.4;
+
 /** Four tall pictures side by side. The one pointed at opens and shows what the brand does. On small screens all of them stand open, one below the other. */
 export function BrandPanels({ items }: { items: BrandPanel[] }) {
   const [active, setActive] = useState(0);
+  const joints = `${3 * (items.length - 1)}px`;
   return (
-    <ul className="flex flex-col gap-[3px] overflow-hidden rounded-cut lg:h-[min(76svh,44rem)] lg:flex-row">
+    <ul
+      style={{ "--opened": `calc((100cqw - ${joints}) * ${WIDER / (WIDER + items.length - 1)})` } as CSSProperties}
+      className="@container flex flex-col gap-[3px] overflow-hidden rounded-cut lg:h-[min(76svh,44rem)] lg:flex-row"
+    >
       {items.map(({ name, logo, photo, short, field, visit, related }, i) => {
         const open = i === active;
         return (
           <li
             key={name}
             onPointerEnter={(event) => event.pointerType === "mouse" && setActive(i)}
-            className={clsx(
-              "group/panel relative isolate min-w-0 overflow-hidden bg-jet-raised sm:max-lg:min-h-112 lg:basis-0 lg:transition-[flex-grow] lg:duration-900 lg:ease-level",
-              open ? "lg:grow-[3.4]" : "lg:grow",
-            )}
+            style={{ "--grow": open ? WIDER : 1 } as CSSProperties}
+            className="group/panel relative isolate min-w-0 overflow-hidden bg-jet-raised sm:max-lg:min-h-112 lg:grow-(--grow) lg:basis-0 lg:transition-[flex-grow] lg:duration-900 lg:ease-level"
           >
             {/* On a phone the picture stands above the words, on a tablet beside them. */}
             <div className="relative -z-10 aspect-5/4 overflow-hidden sm:absolute sm:inset-y-0 sm:start-[34%] sm:end-0 sm:aspect-auto lg:start-0">
-              <Photo
-                name={photo}
-                sizes="(min-width: 64rem) 95vw, (min-width: 40rem) 100vw, 120vw"
-                className={clsx("transition-[scale,opacity] duration-1200 ease-level", !open && "lg:scale-108 lg:opacity-60")}
-              />
-              <div className="absolute inset-0 bg-linear-to-t from-jet-raised to-transparent to-50% sm:max-lg:ltr:bg-linear-to-r sm:max-lg:rtl:bg-linear-to-l lg:from-jet lg:via-jet/50 lg:via-42% lg:to-transparent lg:to-85%" />
+              {/* Always as wide as the open panel. So the picture stands still, and opening uncovers more of it. */}
+              <div
+                className={clsx(
+                  "absolute inset-0 lg:right-auto lg:left-1/2 lg:w-(--opened) lg:-translate-x-1/2 lg:transition-[scale,opacity] lg:duration-1200 lg:ease-level lg:will-change-transform",
+                  !open && "lg:scale-106 lg:opacity-50",
+                )}
+              >
+                <Photo name={photo} sizes="(min-width: 64rem) 72vw, (min-width: 40rem) 100vw, 120vw" />
+              </div>
+              <div className="absolute inset-0 bg-linear-to-t from-jet-raised to-transparent to-50% sm:max-lg:ltr:bg-linear-to-r sm:max-lg:rtl:bg-linear-to-l lg:foot" />
             </div>
 
             {/* Its name, upright while it is closed. */}
@@ -53,8 +62,9 @@ export function BrandPanels({ items }: { items: BrandPanel[] }) {
             >
               <span
                 className={clsx(
-                  "text-h3 font-[560] whitespace-nowrap transition-opacity duration-500 [font-stretch:112%] [writing-mode:vertical-rl] ltr:rotate-180",
-                  open && "opacity-0",
+                  "text-h3 font-[560] whitespace-nowrap transition-opacity [font-stretch:112%] [writing-mode:vertical-rl] ltr:rotate-180",
+                  // One of the two names at a time: this one goes before the text comes, and comes after the text has gone.
+                  open ? "opacity-0 duration-150" : "delay-300 duration-500",
                 )}
               >
                 {name}
@@ -63,8 +73,8 @@ export function BrandPanels({ items }: { items: BrandPanel[] }) {
 
             <div
               className={clsx(
-                "inset-x-0 bottom-0 -mt-8 p-6 pt-0 sm:absolute sm:mt-0 sm:w-1/2 sm:p-7 lg:w-[min(42rem,60vw)] lg:p-9 lg:transition-[opacity,visibility,translate] lg:duration-700 lg:ease-level",
-                open ? "lg:delay-250" : "lg:invisible lg:translate-y-4 lg:opacity-0 lg:duration-200",
+                "inset-x-0 bottom-0 -mt-8 p-6 pt-0 sm:absolute sm:mt-0 sm:w-1/2 sm:p-7 lg:w-[min(42rem,60vw)] lg:p-9 lg:transition-[opacity,visibility,translate] lg:ease-level",
+                open ? "lg:delay-250 lg:duration-700" : "lg:invisible lg:translate-y-4 lg:opacity-0 lg:duration-120",
               )}
             >
               {logo && <Image src={logo.src} width={logo.width} height={logo.height} alt="" sizes="12rem" className="mb-6 h-8 w-auto opacity-90" />}

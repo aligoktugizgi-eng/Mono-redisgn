@@ -370,7 +370,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                         "[grid-area:1/1] *:transition-[opacity,translate] *:duration-500 *:ease-level",
                         shown
                           ? "*:nth-2:delay-75 *:nth-3:delay-150"
-                          : "invisible *:translate-y-3 *:opacity-0 *:duration-0",
+                          : "invisible *:translate-y-3 *:opacity-0",
                       )}
                     >
                       <h3 className="text-h3">{layer.name}</h3>

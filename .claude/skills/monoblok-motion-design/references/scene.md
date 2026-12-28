@@ -76,6 +76,8 @@ Physically based values in linear colour. The eye forgives a wrong colour sooner
 - Creases, trowel marks and pores come from scans. Noise that was drawn for one material looks torn or woven on another.
 - A pattern that repeats shows as a grid once the contrast is stretched. Lay the same texture over itself, turned and at another size.
 - A clear plate needs a cut edge that scatters. Without it, its far side glitters as soon as the model moves.
+  A sawn side also lets light out at every angle. Treated like polished glass, it throws light back at flat angles, and
+  each number of bounces ends in a hard line, so the edge breaks into light and dark blocks.
 
 ## The lens
 
