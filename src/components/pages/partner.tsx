@@ -71,7 +71,7 @@ export function PartnerPage({ locale, id }: { locale: Locale; id: PartnerId }) {
                   {products.title}
                 </h2>
               </Reveal>
-              <FloorDrawing part={part} names={detail.parts} className="mx-auto mt-10 max-w-md lg:mt-14" />
+              <FloorDrawing part={part} names={detail.parts} className="mx-auto mt-14 max-w-md lg:mt-20" />
               <p className="mt-6 text-center text-small text-muted">
                 {detail.where}: <span className="font-medium text-soft">{detail.parts[part]}</span>
               </p>

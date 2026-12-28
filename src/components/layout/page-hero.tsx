@@ -1,9 +1,10 @@
 import clsx from "clsx";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Drift, Lamp } from "@/components/motion/marks";
 import { Framed } from "@/components/ui/framed";
 import { Container } from "@/components/ui/section";
 import { openingPhoto, openingPicture, type OpeningPicture } from "@/lib/opening-picture";
+import { photoFocus } from "@/lib/photos";
 
 interface PageHeroProps {
   title: ReactNode;
@@ -38,7 +39,7 @@ export function PageHero({ title, lead, actions, picture = "aisle", photo, stage
       <div className={clsx("absolute inset-x-0 top-0 -z-10", film ? "h-full" : full ? "h-[calc(100%+100lvh)] motion-reduce:h-full" : "h-[200%] motion-reduce:h-full")}>
         <div data-cover={size} className={clsx("sticky top-0", film ? "h-lvh" : full ? "h-lvh motion-reduce:h-full" : "h-1/2 motion-reduce:h-full")}>
           <div className={full ? "push-in absolute inset-0" : undefined}>
-            <Framed picture={photo ? openingPhoto(photo) : openingPicture(picture)} fetchPriority="high" className={photo && "animate-settle"} />
+            <Framed picture={photo ? openingPhoto(photo) : openingPicture(picture)} fetchPriority="high" className={photo && "animate-settle"} style={{ "--focus": photo && photoFocus[photo] } as CSSProperties} />
           </div>
           {photo && <Lamp />}
           {stage}

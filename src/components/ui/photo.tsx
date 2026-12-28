@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import Image from "next/image";
+import { photoFocus } from "@/lib/photos";
 
 interface PhotoProps {
   /** File in /photos, made by assets/photos/prepare.py. */
@@ -16,5 +17,17 @@ interface PhotoProps {
 
 /** Fills the nearest positioned box. */
 export function Photo({ name, alt = "", sizes, priority, eager, className }: PhotoProps) {
-  return <Image src={`/photos/${name}.webp`} alt={alt} fill sizes={sizes} priority={priority} loading={eager ? "eager" : undefined} className={clsx("object-cover", className)} />;
+  const focus = photoFocus[name];
+  return (
+    <Image
+      src={`/photos/${name}.webp`}
+      alt={alt}
+      fill
+      sizes={sizes}
+      priority={priority}
+      loading={eager ? "eager" : undefined}
+      style={focus ? { objectPosition: `${focus} 50%` } : undefined}
+      className={clsx("object-cover", className)}
+    />
+  );
 }

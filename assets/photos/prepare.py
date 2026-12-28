@@ -13,8 +13,8 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
-from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter
+from PIL import Image, ImageDraw
+from scipy.ndimage import binary_dilation, binary_erosion, gaussian_filter, maximum_filter, minimum_filter
 
 root = Path(__file__).resolve().parents[2] / "public" / "photos"
 site = "https://monoblok.com.tr/storage/upload/files/public/site-assets/monoblok/assets/"
@@ -79,7 +79,7 @@ photos = {
     "partners/monoblok-service": (P + "monoblok-service-panel.webp", 0.45, 0.6, (0.45, 0.5, 0.6)),
     "partners/perfector": (P + "perfector-panel.webp", 0.36, 0.6, (0.5, 0.5, 0.6)),
     "partners/joint-fighter": (P + "joint-fighter-panel.webp", 0.5, 0.7, (0.6, 0.5, 0.6)),
-    "partners/barikell": (P + "barikell-panel.webp", 0.62, 0.8, "studio"),
+    "partners/barikell": (P + "barikell-panel.webp", 0.6, 0.72, "studio"),
 }
 logos = {
     "dramix": D + "bekaert.png", "adfil": D + "adfil.png", "permaban": D + "permaban.png", "rocland": D + "rocland.png",
@@ -95,24 +95,64 @@ smooth = lambda v: (t := np.clip(v, 0, 1)) * t * (3 - 2 * t)
 grey = lambda v: (v @ np.array([0.2126, 0.7152, 0.0722]))[..., None]
 
 
+# The ride-on trowel in its file, in pixels: pale parts of it that would pass for the backdrop, and the hose above its canister.
+PALE = [
+    [(641, 335), (715, 335), (717, 490), (649, 493), (643, 410)],
+    [(740, 548), (975, 548), (990, 711), (727, 711)],
+    [(552, 396), (586, 392), (590, 411), (568, 419), (551, 413)],
+    [(1146, 392), (1184, 392), (1184, 412), (1149, 413)],
+    [(958, 408), (1000, 408), (1000, 550), (958, 550)],
+    [(488, 524), (552, 524), (552, 550), (530, 560), (489, 571)],
+]
+HOSE = [(626, 318), (632, 308), (650, 301), (663, 305), (671, 316), (674, 324)]
+# One point in each gap of its frame. The rest of the backdrop is reached from the corner.
+GAPS = [(0, 0), (548, 277), (650, 318), (768, 370), (955, 370), (1117, 355), (1050, 650), (660, 680)]
+
+
 def studio(light):
-    """The ride-on trowel on its pale backdrop: what is pale and colourless goes dark, from the corner and in the gaps of its frame."""
+    """
+    The ride-on trowel, cut from its pale backdrop and lit from the left on a dark polished floor. Its file ends in the
+    middle of the engine, so that side of it stays in the dark. It stands to the right, where no title runs over it.
+    """
     shown = display(light)
+    height, width = shown.shape[:2]
+    keep = Image.new("L", (width, height), 0)
+    for corners in PALE:
+        ImageDraw.Draw(keep).polygon(corners, fill=255)
+    ImageDraw.Draw(keep).line(HOSE, fill=255, width=6, joint="curve")
+    keep = np.asarray(keep) > 0
     level, colour = shown.mean(axis=2), shown.max(axis=2) - shown.min(axis=2)
     # A copy, because what comes from an array cannot be drawn on.
-    pale = Image.fromarray(np.where((level > 0.5) & (colour < 0.075), 255, 0).astype(np.uint8)).copy()
-    # The tread plate is as pale as the backdrop.
-    ImageDraw.Draw(pale).rectangle((728, 548, 988, 716), fill=0)
-    for start in ((0, 0), (768, 400), (955, 400), (660, 680), (1030, 675)):
+    pale = Image.fromarray(np.where((level > 0.5) & (colour < 0.075) & ~keep, 255, 0).astype(np.uint8)).copy()
+    for start in GAPS:
         if pale.getpixel(start) == 255:
             ImageDraw.floodfill(pale, start, 128)
-    front = Image.fromarray(np.where(np.asarray(pale) == 128, 0, 255).astype(np.uint8))
-    front = front.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.1))
-    front = (np.asarray(front, dtype=np.float64) / 255)[..., None]
-    height, width = light.shape[:2]
-    y, x = np.mgrid[0:height, 0:width]
-    glow = np.exp(-(((x / width - 0.5) / 0.42) ** 2 + ((y / height - 0.62) / 0.4) ** 2))[..., None]
-    return light * front + (0.003 + glow * np.array([0.012, 0.016, 0.025])) * (1 - front)
+    behind = np.asarray(pale) == 128
+    # The backdrop is smooth. What differs from it near its border is machine, down to single wires.
+    sure = binary_erosion(behind, iterations=2).astype(np.float64)
+    weight = gaussian_filter(sure, 9) + 1e-6
+    backdrop = np.stack([gaussian_filter(shown[..., c] * sure, 9) / weight for c in range(3)], axis=-1)
+    apart = smooth((np.abs(shown - backdrop).max(axis=2) - 0.03) / 0.12)
+    front = np.where(binary_dilation(behind, iterations=2) & ~keep, apart, 1.0)
+    front = np.clip(gaussian_filter(front, 0.6) * 1.35 - 0.35, 0, 1)[..., None]
+    machine = np.clip((shown - (1 - front) * backdrop) / np.maximum(front, 0.2), 0, 1)
+
+    left, top, right, foot = 420, 220, 1184, 740
+    x = np.arange(left, right)[None, :, None]
+    lamp = 0.04 + 0.96 * smooth((right - 6 - x) / 250)
+    machine, front = linear(machine[top:foot, left:right]) * lamp, front[top:foot, left:right] * smooth((right - 2 - x) / 60)
+    out = np.empty((1180, 1888, 3))
+    y, x = np.mgrid[0:1180, 0:1888]
+    out[:] = np.array([0.0028, 0.0030, 0.0036]) + np.exp(-(((x - 1180) / 520) ** 2 + ((y - 868) / 150) ** 2))[..., None] * np.array([0.011, 0.0125, 0.0155])
+    x, y = 880, 328
+    base = y + 722 - top
+    size = min(1180 - base, 240)
+    mirrored = (machine * front)[722 - top - size : 722 - top][::-1]
+    mirrored = np.stack([gaussian_filter(mirrored[..., c], (7, 3)) for c in range(3)], axis=-1)
+    out[base : base + size, x : x + right - left] += mirrored * 0.11 * np.linspace(1, 0, size)[:, None, None] ** 1.6
+    place = out[y : y + foot - top, x : x + right - left]
+    place[:] = place * (1 - front) + machine * front
+    return out
 
 
 def original(folder, name):
@@ -142,6 +182,7 @@ def grade(image, exposure, colour, shade):
     height, width = light.shape[:2]
     if shade == "studio":
         light = studio(light)
+        height, width = light.shape[:2]
     elif shade:
         x0, y0, strength = shade
         y, x = np.mgrid[0:height, 0:width]
