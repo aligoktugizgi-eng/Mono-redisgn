@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Monoblok workbench</title>
+    <style>
+      html { color-scheme: dark; background: #050505; color: #e9eaec; font: 1rem/1.6 system-ui, sans-serif; }
+      body { margin: 0; display: grid; grid-template-rows: auto 1fr; min-height: 100vh; }
+      nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; padding: 0.75rem 1.5rem; border-bottom: 1px solid #1d1e20; }
+      a { color: #9c9fa5; text-decoration: none; line-height: 2.75; }
+      a:hover, a[aria-current] { color: #e9eaec; }
+      #stage { position: relative; display: grid; place-content: center; }
+      #stage > div:has(> div > canvas) { position: absolute !important; inset: 0; }
+    </style>
+  </head>
+  <body>
+    <nav id="list"></nav>
+    <main id="stage"></main>
+    <script type="module">
+      const wanted = new URLSearchParams(location.search).get("example") ?? "react-three-rapier";
+      for (const kind of ["css", "js"]) {
+        const file = `build/${wanted}.${kind}`;
+        if (kind === "js") await import(`./${file}`);
+        else if ((await fetch(file)).ok) document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: file }));
+      }
+    </script>
+  </body>
+</html>

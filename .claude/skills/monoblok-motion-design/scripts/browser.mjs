@@ -2,12 +2,14 @@
 import { createRequire } from "node:module";
 
 const load = () => {
-  try {
-    return createRequire(import.meta.url)("playwright");
-  } catch {
-    console.error("Playwright is missing. Cloud sessions have it. Elsewhere ask before adding it to the project.");
-    process.exit(1);
+  const require = createRequire(import.meta.url);
+  for (const name of ["@playwright/test", "playwright"]) {
+    try {
+      return require(name);
+    } catch {}
   }
+  console.error("Playwright is missing. Run `npm ci` in the project first.");
+  process.exit(1);
 };
 const { chromium } = load();
 
@@ -34,6 +36,8 @@ export function read(argv, defaults) {
  */
 export async function open({ width, height, touch = false, calm = false, live = false, step = 1000 / 60 }) {
   const browser = await chromium.launch({
+    // Cloud sessions bring a browser along. Elsewhere it is the Chrome that is already there.
+    channel: process.env.PLAYWRIGHT_BROWSERS_PATH ? undefined : "chrome",
     args: live ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] : [],
   });
   const context = await browser.newContext({

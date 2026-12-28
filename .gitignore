@@ -11,5 +11,13 @@ assets/floor/raw.glb
 assets/floor/fracture.npz
 __pycache__
 
+# What tests and tools write down
+tests/results
+lab/build
+lab/results
+lab/examples/bits-*
+.hallmark
+.playwright-mcp
+
 # The code map, see CLAUDE.md
 graphify-out

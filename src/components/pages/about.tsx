@@ -46,19 +46,19 @@ export function AboutPage({ locale }: { locale: Locale }) {
               </p>
             </Reveal>
             <Reveal className="mt-10">
-              <dl>
+              <ul>
                 {approach.pillars.map(([name, text]) => (
-                  <div key={name} className="relative grid gap-x-8 gap-y-1 py-6 sm:grid-cols-[9rem_1fr]">
+                  <li key={name} className="relative grid gap-x-8 gap-y-1 py-6 sm:grid-cols-[9rem_1fr]">
                     <div data-reveal="rule" className="absolute inset-x-0 top-0 h-px bg-line-strong" />
-                    <dt data-reveal className="text-h3 font-[560] [font-stretch:112%]">
+                    <h3 data-reveal className="text-h3 font-[560] [font-stretch:112%]">
                       {name}
-                    </dt>
-                    <dd data-reveal className="text-muted">
+                    </h3>
+                    <p data-reveal className="text-muted">
                       {text}
-                    </dd>
-                  </div>
+                    </p>
+                  </li>
                 ))}
-              </dl>
+              </ul>
             </Reveal>
           </div>
         </div>

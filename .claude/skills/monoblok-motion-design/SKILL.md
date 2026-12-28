@@ -13,6 +13,7 @@ floors when it is finished. It is black, level and exact, and it comes alive whe
 1. What the owner says in the conversation.
 2. This skill.
 3. All other skills, as specialists. `gsap-*` and `threejs-*` say how an API works. Review skills find weaknesses.
+   `references/toolkit.md` gives each of them one job.
 
 One art direction is enough. When another skill proposes a different look, theme, font or layout, leave that part out and
 keep only the weakness it found. Layout and brand change only when the owner asks for it.
@@ -60,6 +61,7 @@ Report only what was seen in a browser. Say what was not tested.
 | Entrances, scrolling, page changes, hover, dragging, films | `references/motion.md` |
 | 3D: light, materials, camera, layers, physics, phones, loading | `references/scene.md` |
 | Taking pictures, measuring speed, checking all pages, second opinions | `references/looking.md` |
+| Choosing a skill, server, library, model or material | `references/toolkit.md` |
 
 The project's `README.md` says where each part of the code is. `/en/design-system/` shows all tokens and components.
 

@@ -1,16 +1,16 @@
 {
   "mcpServers": {
+    "playwright": {
+      "command": "node",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/.claude/mcp/browser.mjs", "playwright"]
+    },
     "chrome-devtools": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "chrome-devtools-mcp@1.17.0",
-        "--headless",
-        "--isolated",
-        "--no-usage-statistics",
-        "--no-performance-crux",
-        "--executablePath=${CHROME_PATH:-/opt/pw-browsers/chromium}"
-      ]
+      "command": "node",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/.claude/mcp/browser.mjs", "chrome-devtools"]
+    },
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
     }
   }
 }

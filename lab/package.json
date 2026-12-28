@@ -1,0 +1,39 @@
+{
+  "name": "monoblok-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "check": "node check.mjs",
+    "bits": "node bits.mjs",
+    "model": "node model.mjs",
+    "frame": "node frame.mjs",
+    "lighthouse": "node lighthouse.mjs",
+    "hallmark": "node hallmark.mjs"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.36",
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@lucasmarkes/hairline": "0.5.1",
+    "@react-spring/three": "10.1.2",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "@react-three/postprocessing": "3.2.2",
+    "@react-three/rapier": "2.2.0",
+    "@stylexjs/stylex": "0.19.2",
+    "esbuild": "0.28.2",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "lighthouse": "13.9.1",
+    "meshoptimizer": "0.22.0",
+    "motion": "15.0.3",
+    "postprocessing": "6.39.6",
+    "puppeteer-core": "26.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "spectorjs": "0.9.33",
+    "three": "0.182.0"
+  }
+}

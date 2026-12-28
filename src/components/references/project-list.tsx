@@ -32,7 +32,7 @@ export function ProjectList({ locale, text, kinds, projects, picks, pick, onOpen
   const widest = Math.sqrt(Math.max(1, ...projects.map(({ area }) => area)));
 
   return (
-    <section aria-labelledby="list-title" className="pt-4 pb-section">
+    <div className="pt-4 pb-section">
       <Container>
         {projects.length ? (
           <ol className="border-t border-line">
@@ -80,6 +80,6 @@ export function ProjectList({ locale, text, kinds, projects, picks, pick, onOpen
           </div>
         )}
       </Container>
-    </section>
+    </div>
   );
 }

@@ -20,7 +20,7 @@ export function LanguageSwitch({ locale, label, full }: { locale: Locale; label:
             href={translatePath(pathname, item)}
             hrefLang={item}
             lang={item}
-            aria-label={names[item]}
+            aria-label={full ? undefined : `${item.toUpperCase()}, ${names[item]}`}
             aria-current={item === locale ? "true" : undefined}
             className={clsx(
               "flex min-h-11 items-center text-small transition-colors",

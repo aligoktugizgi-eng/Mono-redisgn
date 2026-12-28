@@ -15,6 +15,13 @@ npm run build && npm start
 - A wrong address is answered with status 404 in its own language, see `next.config.ts`.
 - `/en/design-system/` shows every token and component. Search engines are told to leave it out.
 
+```bash
+npm run build && npm test      # every page and what visitors do, as a phone and as a laptop
+```
+
+The tests (`tests/`) use the Chrome on your computer, start the finished site themselves and take about two minutes. The look
+is locked in `DESIGN.md`. `lab/` is a workbench with its own packages for trying libraries: nothing there reaches the site.
+
 | Where | What |
 | --- | --- |
 | `src/app/globals.css` | Design tokens: colour, type, spacing |
