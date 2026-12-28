@@ -55,6 +55,8 @@ Last update: 28 December 2026, 15:40 (UK)
 
 ## Open
 
+- Where to go on: look closely at Expertise, the product pages, References and Contact in a low, wide window. Home, About, MonoDizayn, Distributors and the panels on Brands are done.
+- On the Windows PC: bring the copy up to date, build it, and measure how smoothly the painted statements, the closing hall and the brand panels run there. They are newer than the last measurement.
 - The photo floors directly under the sawn slabs of the building are a little soft at full width, and so is one photo on the brands page on an iPad. Sharper ones need larger photographs.
 - The still pictures of the scroll films are 1920 pixels wide. They only show on devices where the live 3D does not run.
 - Speed on a real iPad and iPhone is not measured yet. Safari's engine was tested here without a graphics chip.
