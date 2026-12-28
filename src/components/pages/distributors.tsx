@@ -2,6 +2,7 @@ import { PageHero } from "@/components/layout/page-hero";
 import { Reveal } from "@/components/motion/marks";
 import { Portfolio } from "@/components/sections/portfolio";
 import { SupplyLine } from "@/components/sections/supply-line";
+import { Statement } from "@/components/three/marking/statement";
 import { Section } from "@/components/ui/section";
 import { distributorsText } from "@/content/distributors";
 import { partnerGroups, partners, partnerText } from "@/lib/partners";
@@ -42,11 +43,13 @@ export function DistributorsPage({ locale }: { locale: Locale }) {
         />
       </Section>
 
-      <Section tone="soft">
+      <Section tone="soft" className="relative isolate">
         <p className="text-lead text-muted">{promise[0]}</p>
-        <h2 data-words className="mt-4 max-w-5xl text-h1">
-          {promise[1]}
-        </h2>
+        <Statement finish="trowelled">
+          <h2 data-words className="mt-4 max-w-5xl text-h1">
+            {promise[1]}
+          </h2>
+        </Statement>
       </Section>
 
       <Section aria-labelledby="supply">

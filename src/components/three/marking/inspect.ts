@@ -3,6 +3,7 @@ import type { Quality } from "@/lib/three-support";
 import { beat, Clock } from "../clock";
 import { Pace, reach, type Budget } from "../pace";
 import { shows, watch } from "../safety";
+import { finishes, type FinishName } from "./finishes";
 import { Floor } from "./floor";
 import { letters } from "./letters";
 
@@ -22,10 +23,10 @@ const [ABOVE, BELOW] = [150, 130];
  * Paints a statement on a concrete floor and takes a lamp down over it as the page scrolls, the way a finished floor is
  * looked over with a light held close to it. Resolves once the floor shows, and returns what takes it all away again.
  */
-export async function inspect(root: HTMLElement, canvas: HTMLCanvasElement, quality: Quality, live: () => void, onLost: () => void) {
+export async function inspect(root: HTMLElement, canvas: HTMLCanvasElement, quality: Quality, finish: FinishName, live: () => void, onLost: () => void) {
   const words = root.querySelector<HTMLElement>("[data-words]")!;
   const band = canvas.offsetParent as HTMLElement;
-  const floor = new Floor(canvas);
+  const floor = new Floor(canvas, finishes[finish]);
   const undo: (() => void)[] = [() => floor.dispose()];
   let gone = false;
   const stop = () => {
@@ -42,7 +43,7 @@ export async function inspect(root: HTMLElement, canvas: HTMLCanvasElement, qual
   const fine = quality === "high" ? "" : "-sm";
   await Promise.all([
     floor.compile(),
-    floor.lay({ surface: `/textures/marking${fine}.avif`, grain: "/textures/marking-grain.avif", resin: "/textures/floor-resin.webp" }),
+    floor.lay({ surface: `/textures/marking${fine}.avif`, grain: "/textures/marking-grain.avif", resin: "/textures/floor-resin.webp", cut: finishes[finish].stones ? `/textures/floor-polished${fine}.webp` : undefined }),
     document.fonts.ready,
   ]);
   if (gone) return stop;

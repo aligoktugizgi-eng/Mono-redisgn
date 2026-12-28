@@ -9,6 +9,8 @@ import { Rows } from "@/components/sections/rows";
 import { Showcase } from "@/components/sections/showcase";
 import { Steps } from "@/components/sections/steps";
 import { SupplyLine } from "@/components/sections/supply-line";
+import type { FinishName } from "@/components/three/marking/finishes";
+import { Statement } from "@/components/three/marking/statement";
 import { DataSheet, Figure } from "@/components/ui/card";
 import { Faq } from "@/components/ui/faq";
 import { PhotoCard } from "@/components/ui/photo-card";
@@ -20,6 +22,17 @@ import { partners, partnerText } from "@/lib/partners";
 import { expertisePhoto, galleries, stepPhotos, testPhotos } from "@/lib/photos";
 import { recorded } from "@/lib/project-search";
 import { expertiseNav, partnerIds, partnerPath, routes, type ExpertiseKey, type Locale } from "@/lib/routes";
+
+/** The floor under the opening statement is finished as the page describes. */
+const finish: Record<ExpertiseKey, FinishName> = {
+  concrete: "trowelled",
+  coating: "poured",
+  xcoat: "sealed",
+  polishing: "polished",
+  levelling: "levelled",
+  testing: "worn",
+  maintenance: "battered",
+};
 
 /** The pages whose closing statement is their own, and the picture it stands on. */
 const statementPhoto: Partial<Record<ExpertiseKey, string>> = {
@@ -56,10 +69,12 @@ export function ExpertiseDetails({ locale, id }: { locale: Locale; id: Expertise
 
   return (
     <>
-      <Section aria-labelledby="about">
-        <h2 id="about" data-words className="max-w-5xl text-h1">
-          {title}
-        </h2>
+      <Section aria-labelledby="about" className="relative isolate">
+        <Statement finish={finish[id]}>
+          <h2 id="about" data-words className="max-w-5xl text-h1">
+            {title}
+          </h2>
+        </Statement>
         <Reveal className="mt-10 grid items-end gap-x-16 gap-y-12 lg:mt-14 lg:grid-cols-[1.2fr_1fr]">
           <p data-reveal className="max-w-2xl text-lead text-soft/85">
             {lead}

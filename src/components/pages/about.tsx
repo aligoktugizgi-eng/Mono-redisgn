@@ -3,6 +3,7 @@ import { Reveal } from "@/components/motion/marks";
 import { PhotoBand } from "@/components/sections/photo-band";
 import { Rows } from "@/components/sections/rows";
 import { Sectors } from "@/components/sections/sectors";
+import { Statement } from "@/components/three/marking/statement";
 import { ButtonLink } from "@/components/ui/button";
 import { Figure } from "@/components/ui/card";
 import { Photo } from "@/components/ui/photo";
@@ -29,12 +30,14 @@ export function AboutPage({ locale }: { locale: Locale }) {
         </Reveal>
       </Section>
 
-      <Section aria-labelledby="approach">
-        <h2 id="approach" data-words className="max-w-5xl text-h1">
-          {approach.title}
-        </h2>
+      <Section aria-labelledby="approach" className="relative isolate">
+        <Statement>
+          <h2 id="approach" data-words className="max-w-5xl text-h1">
+            {approach.title}
+          </h2>
+        </Statement>
         <div className="mt-12 grid gap-x-16 gap-y-12 lg:mt-20 lg:grid-cols-[1fr_1.15fr]">
-          <Reveal className="relative min-h-80 lg:min-h-112">
+          <Reveal className="relative min-h-80 lg:min-h-[min(28rem,62svh)]">
             <div data-reveal="picture" className="absolute inset-0 overflow-hidden rounded-cut">
               <Photo name="card-concrete" sizes="(min-width: 64rem) 40vw, 100vw" />
             </div>

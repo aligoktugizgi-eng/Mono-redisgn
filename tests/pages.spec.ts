@@ -27,7 +27,11 @@ for (const locale of locales) {
           }
         }
         const shown = [...document.images].filter((image) => image.getClientRects().length);
-        for (let i = 0; i < 60 && shown.some((image) => !image.complete); i += 1) await wait(80);
+        // On a busy computer the scrolling above can pass a picture before the browser has noticed it.
+        for (const image of shown.filter(({ naturalWidth }) => !naturalWidth)) {
+          image.scrollIntoView({ block: "center" });
+          for (let i = 0; i < 60 && !image.naturalWidth; i += 1) await wait(80);
+        }
         const over = document.documentElement.scrollWidth - innerWidth;
         return [
           over > 0 && `${over} px wider than the window`,

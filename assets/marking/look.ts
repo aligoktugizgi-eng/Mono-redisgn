@@ -1,3 +1,4 @@
+import { finishes, type FinishName } from "@/components/three/marking/finishes";
 import { Floor } from "@/components/three/marking/floor";
 
 /** Look at the floor alone, with a statement drawn straight onto a canvas. */
@@ -6,11 +7,14 @@ document.fonts.add(await font.load());
 const [width, height] = [innerWidth, innerHeight];
 const canvas = document.body.appendChild(document.createElement("canvas"));
 Object.assign(canvas.style, { width: "100%", height: "100%", display: "block" });
-const floor = new Floor(canvas);
-// ?CORE=0.1&HAZE=0.3 tries other values.
-for (const [name, value] of new URLSearchParams(location.search))
+const query = new URLSearchParams(location.search);
+// ?finish=polished&rough=0.03 tries a finish, ?HAZE=0.3 another value in the shader.
+const finish = { ...finishes[(query.get("finish") ?? "worn") as FinishName] };
+for (const name of Object.keys(finish) as (keyof typeof finish)[]) if (query.has(name)) finish[name] = Number(query.get(name));
+const floor = new Floor(canvas, finish);
+for (const [name, value] of query)
   floor.material.fragmentShader = floor.material.fragmentShader.replace(new RegExp(`const float ${name} = [^;]+;`), `const float ${name} = ${value};`);
-await Promise.all([floor.compile(), floor.lay({ surface: "/textures/marking.avif", grain: "/textures/marking-grain.avif", resin: "/textures/floor-resin.webp" })]);
+await Promise.all([floor.compile(), floor.lay({ surface: "/textures/marking.avif", grain: "/textures/marking-grain.avif", resin: "/textures/floor-resin.webp", cut: finish.stones ? "/textures/floor-polished.webp" : undefined })]);
 const words = document.createElement("canvas");
 const box = { left: 0, top: 0, width, height };
 [words.width, words.height] = [width * devicePixelRatio, height * devicePixelRatio];

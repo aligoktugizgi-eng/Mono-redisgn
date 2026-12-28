@@ -85,8 +85,9 @@
   /* Layout rhythm */
   /* Pictures reach the edges of a phone held sideways. Text keeps clear of its camera. */
   --spacing-gutter: max(clamp(1.25rem, 0.6rem + 2.9vw, 3.5rem), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
-  --spacing-section: clamp(4.5rem, 3rem + 6.6vw, 9rem);
-  --spacing-section-tight: clamp(3rem, 2.3rem + 3.1vw, 5rem);
+  /* In a low window less, so that two sections in a row never leave it empty. */
+  --spacing-section: clamp(4.5rem, min(3rem + 6.6vw, 14svh), 9rem);
+  --spacing-section-tight: clamp(3rem, min(2.3rem + 3.1vw, 9svh), 5rem);
   --spacing-header: 4.5rem;
   /* From the edge of the window to the text, for bands without a container. */
   --spacing-edge: max(var(--spacing-gutter), calc((100% - var(--container-page)) / 2 + var(--spacing-gutter)));

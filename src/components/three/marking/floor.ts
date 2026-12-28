@@ -5,6 +5,7 @@ import {
   CanvasTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
+  MirroredRepeatWrapping,
   Mesh,
   NoColorSpace,
   RedFormat,
@@ -13,11 +14,13 @@ import {
   ShaderMaterial,
   Texture,
   Vector2,
+  Vector3,
   Vector4,
   WebGLRenderer,
 } from "three";
 import { trowel } from "../floor/materials";
 import { hand, unpack } from "../settle";
+import type { Finish } from "./finishes";
 
 const vertexShader = /* glsl */ `
   uniform vec2 uSize;
@@ -56,6 +59,11 @@ const fragmentShader = /* glsl */ `
   uniform vec2 uEdge;
   /** 1 while the lamp is on. */
   uniform float uOn;
+  /** Cut face of concrete, with its stones. */
+  uniform sampler2D uCut;
+  /** As in finishes.ts: rough, gloss, relief, arcs. Then waves, stones, uneven. */
+  uniform vec4 uFinish;
+  uniform vec3 uMake;
   varying vec2 vAt;
 
   const float LEAN = 0.6;
@@ -65,16 +73,25 @@ const fragmentShader = /* glsl */ `
   const float TILE = 1.5;
   const float GRAIN = 0.1875;
   const float STONE = 0.012;
-  const float CORE = 0.05;
   const float HAZE = 0.21;
   const float WAVES = 0.02;
-  const float SCRATCH = 1.0;
   const float FINE = 0.30;
   const float TROWEL = 0.045;
   const float CORE_ON = 0.05;
   const float CORE_FREE = 0.62;
   const float HAZE_ON = 0.035;
   const float HAZE_FREE = 0.13;
+  /** Metres across the picture of the cut face, and how bright its stones are. */
+  const vec2 CUT = vec2( 1.4, 0.9956 );
+  const float STONES = 0.10;
+  const float UNEVEN = 0.26;
+  /** The lamps under the roof: height, half width and distance from each other in metres, how far beside the words the first one shows, and how bright. */
+  const float ROOF = 1.5;
+  const float ROOF_WIDE = 0.045;
+  const float ROOF_STEP = 0.55;
+  const float ROOF_AT = 0.13;
+  const float ROOF_ROUGH = 0.85;
+  const float ROOF_ON = 0.15;
 
   ${trowel}
 
@@ -82,10 +99,10 @@ const fragmentShader = /* glsl */ `
   float noise( vec2 at ) { return fract( 52.9829189 * fract( dot( at, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 
   /** Reflection of a long lamp, 1 where it is brightest. What tips the surface along the lamp makes no difference, there is more lamp. */
-  float streak( float leans, float away, float a ) {
+  float streak( float leans, float away, float a, float high, float wide ) {
     // Towards the nearest part of the lamp's width.
-    away = sign( away ) * max( abs( away ) - WIDE, 0.0 );
-    vec2 between = normalize( normalize( vec2( away, HIGH ) ) + vec2( 0.0, 1.0 ) );
+    away = sign( away ) * max( abs( away ) - wide, 0.0 );
+    vec2 between = normalize( normalize( vec2( away, high ) ) + vec2( 0.0, 1.0 ) );
     float cosine = dot( normalize( vec2( leans, 1.0 ) ), between );
     float a2 = a * a;
     float d = cosine * cosine * ( a2 - 1.0 ) + 1.0;
@@ -96,9 +113,9 @@ const fragmentShader = /* glsl */ `
     vec2 floorAt = vAt / uMetre;
     vec3 surface = texture2D( uSurface, floorAt / TILE + vec2( 0.13, 0.37 ) ).rgb;
     vec3 grain = texture2D( uGrain, floorAt / GRAIN ).rgb;
-    vec2 scratches = ( surface.rb - 0.5 ) * LEAN * vec2( 1.0, -1.0 );
-    vec2 fine = ( grain.rb - 0.5 ) * LEAN * vec2( 1.0, -1.0 );
-    float wear = ( surface.g - 0.4 ) * 2.0;
+    vec2 scratches = ( surface.rb - 0.5 ) * LEAN * uFinish.z * vec2( 1.0, -1.0 );
+    vec2 fine = ( grain.rb - 0.5 ) * LEAN * uFinish.z * vec2( 1.0, -1.0 );
+    float wear = ( surface.g - 0.4 ) * 2.0 * uFinish.z;
     vec3 waves = texture2D( uResin, floorAt * 0.9 + 0.17 ).rgb - 0.5;
     vec3 marks = mix( trowelled( floorAt, vec2( 0.8, 0.6 ), 0.13 ), trowelled( floorAt, vec2( -0.5, 0.866 ), 0.41 ), smoothstep( -0.08, 0.08, waves.b ) );
 
@@ -124,15 +141,27 @@ const fragmentShader = /* glsl */ `
 
     float stone = STONE * ( 1.0 - wear * 0.9 );
     float white = 0.82 * ( 1.0 - wear * 0.10 );
-    float body = mix( stone, white, paint );
+    vec3 cut = texture2D( uCut, floorAt / CUT ).rgb;
+    vec3 body = mix( mix( vec3( stone ), cut * cut * STONES, uMake.y ), vec3( white ), paint );
     float light = hall + lamp * near * slant * 1.4;
 
-    vec2 slow = waves.rg * WAVES + marks.xy * TROWEL;
-    float core = streak( slow.y + scratches.y * SCRATCH * 0.4, away, CORE * ( 1.0 + wear * 0.8 + marks.z * 0.5 ) ) * ( 1.0 - clamp( wear, 0.0, 1.0 ) * 0.7 );
-    float haze = streak( slow.y + scratches.y * SCRATCH + fine.y * FINE, away, HAZE ) * ( 1.0 + wear * 0.8 + marks.z * 0.7 ) * near;
+    vec2 slow = waves.rg * WAVES * uMake.x + marks.xy * TROWEL * uFinish.w;
+    // Hills and hollows as long as a stride, gone where the floor has been levelled.
+    vec2 hills = texture2D( uResin, floorAt * 0.8 + 0.61 ).rg - 0.5;
+    slow += hills * UNEVEN * uMake.z * ( 1.0 - smoothstep( uBox.y + uBox.w * 0.15, uBox.y + uBox.w * 0.8, vAt.y ) );
+    float dull = marks.z * min( uFinish.w, 1.0 );
+    float core = uFinish.y * streak( slow.y + scratches.y * 0.4, away, uFinish.x * ( 1.0 + wear * 0.8 + dull * 0.5 ), HIGH, WIDE ) * ( 1.0 - clamp( wear, 0.0, 1.0 ) * 0.7 );
+    float haze = streak( slow.y + scratches.y + fine.y * FINE, away, HAZE, HIGH, WIDE ) * ( 1.0 + wear * 0.8 + dull * 0.7 ) * near * mix( 0.45, 1.0, min( uFinish.z, 1.0 ) );
     float shine = ( core * mix( CORE_ON, CORE_FREE, free ) + haze * mix( HAZE_ON, HAZE_FREE, free ) ) * uOn;
-    float matt = streak( normal.y, away, 0.42 ) * near * 0.05 * uOn;
-    vec3 c = body * light * vec3( 1.0, 0.995, 0.985 ) + mix( shine, matt, paint ) * vec3( 0.97, 0.985, 1.0 );
+    // A row of lamps under the roof, slanting across the free part of the floor. From so high up it shows every arc and scratch.
+    vec2 past = ( vAt - vec2( uSide > 0.0 ? uFree : uSize.x - uFree, uSize.y * 0.5 ) ) / uMetre;
+    vec2 aslant = vec2( 0.88 * uSide, 0.475 );
+    float off = mod( dot( past, aslant ) - ROOF_AT + ROOF_STEP * 0.5, ROOF_STEP ) - ROOF_STEP * 0.5;
+    float tips = dot( slow * 1.4 + scratches * 0.5 + fine * 0.12, aslant );
+    float roof = streak( tips, off, uFinish.x * ROOF_ROUGH * ( 1.0 + wear * 0.5 + dull * 0.4 ), ROOF, ROOF_WIDE );
+    roof *= uFinish.y * ROOF_ON * free * behind;
+    float matt = streak( normal.y, away, 0.42, HIGH, WIDE ) * near * 0.05 * uOn;
+    vec3 c = body * light * vec3( 1.0, 0.995, 0.985 ) + mix( shine + roof, matt, paint ) * vec3( 0.97, 0.985, 1.0 );
 
     // Rolls off softly towards white.
     c = mix( c, 0.7 + 0.3 * ( 1.0 - exp( -( c - 0.7 ) / 0.3 ) ), step( 0.7, c ) );
@@ -165,11 +194,16 @@ export class Floor {
     uPage: { value: 0.00152 },
     uEdge: { value: new Vector2(200, 200) },
     uOn: { value: 1 },
+    uCut: { value: null as Texture | null },
+    uFinish: { value: new Vector4() },
+    uMake: { value: new Vector3() },
   };
   readonly material = new ShaderMaterial({ vertexShader, fragmentShader, uniforms: this.uniforms, depthTest: false, depthWrite: false });
   private gone = false;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, finish: Finish) {
+    this.uniforms.uFinish.value.set(finish.rough, finish.gloss, finish.relief, finish.arcs);
+    this.uniforms.uMake.value.set(finish.waves, finish.stones, finish.uneven);
     this.gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
     this.gl.autoClear = false;
     const triangle = new Mesh(this.quad, this.material);
@@ -183,21 +217,22 @@ export class Floor {
     return this.gl.compileAsync(this.scene, this.camera);
   }
 
-  /** Fetches the surface and hands it to the graphics card. */
-  async lay(files: { surface: string; grain: string; resin: string }) {
-    const { uSurface, uGrain, uResin } = this.uniforms;
-    const textures = await Promise.all([files.surface, files.grain, files.resin].map((file) => unpack(file)));
+  /** Fetches the surface and hands it to the graphics card. `cut` is only needed where stones show. */
+  async lay(files: { surface: string; grain: string; resin: string; cut?: string }) {
+    const { uSurface, uGrain, uResin, uCut } = this.uniforms;
+    const textures = await Promise.all([files.surface, files.grain, files.resin, files.cut].map((file) => file && unpack(file)));
     if (this.gone) return;
-    for (const texture of textures) {
+    for (const [uniform, texture] of [uSurface, uGrain, uResin, uCut].map((uniform, i) => [uniform, textures[i]] as const)) {
+      if (!texture) continue;
       texture.colorSpace = NoColorSpace;
-      texture.wrapS = texture.wrapT = RepeatWrapping;
+      texture.wrapS = texture.wrapT = uniform === uCut ? MirroredRepeatWrapping : RepeatWrapping;
       texture.minFilter = LinearMipmapLinearFilter;
       texture.magFilter = LinearFilter;
       texture.anisotropy = 1;
       texture.needsUpdate = true;
       await hand(this.gl, texture, this.wanted);
+      uniform.value = texture;
     }
-    [uSurface.value, uGrain.value, uResin.value] = textures as [Texture, Texture, Texture];
   }
 
   /** Paints words on the floor: white on black, for this part of it. */

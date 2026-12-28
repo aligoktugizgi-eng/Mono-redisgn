@@ -3,6 +3,7 @@ import { Reveal } from "@/components/motion/marks";
 import { Drawing } from "@/components/sections/drawing";
 import { Showcase } from "@/components/sections/showcase";
 import { Steps } from "@/components/sections/steps";
+import { Statement } from "@/components/three/marking/statement";
 import { ButtonLink } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
 import { PhotoCard } from "@/components/ui/photo-card";
@@ -59,10 +60,12 @@ export function MonoDizaynPage({ locale }: { locale: Locale }) {
         <Steps items={process.steps} photos={["instruments", "moisture-meter", "xcoat-half", "laser-screed", "straightedge"]} />
       </Section>
 
-      <Section aria-labelledby="analysis" tone="soft">
-        <h2 id="analysis" data-words className="max-w-5xl text-h1">
-          {analysis.title}
-        </h2>
+      <Section aria-labelledby="analysis" tone="soft" className="relative isolate">
+        <Statement finish="levelled">
+          <h2 id="analysis" data-words className="max-w-5xl text-h1">
+            {analysis.title}
+          </h2>
+        </Statement>
         <div className="mt-12 grid gap-x-16 gap-y-12 lg:mt-20 lg:grid-cols-[1.15fr_1fr]">
           <div>
             <Reveal>
@@ -124,7 +127,7 @@ export function MonoDizaynPage({ locale }: { locale: Locale }) {
           <ul className="slab joints rounded-cut md:grid-cols-3">
             {next.items.map(([key, text]) => (
               <li key={key} data-reveal="picture" className="grid">
-                <PhotoCard href={routes[key][locale]} photo={expertisePhoto[key]} title={names[key]} sizes="(min-width: 48rem) max(45vw, 50rem), 150vw" className="lg:min-h-112">
+                <PhotoCard href={routes[key][locale]} photo={expertisePhoto[key]} title={names[key]} sizes="(min-width: 48rem) max(45vw, 50rem), 150vw" className="lg:min-h-[min(28rem,62svh)]">
                   {text}
                 </PhotoCard>
               </li>

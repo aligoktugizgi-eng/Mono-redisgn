@@ -67,7 +67,7 @@ export function ExpertisePage({ locale }: { locale: Locale }) {
           <ul className="slab joints rounded-cut md:grid-cols-3">
             {services.map((key) => (
               <li key={key} data-reveal="picture" className="grid">
-                <PhotoCard href={routes[key][locale]} photo={expertisePhoto[key]} title={text.routes[key]} sizes="(min-width: 48rem) max(45vw, 57rem), 150vw" className="lg:min-h-128">
+                <PhotoCard href={routes[key][locale]} photo={expertisePhoto[key]} title={text.routes[key]} sizes="(min-width: 48rem) max(45vw, 57rem), 150vw" className="lg:min-h-[min(32rem,70svh)]">
                   {text.expertise[key]}
                 </PhotoCard>
               </li>
