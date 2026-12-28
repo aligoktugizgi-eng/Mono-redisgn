@@ -3,6 +3,8 @@
 
 /* Laptop windows: wide, but too short for roomy panels. */
 @custom-variant laptop (@media (min-width: 64rem) and (max-height: 56rem));
+/* A phone whose reader has set much larger text. */
+@custom-variant large-text (@media (max-width: 15rem));
 
 /*
  * What text is set in until Archivo arrives, as wide as Archivo is, so no line breaks anew when it does. Headings are set wider and
@@ -63,13 +65,13 @@
   --font-sans: var(--font-archivo), "Stand-in", var(--font-plex-arabic, system-ui), system-ui, sans-serif;
 
   /* Fluid type: 360px to 1440px viewports */
-  --text-display: clamp(2.625rem, 1.75rem + 3.9vw, 5.25rem);
+  --text-display: min(clamp(2.625rem, 1.75rem + 3.9vw, 5.25rem), 14vw);
   --text-display--line-height: 1.02;
   --text-display--letter-spacing: -0.025em;
-  --text-h1: clamp(2.25rem, 1.67rem + 2.6vw, 4rem);
+  --text-h1: min(clamp(2.25rem, 1.67rem + 2.6vw, 4rem), 12vw);
   --text-h1--line-height: 1.05;
   --text-h1--letter-spacing: -0.022em;
-  --text-h2: clamp(1.75rem, 1.42rem + 1.5vw, 2.75rem);
+  --text-h2: min(clamp(1.75rem, 1.42rem + 1.5vw, 2.75rem), 10vw);
   --text-h2--line-height: 1.12;
   --text-h2--letter-spacing: -0.018em;
   --text-h3: clamp(1.25rem, 1.17rem + 0.37vw, 1.5rem);
@@ -84,7 +86,7 @@
 
   /* Layout rhythm */
   /* Pictures reach the edges of a phone held sideways. Text keeps clear of its camera. */
-  --spacing-gutter: max(clamp(1.25rem, 0.6rem + 2.9vw, 3.5rem), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --spacing-gutter: max(min(clamp(1.25rem, 0.6rem + 2.9vw, 3.5rem), 6.25vw), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   /* In a low window less, so that two sections in a row never leave it empty. */
   --spacing-section: clamp(4.5rem, min(3rem + 6.6vw, 14svh), 9rem);
   --spacing-section-tight: clamp(3rem, min(2.3rem + 3.1vw, 9svh), 5rem);
@@ -154,6 +156,15 @@
     line-height: var(--text-body--line-height);
     -webkit-font-smoothing: antialiased;
     overflow-x: clip;
+    overflow-wrap: break-word;
+  }
+
+  /*
+   * A word too long for its column breaks, instead of making the column, and with it the page, wider than the screen.
+   * Beside others in a row a grid keeps its natural width, or it could be squeezed to nothing.
+   */
+  :where(.grid, .slab):where(:not([class*="flex"] > *)) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   h1,

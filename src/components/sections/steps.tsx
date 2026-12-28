@@ -42,7 +42,7 @@ export function Steps({ items, photos }: StepsProps) {
             <span aria-hidden="true" className="pt-1 text-small text-muted tabular-nums lg:pt-2">
               {i + 1}
             </span>
-            <div>
+            <div className="min-w-0">
               {/* The step in the picture stands out by being brighter. The others stay readable. */}
               <h3 className={clsx("text-h3 transition-colors duration-500 lg:text-h2", i !== active && "lg:text-muted/80")}>{title}</h3>
               <p className={clsx("mt-3 text-muted transition-colors duration-500 lg:text-lead", i === active ? "lg:text-soft/85" : "lg:text-muted/80")}>

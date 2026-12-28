@@ -16,7 +16,7 @@ export function PartnerLogo({ id, name, className }: { id: PartnerId; name: stri
       alt={name}
       sizes="12rem"
       style={{ width: `calc(var(--logo, 8.5rem) * ${scale.toFixed(3)})` }}
-      className={clsx("h-auto max-w-none", className)}
+      className={clsx("h-auto max-w-full", className)}
     />
   );
 }

@@ -29,6 +29,7 @@ Last update: 28 December 2026, 15:20 (UK)
 - [x] All pictures are sent as AVIF, which keeps more detail in less data
 - [x] On a 4K television the opening hall keeps the full sharpness of the screen. No photo is blurred by the page any more
 - [x] Sections stand closer together in low windows, so there are no empty screens in between
+- [x] Phones whose reader has set the text to double size: no page runs over the side any more
 - [x] Every control answers when it is pressed. Quartz grains fall and settle with real physics
 - [ ] A short film of the floor, 26 seconds. Begun, set aside for the website
 

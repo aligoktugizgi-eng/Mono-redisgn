@@ -58,8 +58,9 @@ export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
       </section>
 
       <Container className="pt-section-tight pb-8">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-[1.5fr_1fr_0.9fr_1.3fr] lg:gap-x-12">
-          <div className="col-span-2 lg:col-span-1">
+        {/* On phones the columns fold into one when the reader has set larger text. */}
+        <div className="grid gap-x-6 gap-y-10 max-sm:grid-cols-[repeat(auto-fit,minmax(min(7.75rem,100%),1fr))] sm:max-lg:grid-cols-2 lg:grid-cols-[1.5fr_1fr_0.9fr_1.3fr] lg:gap-x-12">
+          <div className="col-span-full lg:col-span-1">
             <Logo />
             <p className="mt-5 max-w-sm text-muted">{text.footer.about}</p>
           </div>
@@ -90,7 +91,7 @@ export function Footer({ locale, text }: { locale: Locale; text: Dictionary }) {
             </ul>
           </Column>
 
-          <div className="col-span-2 sm:col-span-1">
+          <div className="max-sm:col-span-full">
             <Column title={text.routes.contact}>
               <a href={site.phone.href} dir="ltr" className="flex min-h-11 w-fit items-center text-h3 font-medium link-line decoration-transparent">
                 {site.phone.label}
