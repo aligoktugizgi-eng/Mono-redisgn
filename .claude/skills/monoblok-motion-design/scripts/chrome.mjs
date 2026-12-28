@@ -1,4 +1,4 @@
-// What speed.mjs and why.mjs share: this computer's own Chrome or Edge with its graphics card, driven without extra packages.
+// What speed.mjs, why.mjs and walk.mjs share: this computer's own Chrome or Edge with its graphics card, driven without extra packages.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -113,4 +113,35 @@ export async function start({ free = false } = {}) {
     await close();
     throw problem;
   }
+}
+
+/**
+ * Records what every part of the browser does while `act` runs. Resolves with all spans of time, each with its thread, and
+ * with the names of the threads. Times are in microseconds.
+ */
+export async function trace({ send, on }, act) {
+  const events = [];
+  on("Tracing.dataCollected", ({ value }) => value.forEach((event) => events.push(event)));
+  const done = new Promise((ready) => on("Tracing.tracingComplete", ready));
+  const kinds = ["toplevel", "devtools.timeline", "blink.user_timing", "gpu", "gpu.angle"];
+  await send("Tracing.start", { transferMode: "ReportEvents", traceConfig: { recordMode: "recordAsMuchAsPossible", includedCategories: kinds } }, true);
+  const result = await act();
+  await send("Tracing.end", {}, true);
+  await done;
+
+  const names = new Map();
+  for (const { ph, name, pid, tid, args } of events) if (ph === "M" && /_name$/.test(name)) names.set(name === "process_name" ? `${pid}` : `${pid}/${tid}`, args.name);
+  // Begin and end come as two events. Put them together.
+  const open = new Map();
+  const spans = [];
+  for (const event of events.filter(({ ph }) => "XBE".includes(ph)).sort((a, b) => a.ts - b.ts)) {
+    const thread = `${event.pid}/${event.tid}`;
+    if (event.ph === "X") spans.push({ ...event, thread });
+    else if (event.ph === "B") open.set(thread, [...(open.get(thread) ?? []), { ...event, thread }]);
+    else {
+      const begun = open.get(thread)?.pop();
+      if (begun) spans.push({ ...begun, dur: event.ts - begun.ts });
+    }
+  }
+  return { result, events, spans, names };
 }

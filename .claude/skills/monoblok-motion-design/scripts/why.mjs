@@ -5,7 +5,7 @@
 //   node why.mjs --serve --at "#areas" --steps 45     scrolling through a section
 //
 //   --page /en/  --at selector  --steps 14: turns of the wheel  --by 90: pixels each  --over 25: only what took longer, in ms
-import { option, start, wait } from "./chrome.mjs";
+import { option, start, trace, wait } from "./chrome.mjs";
 
 const over = Number(option("over", "25"));
 const { height, send, on, run, wheel, place, go, visit, close } = await start();
@@ -16,37 +16,19 @@ try {
   const at = option("at", "");
   if (at) await go((await place(at)).top - height * 0.3);
 
-  const events = [];
-  on("Tracing.dataCollected", ({ value }) => value.forEach((event) => events.push(event)));
-  const done = new Promise((ready) => on("Tracing.tracingComplete", ready));
-  const kinds = ["toplevel", "devtools.timeline", "gpu", "gpu.angle"];
-  await send("Tracing.start", { transferMode: "ReportEvents", traceConfig: { recordMode: "recordAsMuchAsPossible", includedCategories: kinds } }, true);
-  await send("Profiler.enable");
-  await send("Profiler.setSamplingInterval", { interval: 500 });
-  await send("Profiler.start");
-  await run(`window.__t = [performance.now()]; window.__on = true; (function f() { __t.push(performance.now()); if (__on) requestAnimationFrame(f); })()`);
-  await wheel(Number(option("steps", "14")), Number(option("by", "90")));
-  await wait(1200);
-  const gaps = await run(`(() => { window.__on = false; return __t.slice(1).map((t, i) => [Math.round(t - __t[0]), t - __t[i]]).sort((a, b) => b[1] - a[1]).slice(0, 8); })()`);
-  const { profile } = await send("Profiler.stop");
-  await send("Tracing.end", {}, true);
-  await done;
+  const { result, spans, names } = await trace({ send, on }, async () => {
+    await send("Profiler.enable");
+    await send("Profiler.setSamplingInterval", { interval: 500 });
+    await send("Profiler.start");
+    await run(`window.__t = [performance.now()]; window.__on = true; (function f() { __t.push(performance.now()); if (__on) requestAnimationFrame(f); })()`);
+    await wheel(Number(option("steps", "14")), Number(option("by", "90")));
+    await wait(1200);
+    const gaps = await run(`(() => { window.__on = false; return __t.slice(1).map((t, i) => [Math.round(t - __t[0]), t - __t[i]]).sort((a, b) => b[1] - a[1]).slice(0, 8); })()`);
+    return { gaps, ...(await send("Profiler.stop")) };
+  });
+  const { gaps, profile } = result;
   console.log("Longest waits for a picture:", gaps.map(([when, gap]) => `${gap.toFixed(0)} ms at ${when}`).join(", "));
 
-  const names = new Map();
-  for (const { ph, name, pid, tid, args } of events) if (ph === "M" && /_name$/.test(name)) names.set(name === "process_name" ? `${pid}` : `${pid}/${tid}`, args.name);
-  // Begin and end come as two events. Put them together.
-  const open = new Map();
-  const spans = [];
-  for (const event of events.filter(({ ph }) => "XBE".includes(ph)).sort((a, b) => a.ts - b.ts)) {
-    const thread = `${event.pid}/${event.tid}`;
-    if (event.ph === "X") spans.push({ ...event, thread });
-    else if (event.ph === "B") open.set(thread, [...(open.get(thread) ?? []), { ...event, thread }]);
-    else {
-      const begun = open.get(thread)?.pop();
-      if (begun) spans.push({ ...begun, dur: event.ts - begun.ts });
-    }
-  }
   const { startTime, nodes, samples, timeDeltas } = profile;
   const ms = (time) => `${(time / 1000).toFixed(0)} ms`;
   const when = (ts) => `at ${Math.round((ts - startTime) / 1000)}`;
