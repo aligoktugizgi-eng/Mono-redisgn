@@ -9,6 +9,8 @@ interface Device {
   work: number;
   /** Whether the browser passes on how long the card works. */
   tells?: boolean;
+  /** How many times as long the card takes while it has little to do. */
+  nap?: number;
   /** The most, the least and the screen's own pixels, compared with the start. */
   limits?: [most: number, least?: number, full?: number];
   /** Seconds the page needs for something else at this moment. */
@@ -16,17 +18,21 @@ interface Device {
 }
 
 /** Draws for a while and returns where the sharpness went. */
-function draw({ screen, work, tells = false, limits = [1.5, 0.6, 1], page = () => 0 }: Device, seconds = 60) {
+function draw({ screen, work, tells = false, nap = 1, limits = [1.5, 0.6, 1], page = () => 0 }: Device, seconds = 60) {
   const pace = new Pace(...limits);
   const steps: { at: number; share: number }[] = [];
   let lost = false;
   let late = 0;
+  let awake = 0;
+  const beat = Math.max(1 / 60, 1 / screen);
   for (let now = 0, i = 0; now < seconds && !lost; i += 1) {
-    const card = work * pace.share ** 2;
+    const card = work * pace.share ** 2 * (nap + (1 - nap) * awake);
     const time = Math.max(1, Math.ceil(Math.max(card, page(now)) * screen - 1e-6)) / screen;
     now += time;
-    if (time > 1 / 50) late += time;
-    const change = pace.note(time, tells && i % 3 === 0 ? card : undefined);
+    if (time > beat * 1.2) late += time;
+    // Busy for half of the time, it wakes up within half a second. Without much to do, it dozes off again.
+    awake = Math.min(1, Math.max(0, awake + (card / time > 0.5 ? time * 2 : card / time < 0.1 ? -time / 2 : 0)));
+    const change = pace.note(time, tells && i % 3 === 0 ? card : undefined, beat);
     if (change === "changed") steps.push({ at: now, share: pace.share });
     lost = change === "lost";
   }
@@ -60,6 +66,33 @@ test.describe("sharpness of the live 3D", () => {
       expect(lost).toBe(false);
       expect(share).toBeGreaterThanOrEqual(1);
     }
+  });
+
+  test("a screen with 30 pictures a second leaves twice the time for each", () => {
+    for (const tells of [true, false]) {
+      const { share, steps, late } = draw({ screen: 30, work: 0.021, tells, limits: [1.5, 0.6, 1.5] });
+      expect(share).toBeGreaterThanOrEqual(1);
+      expect(Math.min(1, ...steps.map((step) => step.share))).toBe(1);
+      expect(late).toBeLessThan(4);
+    }
+  });
+
+  test("a card that was half asleep gets its pixels back", () => {
+    for (const screen of [30, 60, 144]) {
+      const { share, last, steps } = draw({ screen, work: 0.0025, nap: 12, tells: true, limits: [1.7, 0.6, 1.7] });
+      expect(share).toBeGreaterThan(1.6);
+      expect(last).toBeLessThan(6);
+      expect(steps.length).toBeLessThan(6);
+    }
+  });
+
+  test("before it is shown, a scene goes straight to its sharpest", () => {
+    const pace = new Pace(1.7, 0.6, 1.7);
+    expect(pace.rehearse(0.003, 1 / 60)).toBe("changed");
+    expect(pace.share).toBeCloseTo(1.7);
+    expect(pace.rehearse(0.003 * 1.7 ** 2, 1 / 60)).toBe("same");
+    // One slow answer may come from a card that is still loading, so nothing is taken away yet.
+    expect(new Pace(1.7).rehearse(0.05, 1 / 60)).toBe("same");
   });
 
   test("a slow card gets as many pixels as it can draw in time", () => {

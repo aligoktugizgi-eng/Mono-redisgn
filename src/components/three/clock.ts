@@ -1,5 +1,33 @@
 import type { WebGLRenderer } from "three";
 
+/** Seconds from one frame to the next while nothing holds the page up, and the frames it was last found in. */
+let shortest = Infinity;
+let listening = false;
+
+/** Finds out how often this screen takes a new picture. That shows as soon as the page is calm for a moment. */
+function listen() {
+  if (listening || shortest < 1 / 58) return;
+  listening = true;
+  let times: number[] = [];
+  const next = (time: number) => {
+    times.push(time);
+    if (times.length > 10) {
+      const waits = times.slice(1).map((one, i) => one - times[i]!);
+      shortest = Math.min(shortest, waits.sort((a, b) => a - b)[5]! / 1000);
+      times = [];
+    }
+    if (shortest < 1 / 58) listening = false;
+    else requestAnimationFrame(next);
+  };
+  requestAnimationFrame(next);
+}
+
+/**
+ * Seconds for which the screen shows each picture. A television on a computer often takes only 30 of them a second, and then a
+ * scene has twice the time. Never less than a sixtieth: more pictures than that are welcome, but nothing is given up for them.
+ */
+export const beat = () => (shortest < 1 ? Math.max(1 / 60, shortest) : 1 / 60);
+
 /** From EXT_disjoint_timer_query_webgl2, which the types of the browser leave out. */
 interface Timer {
   readonly TIME_ELAPSED_EXT: number;
@@ -23,6 +51,7 @@ export class Clock {
     this.context = gl.getContext() as WebGL2RenderingContext;
     this.timer = this.context.getExtension("EXT_disjoint_timer_query_webgl2") as Timer | null;
     this.tells = Boolean(this.timer);
+    listen();
   }
 
   /** Draws, and has the card take its time if it is free to. */

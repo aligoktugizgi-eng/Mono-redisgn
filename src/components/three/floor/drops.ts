@@ -196,7 +196,7 @@ const water = (uniforms: Record<string, { value: unknown }>, mirrored: boolean) 
   });
 
 /** A bead of radius 1 with its foot on the ground. */
-function bead(around: number, down: number) {
+export function bead(around: number, down: number) {
   const points: number[] = [];
   const normals: number[] = [];
   const faces: number[] = [];

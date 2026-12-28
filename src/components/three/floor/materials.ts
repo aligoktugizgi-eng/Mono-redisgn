@@ -32,6 +32,8 @@ export interface Shared {
   uPower: IUniform<number>;
   /** Level of detail in the textures: 0, or less for a picture of many exposures. */
   uFine: IUniform<number>;
+  /** For what a satin edge gathers from many sides: a turn, and a share of the way outwards. Each exposure has its own, so together they leave no steps. */
+  uLook?: IUniform<Vector2>;
   /** Strength of each long light, from left to right. */
   uTubes: IUniform<Vector4>;
   /** The lamp that follows the visitor's hand: its place in the rig, and its strength. */
@@ -472,6 +474,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
 
     #ifdef GLASS
       uniform sampler2D uThrough;
+      uniform vec2 uLook;
       uniform mat4 uEye;
       uniform vec2 uNext;
       ${stretch}
@@ -702,7 +705,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
           vec3 along = vec3( flat_.y, 0.0, -flat_.x );
           vec3 dx = dFdx( vWorld ), dy = dFdy( vWorld );
           for ( int i = 0; i < 12; i ++ ) {
-            float a = float( i ) * 2.39996 + 0.7, b = sqrt( ( float( i ) + 0.5 ) / 12.0 );
+            float a = float( i ) * 2.39996 + uLook.x, b = sqrt( ( float( i ) + uLook.y ) / 12.0 );
             vec2 to = vec2( cos( a ), sin( a ) ) * b;
             vec3 m = normalize( n + along * to.x * 0.36 + vec3( 0.0, to.y * 0.2, 0.0 ) );
             through += min( plate( p + dx * to.y * 0.5 + dy * to.x * 0.5, refract( -v, m, 0.667 ), uLayer.y, uShape.z, apart ), 2.0 ) / 12.0;

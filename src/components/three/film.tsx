@@ -5,8 +5,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { CustomToneMapping, type Texture } from "three";
 import type { Quality } from "@/lib/three-support";
 import { follow } from "./follow";
-import { Clock } from "./clock";
-import { Pace, reach, type Budget } from "./pace";
+import { beat, Clock } from "./clock";
+import { Pace, reach, Rehearsal, type Budget } from "./pace";
 import { shows, watch } from "./safety";
 import { settle } from "./settle";
 
@@ -70,9 +70,10 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
   const [clock] = useState(() => new Clock(gl));
   useEffect(() => () => film.dispose(), [film]);
 
-  const now = useRef({ frames: 0, still: 0 });
+  const now = useRef({ frames: 0, still: 0, hidden: true });
   const { start, most, full } = reach((size.width * size.height * film.weight) / 1e6, settings[quality], clock.tells);
   const [pace] = useState(() => new Pace(most / start, undefined, full));
+  const [rehearsal] = useState(() => new Rehearsal(pace, clock));
   const [share, setShare] = useState(1);
   useLayoutEffect(() => onRatio(Math.min(most, start * share)), [start, most, share, onRatio]);
   // A new size or resolution empties the canvas, so draw again before the browser can show that.
@@ -142,8 +143,8 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
     const seconds = state.frames === 0 ? 0 : Math.min(delta, 1 / 20);
     state.frames += 1;
 
-    if (state.frames > 8) {
-      const change = pace.note(delta, clock.read());
+    if (!state.hidden && state.frames > 8) {
+      const change = pace.note(delta, clock.read(), beat());
       if (change === "changed") setShare(pace.share);
       if (change === "lost") onLost();
     }
@@ -155,8 +156,15 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
     if (!more && film.refine && state.frames > 2) more = film.refine();
     else clock.measure(() => film.draw());
     onAway(film.away);
-    if (state.frames === 2) void shows(gl).then((well) => latest.current[well ? "onReady" : "onLost"]());
-    if (more) invalidate();
+    if (state.hidden && state.frames > 1) {
+      const next = rehearsal.step();
+      if (next === "changed") setShare(pace.share);
+      if (next === "over") {
+        state.hidden = false;
+        void shows(gl).then((well) => latest.current[well ? "onReady" : "onLost"]());
+      }
+    }
+    if (more || state.hidden) invalidate();
   }, 1);
 }
 

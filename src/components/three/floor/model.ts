@@ -16,6 +16,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import type { SystemId } from "@/lib/floor-systems";
+import { FINER } from "../lens";
 import { Drops } from "./drops";
 import { Glass } from "./glass";
 import {
@@ -110,6 +111,8 @@ export interface Floor {
   slab: IUniform<number>;
   /** Water that beads on the sealed surface. */
   drops: Drops;
+  /** Gets everything ready for one exposure of many, counted from 1, or with 0 for the live picture. */
+  exposure: (count: number) => void;
   /** Draws what the clear top coat lets through, ahead of the picture itself. Where it is blended instead, this does nothing. */
   ahead: (gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, width: number, height: number) => void;
   /** Turns the model into another system. The caller decides how the values travel. */
@@ -118,6 +121,9 @@ export interface Floor {
   arrange: (open: number) => void;
   dispose: () => void;
 }
+
+/** Where the first look into a satin edge starts, as an angle. */
+const LOOK = 0.7;
 
 const smooth = (from: number, to: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
@@ -153,6 +159,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     uRig: { value: new Vector2(1, 0) },
     uPower: { value: 1 },
     uFine: { value: 0 },
+    uLook: { value: new Vector2(LOOK, 0.5) },
     uTubes: { value: new Vector4(1, 1, 1, 1) },
     uHand: { value: new Vector4() },
     uWild: { value: 1 },
@@ -362,6 +369,10 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     drops,
     dress,
     arrange,
+    exposure: (count) => {
+      shared.uFine.value = count > 0 ? FINER : 0;
+      shared.uLook!.value.set(LOOK + count * 2.1, (0.5 + count * 0.618034) % 1);
+    },
     ahead: (gl, scene, camera, width, height) => {
       const { uMineral, uDensity } = sealed.uniforms;
       glass?.draw(gl, scene, camera, width, height, parts.topcoat.setup.tall, uMineral.value > 0 || uDensity.value > 0.99);

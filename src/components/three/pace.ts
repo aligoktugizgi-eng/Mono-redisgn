@@ -1,12 +1,16 @@
-/** Seconds per frame that still look smooth on a 60 Hz screen, with a little room for a missed one. */
-const SMOOTH = 1 / 53;
-/** Beyond this, a still picture is the better experience. */
+import { beat, type Clock } from "./clock";
+
+/** How much longer than the screen shows a picture the frames may take and still look smooth, with a little room for a missed one. */
+const SMOOTH = 1.13;
+/** Beyond this many seconds per frame, a still picture is the better experience. */
 const SLOW = 1 / 22;
-/** Seconds the card may work on one picture: to fill the pixels a screen has, and for more of them than that. */
-const WORK = 0.0125;
-const LUXURY = 0.0042;
+/** Share of that time the card may work on a picture: to fill the pixels a screen has, and for more of them than that. */
+const WORK = 0.75;
+const LUXURY = 0.25;
 /** Looks to wait before trying again what was too much. Doubles every time. */
 const PATIENCE = 8;
+/** How often a card may turn out to have been asleep. */
+const NAPS = 3;
 
 /** What a scene may draw. */
 export interface Budget {
@@ -34,6 +38,9 @@ export function reach(million: number, { pixels, ratio }: Budget, tells: boolean
  *
  * Some browsers pass on how long the graphics card works on a picture, see `Clock`. Then the sharpness follows from that.
  *
+ * A card with little to do runs at a fraction of its speed, and one that is loading something has its mind elsewhere. So a
+ * single bad answer counts for nothing, and a card that wakes up gets its pixels back.
+ *
  * Everywhere else it is found by trying. A scene starts with a careful number of pixels. While frames come in time it gets
  * more, step by step. When they do not, it gets half as many, and climbs again to just below what failed. So the sharpness
  * settles instead of swinging. Where fewer pixels change nothing, something else sets the pace, such as a phone that saves
@@ -60,6 +67,9 @@ export class Pace {
   /** Quiet looks at that limit, and how many of them it takes to try beyond it again. */
   private calm = 0;
   private patience = PATIENCE;
+  /** Seconds of work the card should need after a step down, if it was wide awake when it asked for one. */
+  private due?: number;
+  private naps = 0;
 
   /** The most and the least it may be, compared with the start, and where the screen has no more pixels to show. */
   constructor(
@@ -75,8 +85,17 @@ export class Pace {
     if (limit > this.limit) this.limit = this.most = limit;
   }
 
-  /** Takes the seconds since the last frame, and those the card worked on a picture if it has just said so. */
-  note(seconds: number, work?: number): "same" | "changed" | "lost" {
+  /** Before anyone sees the scene: one answer of the card is enough, and it goes straight to the pixels it has time for. */
+  rehearse(work: number, beat: number): "same" | "changed" {
+    const more = this.within(beat, work, beat);
+    return more > this.share * 1.06 ? this.go(more) : "same";
+  }
+
+  /**
+   * Takes the seconds since the last frame, those the card worked on a picture if it has just said so, and how long the
+   * screen shows each one.
+   */
+  note(seconds: number, work?: number, beat = 1 / 60): "same" | "changed" | "lost" {
     const { frames, works } = this;
     if (seconds > 0.25) {
       // The page was away, or the scene has just woken up.
@@ -94,7 +113,7 @@ export class Pace {
     const middle = median(frames);
     const usual = frames.filter((one) => one < middle * 3);
     const time = sum(usual) / usual.length;
-    const change = works.length > 2 ? this.weigh(time, median(works)) : this.judge(time);
+    const change = works.length > 2 ? this.weigh(time, median(works), beat) : this.judge(time, beat);
     frames.length = works.length = 0;
     // What was too much while the page was loading may well be fine by now. More than the screen can show gets one more try.
     const most = this.patience > PATIENCE ? Math.min(this.limit, this.full) : this.limit;
@@ -106,30 +125,43 @@ export class Pace {
     return change;
   }
 
+  /** The most pixels a card has time for that needs `work` for those it draws now. */
+  private within(time: number, work: number, beat: number) {
+    const { share, full, most } = this;
+    const at = (room: number) => share * Math.sqrt((room * 0.85) / work);
+    return Math.min(most, Math.max(Math.min(at(WORK * beat), full), at(luxury(time, beat))));
+  }
+
   /** With the card's own word there is nothing to try out. */
-  private weigh(time: number, work: number) {
-    const { share, full, least } = this;
+  private weigh(time: number, work: number, beat: number) {
+    const { share, full, least, due } = this;
     this.before = undefined;
     // Even with a fast card, a page can be too slow for moving pictures.
     if (time > SLOW && ++this.bad >= 6) return "lost";
-    if (time <= SLOW) this.bad = 0;
-    const luxury = Math.min(LUXURY, time * 0.65);
     const extra = share > full * 1.01;
-    if (extra ? work > luxury * 1.2 : work > WORK * 1.2 && time > SMOOTH) {
-      const less = Math.max(share * Math.sqrt(((extra ? luxury : WORK) * 0.95) / work), extra ? full : least);
+    const goal = extra ? luxury(time, beat) : WORK * beat;
+    if (work > goal * 1.2 && (extra || time > beat * SMOOTH)) {
+      if (!extra && time <= SLOW && ++this.bad < 2) return "same";
+      const less = Math.max(share * Math.sqrt((goal * 0.95) / work), extra ? full : least);
       if (less > share * 0.97) return "same";
       this.most = less;
+      this.due = work * (less / share) ** 2;
       return this.go(less);
     }
-    const within = (room: number) => share * Math.sqrt((room * 0.85) / work);
-    const more = Math.min(this.most, Math.max(Math.min(within(WORK), full), within(luxury)));
-    // A resting card runs slowly and speeds up with the work, so what comes next is seen after each step.
+    if (time <= SLOW) this.bad = 0;
+    if (due && work < due * 0.6 && this.naps < NAPS) {
+      this.naps += 1;
+      this.due = undefined;
+      this.most = this.limit;
+    }
+    const more = this.within(time, work, beat);
+    // A card speeds up with the work, so what comes next is seen after each step.
     return more > share * 1.06 ? this.go(Math.min(more, share * 1.6)) : "same";
   }
 
-  private judge(time: number) {
+  private judge(time: number, beat: number) {
     const { share, before, full, given } = this;
-    const steady = time <= Math.max(SMOOTH, given * 1.2);
+    const steady = time <= Math.max(beat * SMOOTH, given * 1.2);
     if (before && before.share < share && (steady ? share > full && time > before.time * 1.12 : true)) {
       // One step too many.
       this.most = before.share;
@@ -164,6 +196,38 @@ export class Pace {
     this.bad = time !== undefined && share < this.before!.share ? 1 : 0;
     this.skip = 4;
     return "changed" as const;
+  }
+}
+
+/** Fast screens leave less room for extras. */
+const luxury = (time: number, beat: number) => Math.min(LUXURY * beat, time * 0.65);
+
+/**
+ * Draws a scene a few times before anyone sees it, until the card has said how many pixels it has time for. Another size
+ * means new memory for the whole lens, hundreds of megabytes on a large screen, and later it would cost the visitor a frame.
+ */
+export class Rehearsal {
+  private frames = 0;
+  /** The next answer is still about the last size. */
+  private stale = false;
+
+  constructor(
+    private readonly pace: Pace,
+    private readonly clock: Clock,
+  ) {}
+
+  /** Once after each picture. "changed" asks for the next one in another size. */
+  step(): "again" | "changed" | "over" {
+    if (!this.clock.tells || ++this.frames > 45) return "over";
+    const work = this.clock.read();
+    if (!work) return "again";
+    if (this.stale) {
+      this.stale = false;
+      return "again";
+    }
+    if (this.pace.rehearse(work, beat()) === "same") return "over";
+    this.stale = true;
+    return "changed";
   }
 }
 

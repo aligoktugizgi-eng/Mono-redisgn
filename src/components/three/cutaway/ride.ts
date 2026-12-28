@@ -1,6 +1,6 @@
 import { gsap } from "@/lib/gsap";
 import type { Quality } from "@/lib/three-support";
-import { Clock } from "../clock";
+import { beat, Clock } from "../clock";
 import { Pace, reach, type Budget } from "../pace";
 import { halls } from "./halls";
 import { PITCH, SLAB, Storeys } from "./storeys";
@@ -80,7 +80,7 @@ export async function ride(building: HTMLElement, canvas: HTMLCanvasElement, qua
     const next = `${at.toFixed(5)} ${lamps.map(({ light }) => light.toFixed(3)).join()}`;
     const now = performance.now();
     if (next === drawn) return void (last = 0);
-    const change = last ? pace.finds.note((now - last) / 1000, clock.read()) : "same";
+    const change = last ? pace.finds.note((now - last) / 1000, clock.read(), beat()) : "same";
     if (change === "lost") {
       stop();
       return onLost();

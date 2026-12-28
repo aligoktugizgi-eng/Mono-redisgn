@@ -6,9 +6,9 @@ import { Color, CustomToneMapping, MathUtils, Raycaster, Vector2, Vector3, type 
 import type { SystemId } from "@/lib/floor-systems";
 import { gsap, ScrollTrigger, scrollMotionOk, useGSAP } from "@/lib/gsap";
 import type { Quality } from "@/lib/three-support";
-import { Clock } from "../clock";
-import { FINER, Lens } from "../lens";
-import { Pace } from "../pace";
+import { beat, Clock } from "../clock";
+import { Lens } from "../lens";
+import { Pace, Rehearsal } from "../pace";
 import { shows, watch } from "../safety";
 import { settle } from "../settle";
 import { Director } from "./director";
@@ -91,7 +91,8 @@ function Stage(props: StageProps) {
   useEffect(() => {
     if (clock.tells) pace.raise(finest);
   }, [clock, pace, finest]);
-  const now = useRef({ time: 0, frames: 0, flowing: false, stirred: true, air: 0, limit: 0, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
+  const [rehearsal] = useState(() => new Rehearsal(pace, clock));
+  const now = useRef({ time: 0, frames: 0, hidden: true, flowing: false, stirred: true, air: 0, limit: 0, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
   /** Something has changed, so the next picture is a new one. Without this, a frame goes on with the last. */
   const stir = useCallback(() => {
     now.current.stirred = true;
@@ -132,16 +133,17 @@ function Stage(props: StageProps) {
   }, [gl, ahead, lens, dust, director, scene, camera]);
   /** Goes on with the last picture while nothing moves. True for as long as it gets any finer. */
   const refine = useCallback(() => {
-    const { uFine } = floor.shared;
-    uFine.value = FINER;
-    const more = lens.refine(scene, camera, director.optics, now.current.time, ahead);
-    uFine.value = 0;
+    const more = lens.refine(scene, camera, director.optics, now.current.time, (taken) => {
+      floor.exposure(taken + 1);
+      ahead();
+    });
+    floor.exposure(0);
     return more;
   }, [floor, ahead, lens, director, scene, camera]);
   // A new size or resolution empties the canvas, so draw again before the browser can show that.
   useLayoutEffect(() => {
     lens.setSize(Math.round(size.width * viewport.dpr * extra), Math.round(size.height * viewport.dpr * extra));
-    if (now.current.frames < 4) return;
+    if (now.current.hidden) return;
     director.frame(camera, size.width / size.height);
     draw();
     stir();
@@ -264,8 +266,8 @@ function Stage(props: StageProps) {
     state.frames += 1;
     state.time += seconds;
 
-    if (state.flowing && state.frames > 8) {
-      const change = pace.note(delta, clock.read());
+    if (!state.hidden && state.flowing && state.frames > 8) {
+      const change = pace.note(delta, clock.read(), beat());
       if (change === "changed") props.onPace();
       if (change === "lost") props.onLost();
     }
@@ -327,12 +329,15 @@ function Stage(props: StageProps) {
     if (rig.limit !== state.limit) props.onLimit((state.limit = rig.limit));
 
     state.flowing = travelling || sliding || focusing || state.air > 0;
-    const live = state.flowing || state.stirred || state.frames < 4;
+    const live = state.flowing || state.stirred || state.hidden;
     state.stirred = false;
     let more = live;
     if (live) clock.measure(draw);
     else more = refine();
-    if (state.frames === 3) {
+    const next = state.hidden && state.frames > 2 ? rehearsal.step() : "again";
+    if (next === "changed") props.onPace();
+    if (next === "over") {
+      state.hidden = false;
       void shows(gl).then((well) => {
         if (!well) return props.onLost();
         // Already on screen: take over from the still picture exactly as it is. Otherwise wait in the dark.
@@ -342,7 +347,7 @@ function Stage(props: StageProps) {
         stir();
       });
     }
-    if (more) invalidate();
+    if (more || state.hidden) invalidate();
   }, 1);
 
   return <primitive object={floor.root} />;
