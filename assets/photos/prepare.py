@@ -72,7 +72,7 @@ photos = {
     "partners/permaban": (P + "permaban-panel.webp", 0.3, 0.55, (0.7, 0.6, 0.7)),
     "partners/rocland": (P + "rocland-panel.webp", 0.26, 0.55, (0.5, 0.55, 0.75)),
     "partners/perk": (P + "perk-panel.webp", 0.2, 0.55, (0.5, 0.6, 0.8)),
-    "partners/rinol-drt-polish": (P + "rinol-drt-polish-panel.webp", 0.4, 0.5, (0.5, 0.45, 0.6)),
+    "partners/rinol-drt-polish": (P + "rinol-drt-polish-panel.webp", 0.4, 0.2, (0.5, 0.3, 0.6)),
     "partners/rinol": (P + "rinol-panel.webp", 0.2, 0.6, (0.5, 0.5, 0.8)),
     "partners/rinol-crete": (P + "rinol-crete-panel.webp", 0.26, 0.55, (0.35, 0.6, 0.8)),
     "partners/monoblok-flooring-test-laboratuvar": (P + "monoblok-flooring-test-laboratuvar-panel.webp", 0.32, 0.45, (0.6, 0.45, 0.7)),

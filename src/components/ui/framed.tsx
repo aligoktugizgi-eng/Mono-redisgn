@@ -11,7 +11,7 @@ export function Framed({ picture: { wide, tall }, className, ...props }: Compone
         {...tall}
         alt=""
         {...props}
-        className={clsx("absolute inset-0 size-full object-cover object-[var(--focus,50%)_40%] landscape:object-[var(--focus,50%)_45%] rtl:landscape:-scale-x-100", className)}
+        className={clsx("absolute inset-0 size-full object-cover object-[var(--focus,50%_40%)] landscape:object-[var(--focus,50%_45%)] rtl:landscape:-scale-x-100", className)}
       />
     </picture>
   );

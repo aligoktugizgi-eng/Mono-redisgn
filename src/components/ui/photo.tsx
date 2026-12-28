@@ -17,7 +17,6 @@ interface PhotoProps {
 
 /** Fills the nearest positioned box. */
 export function Photo({ name, alt = "", sizes, priority, eager, className }: PhotoProps) {
-  const focus = photoFocus[name];
   return (
     <Image
       src={`/photos/${name}.webp`}
@@ -26,7 +25,7 @@ export function Photo({ name, alt = "", sizes, priority, eager, className }: Pho
       sizes={sizes}
       priority={priority}
       loading={eager ? "eager" : undefined}
-      style={focus ? { objectPosition: `${focus} 50%` } : undefined}
+      style={{ objectPosition: photoFocus[name] }}
       className={clsx("object-cover", className)}
     />
   );

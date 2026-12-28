@@ -29,8 +29,6 @@ Last update: 28 December 2026, 02:00 (UK)
 
 ## Open
 
-- The building scene should lower its sharpness by itself on slow devices, as the other 3D scenes do.
-- Small findings of the design checks: two buttons break into two lines at 320 px, and buttons have no pressed state.
 - Next.js 16 is a step of its own. Version 15 gets security updates until about the end of January 2027.
 
 ## Needs you

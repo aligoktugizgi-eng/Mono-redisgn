@@ -29,7 +29,7 @@ const sizes: Record<Size, string> = {
 export function buttonStyles({ variant = "primary", size = "md" }: Pick<StyleProps, "variant" | "size"> = {}) {
   return clsx(
     "group/button inline-flex items-center justify-center gap-3 rounded-cut text-center font-medium leading-tight",
-    "transition-colors duration-200 active:translate-y-px disabled:pointer-events-none disabled:opacity-45",
+    "transition-[color,background-color,border-color,scale] duration-200 ease-out active:scale-[0.975] active:duration-75 disabled:pointer-events-none disabled:opacity-45",
     variants[variant],
     sizes[size],
   );

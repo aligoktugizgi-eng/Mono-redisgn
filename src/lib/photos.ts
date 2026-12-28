@@ -1,7 +1,10 @@
 import type { ExpertiseKey } from "./routes";
 
-/** Where a narrow crop looks, as a share of the width. Without an entry here it looks at the middle. */
-export const photoFocus: Record<string, string> = { "partners/barikell": "72%" };
+/** Where a crop looks, across and down. Without an entry here it looks at the middle. */
+export const photoFocus: Record<string, string> = {
+  "partners/barikell": "72% 50%",
+  "partners/rinol-drt-polish": "42% 0%",
+};
 
 /** The photograph that stands for each service, in /photos. */
 export const expertisePhoto: Record<ExpertiseKey, string> = {
