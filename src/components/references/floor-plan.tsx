@@ -124,10 +124,15 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
       aria-labelledby="plan"
       className="relative isolate h-[min(100svh,46rem)] min-h-[34rem] overflow-hidden lg:h-[min(100svh,58rem)]"
     >
-      <picture className="absolute inset-0 -z-10 rtl:-scale-x-100">
+      {/* A window wider than the picture shows a slice of it. A narrower one shows the whole floor, with black above and below it. */}
+      <picture className="absolute inset-0 -z-10 [container-type:size] rtl:-scale-x-100">
         <source media="(min-width: 48rem)" srcSet={still.wide.srcSet} sizes="100vw" />
         {/* eslint-disable-next-line @next/next/no-img-element -- next/image cannot switch pictures by screen */}
-        <img {...still.tall} alt="" className="size-full object-cover" />
+        <img
+          {...still.tall}
+          alt=""
+          className="absolute top-1/2 size-full -translate-y-1/2 object-cover md:[@container_(max-aspect-ratio:8/5)]:h-auto md:[@container_(max-aspect-ratio:8/5)]:mask-[linear-gradient(transparent,black_10%,black_90%,transparent)]"
+        />
       </picture>
       {plan && (
         <div className="absolute inset-0 -z-10">
@@ -177,7 +182,7 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
         // On wide screens the hint stands in the free corner, because under the text it would run over the slabs.
         <Container
           className={clsx(
-            "pointer-events-none absolute inset-x-0 bottom-8 hidden transition-opacity duration-500 lg:block",
+            "pointer-events-none absolute inset-x-0 bottom-24 hidden transition-opacity duration-500 lg:block",
             filtered && "opacity-0",
           )}
         >

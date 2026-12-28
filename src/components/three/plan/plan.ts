@@ -41,6 +41,9 @@ const PAGE = "#050505";
 /** Width of the saw-cut joints. Very small floors get narrower ones. */
 const JOINT = 0.011;
 const FIELD = 26;
+/** The shape of the still picture for wide screens. A wider window shows a slice of it, here as there. */
+const SHAPE = 1.6;
+const tangent = Math.tan(MathUtils.degToRad(FIELD / 2));
 /** Side of the cells that tell whether anything higher stands nearby, in metres. */
 const CELL = 0.14;
 
@@ -272,7 +275,7 @@ export class Plan implements Film {
     const { plan, picked, frame, style, names } = this;
     if (!picked || !frame || !style) return;
     const { dist } = this.shot();
-    const metre = this.height / (2 * Math.tan(MathUtils.degToRad(FIELD / 2)) * dist);
+    const metre = this.height / (2 * Math.tan(MathUtils.degToRad(this.camera.fov / 2)) * dist);
     const least = letters.least / metre;
     const marks: Marking[] = plan.slabs
       .filter(({ project }) => picked.has(project.n))
@@ -296,15 +299,20 @@ export class Plan implements Film {
     // The more of the plan is looked at, the more it is seen as the whole is.
     const near = frame ? MathUtils.clamp((1 - Math.max(frame.w / plan.w, frame.d / plan.d)) * 2.2, 0, 1) : 0;
     const view = { az: MathUtils.lerp(whole.az, part.az, near) * this.side, pol: MathUtils.lerp(whole.pol, part.pol, near) };
-    return this.fit(frame ?? { x: 0, z: 0, w: plan.w, d: plan.d }, view, frame ? moods.picked.top : 0, this.margins.words * near);
+    return this.fit(frame ?? { x: 0, z: 0, w: plan.w, d: plan.d }, view, frame ? moods.picked.top : 0, near);
   }
 
   /** From how far, and at which point, a part of the plan just fills the free part of the picture. */
-  private fit({ x, z, w, d }: Plot, { az, pol }: { az: number; pol: number }, top: number, words: number) {
-    const { aspect, margins } = this;
+  private fit({ x, z, w, d }: Plot, { az, pol }: { az: number; pol: number }, raised: number, near: number) {
+    const aspect = Math.min(this.aspect, SHAPE);
+    // What a wider window cuts off at the top and at the bottom. The whole plan has room for it, a part of it has not.
+    const cut = ((1 - aspect / this.aspect) / 2) * near;
+    const { side } = this.margins;
+    const words = this.margins.words * near;
+    const [above, below] = [this.margins.top + cut, this.margins.bottom + cut];
     const probe = new PerspectiveCamera(FIELD, aspect, 0.1, 100);
     const target = { x, y: 0, z };
-    const room = { x: 1 - margins.side * 2 - words, y: 1 - margins.top - margins.bottom };
+    const room = { x: 1 - side * 2 - words, y: 1 - above - below };
     let dist = 6;
     for (let round = 0; round < 14; round++) {
       probe.position.setFromSphericalCoords(dist, pol, az);
@@ -315,7 +323,7 @@ export class Plan implements Film {
       const [low, high] = [new Vector2(9, 9), new Vector2(-9, -9)];
       for (const cx of [-0.5, 0.5]) {
         for (const cz of [-0.5, 0.5]) {
-          for (const y of [0, top]) {
+          for (const y of [0, raised]) {
             at.set(x + cx * w, y, z + cz * d).project(probe);
             low.set(Math.min(low.x, at.x), Math.min(low.y, at.y));
             high.set(Math.max(high.x, at.x), Math.max(high.y, at.y));
@@ -323,9 +331,9 @@ export class Plan implements Film {
         }
       }
       // Off the middle by how much, in steps to the right and up the picture.
-      const half = Math.tan(MathUtils.degToRad(FIELD / 2)) * dist;
+      const half = tangent * dist;
       const right = ((low.x + high.x) / 2 - words * this.side) * half * aspect;
-      const up = (((low.y + high.y) / 2 - (margins.bottom - margins.top)) * half) / Math.cos(pol);
+      const up = (((low.y + high.y) / 2 - (below - above)) * half) / Math.cos(pol);
       target.x += Math.cos(az) * right - Math.sin(az) * up;
       target.z -= Math.sin(az) * right + Math.cos(az) * up;
       const need = Math.max((high.x - low.x) / 2 / room.x, (high.y - low.y) / 2 / room.y);
@@ -338,6 +346,7 @@ export class Plan implements Film {
     this.aspect = width / height;
     this.height = height;
     this.camera.aspect = this.aspect;
+    this.camera.fov = 2 * MathUtils.radToDeg(Math.atan(tangent * Math.min(1, SHAPE / this.aspect)));
     this.camera.updateProjectionMatrix();
     this.lens.setSize(Math.round(width * ratio), Math.round(height * ratio));
     if (this.entered) this.shoot("shot");
