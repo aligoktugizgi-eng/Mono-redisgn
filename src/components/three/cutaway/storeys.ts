@@ -15,6 +15,7 @@ import {
   Vector4,
   WebGLRenderer,
 } from "three";
+import { hand, unpack } from "../settle";
 import type { Column, Hall } from "./halls";
 
 /** Thickness of a slab, and from the top of one slab to the next, in window heights. A storey is as high as the window. */
@@ -278,6 +279,7 @@ export class Storeys {
   private readonly waves = smooth(new Texture());
   private readonly shared = { uFrame: { value: new Vector2(4, 4) }, uSide: { value: 1 } };
   private gone = false;
+  private readonly wanted = () => !this.gone;
 
   constructor(canvas: HTMLCanvasElement, private readonly images: readonly HTMLImageElement[], halls: readonly Hall[], private readonly widest: number, side: 1 | -1) {
     this.gl = new WebGLRenderer({ canvas, antialias: false, alpha: true, depth: false, stencil: false, powerPreference: "high-performance" });
@@ -346,13 +348,12 @@ export class Storeys {
   async dress(cut: string, relief: string, waves: string) {
     await Promise.all(
       ([[this.cut, cut], [this.relief, relief], [this.waves, waves]] as const).map(async ([texture, src]) => {
-        const image = Object.assign(new Image(), { src });
-        await image.decode();
+        const { image } = await unpack(src);
         if (this.gone) return;
         texture.image = image;
         texture.flipY = false;
         texture.needsUpdate = true;
-        this.gl.initTexture(texture);
+        await hand(this.gl, texture, this.wanted);
       }),
     );
   }
@@ -361,15 +362,18 @@ export class Storeys {
   async load(i: number) {
     const image = this.images[i]!;
     const smaller = image.naturalWidth > this.widest ? { resizeWidth: this.widest, resizeQuality: "high" as const } : undefined;
-    // Safari hands out an empty bitmap of a picture it has not unpacked yet.
-    await image.decode().catch(() => undefined);
-    const unpacked = await createImageBitmap(image, smaller).catch(() => image);
-    if (this.gone) return;
-    const { photo } = this.storeys[i]!;
-    photo.dispose();
-    photo.image = unpacked;
+    // If it cannot be fetched a second time, the one on the page will do.
+    const unpacked = await unpack(image.currentSrc, false, smaller).catch(async () => new Texture(await createImageBitmap(image, smaller)));
+    if (this.gone) return unpacked.dispose();
+    const storey = this.storeys[i]!;
+    const photo = storey.photo.clone();
+    photo.source = unpacked.source;
     photo.needsUpdate = true;
-    this.gl.initTexture(photo);
+    await hand(this.gl, photo, this.wanted);
+    if (this.gone) return photo.dispose();
+    // The last one stays in the window until the new one is there.
+    storey.photo.dispose();
+    storey.photo = storey.mesh.material.uniforms.uPhoto!.value = photo;
     this.crop();
   }
 
