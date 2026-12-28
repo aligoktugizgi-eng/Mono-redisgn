@@ -53,6 +53,7 @@ export const surfaceFiles = (size: string) => ({
   strata: `/textures/floor-strata${size}.webp`,
   quartz: `/textures/floor-quartz${size}.webp`,
   resin: "/textures/floor-resin.webp",
+  foil: `/textures/floor-foil${size}.webp`,
   hall: `/textures/hall${size}.webp`,
 });
 
@@ -133,7 +134,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
     texture.anisotropy = anisotropy;
   }
   for (const name of ["sides", "top", "polished", "strata", "hall"] as const) surfaces[name].colorSpace = SRGBColorSpace;
-  for (const name of ["strata", "quartz", "resin"] as const) surfaces[name].wrapS = surfaces[name].wrapT = RepeatWrapping;
+  for (const name of ["strata", "quartz", "resin", "foil"] as const) surfaces[name].wrapS = surfaces[name].wrapT = RepeatWrapping;
   // The floor of the hall is paved with it.
   surfaces.polished.wrapS = surfaces.polished.wrapT = MirroredRepeatWrapping;
   surfaces.hall.wrapS = MirroredRepeatWrapping;
@@ -230,7 +231,7 @@ export function buildFloor(source: Object3D, surfaces: Surfaces, anisotropy: num
   place("base", "sides", concreteMaterial(slab, surfaces, true, cast), 4);
   place("base", "top", concreteMaterial(slab, surfaces, false, cast), 4);
   place("base", "fibres", steelMaterial(slab, cast), 4);
-  const rolled = sheet("underlay", "underlay", [base], 5);
+  const rolled = sheet("underlay", "underlay", [base], 5, undefined, "foil");
   const sealed = sheet("topcoat", "topcoat", [], glass ? -1 : 7, undefined, "clear");
 
   const ground = focusOf(cuts.base);

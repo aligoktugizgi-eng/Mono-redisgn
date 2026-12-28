@@ -8,7 +8,7 @@ Both give them away under CC0, for any use. They are fetched once and kept in sc
 
     python textures.py          writes public/textures/floor-*.webp and fracture.npz (for model.py)
     python textures.py 0.33     quick look at a third of the size
-    python textures.py 1.5 <folder> coating    only the pictures of the coating
+    python textures.py 1.5 <folder> coating    only the pictures of the coating, or with "foil" only the plastic foil
 """
 import io, sys, time, urllib.request, zipfile
 from pathlib import Path
@@ -58,7 +58,7 @@ _acg = "https://ambientcg.com/get?file=%s_2K-JPG.zip"
 SOURCES = {
     "paste": (_haven % "diff", 3.0), "pasteheight": (_haven % "disp", 3.0),
     "granite": (_acg % "Granite002A", 0.80), "rose": (_acg % "Granite001A", 0.80), "umber": (_acg % "Granite006A", 0.80), "fine": (_acg % "Granite005A", 0.70),
-    "marble": (_acg % "Marble012", 0.75), "black": (_acg % "Marble006", 0.60), "basalt": (_acg % "Rock050", 0.45),
+    "marble": (_acg % "Marble012", 0.75), "black": (_acg % "Marble006", 0.60), "basalt": (_acg % "Rock050", 0.45), "foil": (_acg % "Foil003", 1.6),
 }
 _scans = {}
 def broad(a, wide):
@@ -75,7 +75,7 @@ def fetch(name):
         SCANS.mkdir(exist_ok=True)
         data = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})).read()
         if url.endswith("zip"):
-            box = zipfile.ZipFile(io.BytesIO(data)); data = box.read(next(f for f in box.namelist() if f.endswith("_Color.jpg")))
+            box = zipfile.ZipFile(io.BytesIO(data)); data = box.read(next(f for f in box.namelist() if f.endswith("_NormalGL.jpg" if name == "foil" else "_Color.jpg")))
         file.write_bytes(data)
     return file
 
@@ -357,6 +357,15 @@ def resin(n=512):
         cloud += 0.5 * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / r ** 2)
     return np.stack([0.5 + gx / scale / 2, 0.5 + gy / scale / 2, cloud], -1)
 
+def foil(n=1024):
+    """Plastic foil, creased as it comes off the roll. RG is its slope. The scan is of a crumpled one, so its larger waves are pressed flat."""
+    a = np.asarray(Image.open(fetch("foil")).convert("RGB").resize((n, n), Image.Resampling.BOX), np.float32) / 255 * 2 - 1
+    slope = np.stack([a[..., 0], -a[..., 1]]) / np.maximum(a[..., 2], 0.3)
+    blur = lambda width: np.stack([ndi.gaussian_filter(s, n * width, mode="wrap") for s in slope])
+    waves, folds = blur(1 / 40), blur(1 / 170)
+    slope = waves * 0.45 + (folds - waves) * 0.8 + (slope - folds) * 1.5
+    return np.stack([*(0.5 + slope * 0.55), np.full((n, n), 0.5)], -1)
+
 # Heights in the coating, as in model.py: base coat, quartz broadcast, deep gloss finish. The cut picture is one unit long.
 STRATA, BASE, BED = 0.2, 0.040, 0.090
 def strata(w=3072):
@@ -459,11 +468,13 @@ def main():
     save("floor-sides", to_srgb(colour), 62); save("floor-sides-n", detail, 62)
     save("floor-top", to_srgb(top[0]), 64); save("floor-top-n", pack_detail(top[2], top[3], top[1], 0.9), 64)
     save("floor-polished", to_srgb(faces["polished"][0]), 62)
-    coating(); save("floor-resin", resin(), 94, small=0)
+    coating(); save("floor-resin", resin(), 94, small=0); sheet()
     print("done %.1fs" % (time.time() - t), flush=True)
 
 def coating():
     save("floor-strata", to_srgb(strata()), 72); save("floor-quartz", quartz(), 62)
+
+def sheet(): save("floor-foil", foil(), 72, small=2)
 
 def pack_detail(height, px, rough, strength=1.0):
     """Red and green hold the surface slope, blue the roughness."""
@@ -477,4 +488,4 @@ def save(name, a, quality, small=3):
         image.resize((image.width // small, image.height // small), Image.Resampling.LANCZOS).save(OUT / f"{name}-sm.webp", quality=quality + 8, method=6, use_sharp_yuv=True)
 
 if __name__ == "__main__":
-    coating() if "coating" in sys.argv else main()
+    coating() if "coating" in sys.argv else sheet() if "foil" in sys.argv else main()

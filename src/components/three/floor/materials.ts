@@ -21,6 +21,8 @@ export interface Surfaces {
   resin: Texture;
   /** The hall around the model, for everything glossy to mirror. */
   hall: Texture;
+  /** Creases of plastic foil: red and green hold their slope. */
+  foil: Texture;
 }
 
 /** Values every material reads, so one assignment per frame drives the whole studio. */
@@ -391,7 +393,7 @@ export type SheetMaterial = ShaderMaterial & {
  * before it costs anything. So does a `deep` one: clear resin over a bed of quartz, which the eye looks into. A `clear`
  * one bends the picture of all that lies behind it, if there is one, see Glass. Otherwise it is blended with it.
  */
-export type SheetKind = "plain" | "deep" | "clear";
+export type SheetKind = "plain" | "deep" | "clear" | "foil";
 
 /** One poured layer: clear film, pigmented epoxy or a slice of polished concrete, by its values alone. */
 export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetLook, shape: Vector4, kind: SheetKind, glass?: Glass) {
@@ -427,6 +429,9 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
     uniform sampler2D uQuartz;
     uniform sampler2D uSkin;
     uniform sampler2D uOpen;
+    #ifdef FOIL
+      uniform sampler2D uFoil;
+    #endif
 
     vec3 stoneAt( vec2 plan, float lod ) {
       vec3 stone = mix( textureLod( uSkin, plan, lod ).rgb, textureLod( uOpen, plan, lod ).rgb, uGround );
@@ -473,8 +478,12 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
     #endif
 
     #ifdef CLEAR
-      /** Where a ray ends that has left the plate: in the picture of what lies behind, or in the lights of the hall. */
-      vec3 beyond( vec3 p, vec3 d ) {
+      const float SAWN_HAZE = 3.5;
+      /**
+       * Where a ray ends that has left the plate: in the picture of what lies behind, or in the lights of the hall.
+       * The surface it left by scatters it over "haze" halvings of that picture.
+       */
+      vec3 beyond( vec3 p, vec3 d, float haze ) {
         #ifndef GLASS
           return seen( p, d, 0.12, 1.0 );
         #else
@@ -482,7 +491,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         vec3 q = p + d * min( max( p.y - uNext.y, 0.0 ) / - d.y, 4.0 );
         if ( inset( q.xz, uNext.x ) < 0.0 ) q = p + d * min( p.y / - d.y, 7.0 );
         vec4 c = uEye * vec4( q, 1.0 );
-        return stretch( texture2D( uThrough, clamp( c.xy / c.w * 0.5 + 0.5, 0.002, 0.998 ) ).rgb );
+        return stretch( textureLod( uThrough, clamp( c.xy / c.w * 0.5 + 0.5, 0.002, 0.998 ), haze ).rgb );
         #endif
       }
 
@@ -496,6 +505,8 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         vec3 half_ = vec3( HALF.x, 0.5 * tall / uLayer.w, HALF.y ) * uLayer.w;
         float corner = ( HALF.x + HALF.y - uShape.x ) * 0.70711 * uLayer.w;
         float way = 0.0;
+        float haze = 0.0;
+        float lost = 0.0;
         vec3 light = vec3( 0.0 );
         for ( int i = 0; i < 3; i ++ ) {
           vec3 s = vec3( d.x < 0.0 ? -1.0 : 1.0, d.y < 0.0 ? -1.0 : 1.0, d.z < 0.0 ? -1.0 : 1.0 );
@@ -511,16 +522,21 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
           if ( steep ) o.y += d.y * wall;
           else {
             // Up and down between top and underside, folded into one step.
+            lost = smoothstep( 0.3, 1.2, abs( d.y ) * wall / tall );
             float u = ( o.y + d.y * wall ) / tall + 0.5;
             float k = floor( u );
             u -= k;
             if ( mod( k, 2.0 ) > 0.5 ) { u = 1.0 - u; d.y = - d.y; }
             o.y = ( u - 0.5 ) * tall;
           }
+          // The sides are sawn, which scatters what they let out or throw back. Clear, the far ones would glitter with single grains.
+          if ( m.y == 0.0 ) haze = SAWN_HAZE;
           vec3 out_ = refract( d, - m, 1.5 );
           if ( dot( out_, out_ ) > 0.0 ) {
             // Where it lies on the next resin there is no surface to bend at.
-            light = beyond( o + centre, m.y == 0.0 ? out_ : normalize( mix( d, out_, apart ) ) );
+            light = beyond( o + centre, m.y == 0.0 ? out_ : normalize( mix( d, out_, apart ) ), haze );
+            // After a few turns between top and underside, scattered light leaves a side upwards as much as downwards.
+            if ( m.y == 0.0 && lost > 0.0 ) light = mix( light, beyond( o + centre, vec3( out_.x, - out_.y, out_.z ), haze ), 0.5 * lost );
             break;
           }
           d = reflect( d, m );
@@ -552,8 +568,14 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       float face = smoothstep( 0.55, 0.97, cut.y );
 
       vec3 fine = texture2D( uResin, at * 5.3 ).rgb;
+      // A second look, turned and at another size, or concrete would show the tile as a weave.
+      if ( uMineral > 0.0 ) fine = mix( fine, texture2D( uResin, vec2( at.x * 0.82 - at.y * 0.57, at.x * 0.57 + at.y * 0.82 ) * 3.7 ).rgb, 0.6 );
       vec3 broad = texture2D( uResin, at * 0.43 + 0.31 ).rgb;
       vec2 slope = ( ( fine.rg - 0.5 ) * uPeel.y + ( broad.rg - 0.5 ) * uPeel.x );
+      #ifdef FOIL
+        // Off the roll it lies creased.
+        slope = ( broad.rg - 0.5 ) * uPeel.x + ( read( uFoil, at * 0.62 + vec2( 0.13, 0.31 ) ).rg - 0.5 ) * uPeel.y;
+      #endif
       // Two passes of the trowel, one across the other, as on site.
       vec3 marks = vec3( 0.0 );
       if ( uTrowel > 0.0 ) {
@@ -562,7 +584,8 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         marks.z += ( broad.r - 0.5 ) * 0.5;
       } else if ( uTrowel < 0.0 ) {
         vec2 pull = vec2( dot( at, vec2( COURSE.y, -COURSE.x ) ), dot( at, COURSE ) );
-        vec3 lines = texture2D( uResin, pull * vec2( 1.7, 0.045 ) ).rgb * 0.5 + texture2D( uResin, pull * vec2( 9.7, 0.13 ) ).rgb - 0.75;
+        // Three sets, so they never come at even steps.
+        vec3 lines = ( texture2D( uResin, pull * vec2( 1.7, 0.045 ) ).rgb + texture2D( uResin, pull * vec2( 4.3, 0.07 ) + 0.4 ).rgb + texture2D( uResin, pull * vec2( 11.3, 0.11 ) + 0.7 ).rgb - 1.5 ) * vec3( 0.7, 0.7, 0.5 );
         marks = vec3( vec2( COURSE.y, -COURSE.x ) * lines.r, lines.b * 0.3 ) * -uTrowel * face;
         slope += marks.xy * 0.034;
       }
@@ -681,7 +704,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
           for ( int i = 0; i < 12; i ++ ) {
             float a = float( i ) * 2.39996 + 0.7, b = sqrt( ( float( i ) + 0.5 ) / 12.0 );
             vec2 to = vec2( cos( a ), sin( a ) ) * b;
-            vec3 m = normalize( n + ( along * to.x + vec3( 0.0, to.y, 0.0 ) ) * 0.2 );
+            vec3 m = normalize( n + along * to.x * 0.36 + vec3( 0.0, to.y * 0.2, 0.0 ) );
             through += min( plate( p + dx * to.y * 0.5 + dy * to.x * 0.5, refract( -v, m, 0.667 ), uLayer.y, uShape.z, apart ), 2.0 ) / 12.0;
           }
         } else {
@@ -692,7 +715,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
             through += min( plate( p, refract( -v, m, 0.667 ), uLayer.y, uShape.z, apart ), 3.0 ) * 0.25;
           }
           // Far away the whole edge is thinner than a pixel. There the look goes straight on.
-          through = mix( through, beyond( p, -v ), smoothstep( 0.004, 0.04, soft ) );
+          through = mix( through, beyond( p, -v, 0.0 ), smoothstep( 0.004, 0.04, soft ) );
         }
         through *= ( 1.0 - shine ) * ( 1.0 - 0.06 * apart );
         if ( face > 0.0 ) through += hall( p + vec3( d.x, 0.0, d.z ) * 2.0 * uShape.z / max( - d.y, 0.5 ), r, rough + 0.02, facing ) * shine * 0.8 * apart * face * ( 1.0 - shine );
@@ -726,6 +749,10 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       }
       #endif
 
+      #ifdef FOIL
+        // A film has no edge that could shine.
+        mirror *= mix( 0.12, 1.0, face );
+      #endif
       colour += mirror * shine;
       // Machines carry a line of light along the front.
       if ( uFront < 8.0 ) {
@@ -747,6 +774,7 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
       uQuartz: { value: surfaces.quartz },
       uSkin: { value: surfaces.top },
       uOpen: { value: surfaces.polished },
+      ...(kind === "foil" && { uFoil: { value: surfaces.foil } }),
       ...glass?.uniforms,
     },
     { blend: kind === "clear" && !glass, defines: { ...(kind !== "plain" && { [kind.toUpperCase()]: "" }), ...(glass && { GLASS: "" }) } },

@@ -1,4 +1,4 @@
-import { HalfFloatType, LinearFilter, Matrix4, Vector2, Vector3, WebGLRenderTarget, type IUniform, type Object3D, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from "three";
+import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Vector2, Vector3, WebGLRenderTarget, type IUniform, type Object3D, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from "three";
 
 /** Room around the plate in its picture, as a share of the height: a bent ray can end beside it. */
 const ROOM = 0.12;
@@ -9,7 +9,13 @@ const ROOM = 0.12;
  * hides just that part in the main picture. So hardly any pixel is worked out twice.
  */
 export class Glass {
-  private readonly behind = new WebGLRenderTarget(4, 4, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter });
+  /** With smaller copies of itself, for looks through a sawn edge, which blurs. */
+  private readonly behind = new WebGLRenderTarget(4, 4, {
+    type: HalfFloatType,
+    magFilter: LinearFilter,
+    minFilter: LinearMipmapLinearFilter,
+    generateMipmaps: true,
+  });
   readonly uniforms: { uThrough: IUniform<Texture>; uEye: IUniform<Matrix4>; uNext: IUniform<Vector2> } = {
     uThrough: { value: this.behind.texture },
     /** From the studio to the picture. */

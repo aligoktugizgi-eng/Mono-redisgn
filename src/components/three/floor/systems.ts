@@ -132,7 +132,7 @@ export const systems: Record<SystemId, System> = {
       topcoat: { rest: 0.524, lift: 1.2, tall: 0.028, stops: 1, joined: 0 },
     },
     looks: {
-      underlay: look({ body: new Color(0.0045, 0.005, 0.006), rough: 0.26, peel: new Vector2(0.05, 0.05) }),
+      underlay: look({ body: new Color(0.0045, 0.005, 0.006), rough: 0.2, peel: new Vector2(0.03, 0.42) }),
       coating: look({ body: new Color(0.075, 0.075, 0.074), rough: 0.42, peel: new Vector2(0.02, 0.012), mineral: 0.6, trowel: -1 }),
       topcoat: look({ body: new Color(0.052, 0.053, 0.0545), rough: 0.21, peel: new Vector2(0.012, 0.004), mineral: 0.14, trowel: 1 }),
     },
