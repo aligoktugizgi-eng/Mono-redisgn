@@ -1,6 +1,6 @@
 """
 Cleans the lamp layers of one render and packs them, so the edit can light the shot frame by frame.
-    python relight.py render.exr pack_folder
+    python relight.py render.exr[,more.exr] pack_folder          more: other lamps of the same picture
 """
 import sys, time, json
 from pathlib import Path
@@ -31,17 +31,20 @@ def clean(colour, albedo, normal, hdr=True):
 
 
 if __name__ == "__main__":
-    src, dst = sys.argv[1], Path(sys.argv[2])
+    sources, dst = sys.argv[1].split(","), Path(sys.argv[2])
     dst.mkdir(parents=True, exist_ok=True)
-    parts = layers(src)
-    names = sorted({k.split("Combined_")[1].rsplit(".", 1)[0] for k in parts if "Combined_" in k})
-    print(len(parts), "channels", names[:4], "...", len(names))
-    albedo, normal = rgb(parts, "Denoising Albedo"), rgb(parts, "Denoising Normal")
-    for i, name in enumerate(names):
-        t = time.time()
-        out = clean(rgb(parts, "Combined_" + name), albedo, normal)
-        np.save(dst / f"{name}.npy", np.maximum(out, 0).astype(np.float16))
-        if i == 0: print(f"{out.shape} {time.time() - t:.1f}s a layer", flush=True)
-    depth = [parts[k] for k in parts if "Depth" in k]
-    if depth: np.save(dst / "depth.npy", np.asarray(depth[0], np.float32).squeeze())
-    (dst / "names.json").write_text(json.dumps(names))
+    every = []
+    for k, src in enumerate(sources):
+        parts = layers(src)
+        names = sorted({n.split("Combined_")[1].rsplit(".", 1)[0] for n in parts if "Combined_" in n})
+        print(len(parts), "channels", names[:4], "...", len(names))
+        albedo, normal = rgb(parts, "Denoising Albedo"), rgb(parts, "Denoising Normal")
+        for i, name in enumerate(names):
+            t = time.time()
+            out = clean(rgb(parts, "Combined_" + name), albedo, normal)
+            np.save(dst / f"{name}.npy", np.maximum(out, 0).astype(np.float16))
+            if i == 0: print(f"{out.shape} {time.time() - t:.1f}s a layer", flush=True)
+        depth = [parts[n] for n in parts if "Depth" in n]
+        if depth and k == 0: np.save(dst / "depth.npy", np.asarray(depth[0], np.float32).squeeze())
+        every += names
+    (dst / "names.json").write_text(json.dumps(sorted(every)))

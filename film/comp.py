@@ -284,7 +284,9 @@ class Film:
         if name not in self.photos:
             if len(self.photos) > 1:
                 self.photos.pop(next(iter(self.photos)))
-            path = WORK / "photo" / f"{name}.png"
+            path = HERE / "photo" / f"{name}.jpg"
+            if not path.exists():
+                path = WORK / "photo" / f"{name}.png"
             if not path.exists():                           # still being enlarged: the original does for a draft
                 path = next((WORK / "site/img").glob(f"*{self.ORIGINALS[name]}"))
             a = cv2.imread(str(path))[..., ::-1]

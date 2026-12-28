@@ -66,7 +66,8 @@ def pour(at):
     u = np.clip(d / NOSE, 0, 1); h = THICK * np.sqrt(np.clip(1 - (1 - u) ** 2.2, 0, 1))
     h = h * (1 + .13 * np.exp(-((d - 1.7 * NOSE) / (1.0 * NOSE)) ** 2)) + (d > 0) * np.clip(d / .3, 0, 1) * (.0030 * long_ + .0011 * mid_) * np.exp(-np.clip(d, 0, None) * .8)
     z = np.where(d > -.012, h + SIZE * .55 - .020 * np.exp(-np.clip(d + .012, 0, None) / .006), -.02)
-    co[:, 2] = z.ravel(); sheet_.data.vertices.foreach_set("co", co.ravel()); sheet_.data.update()
+    co[:, 2] = z.ravel(); return co.ravel()
+flow = lambda u: pour(-.42 + .30 * u - .004 * u * u)        # the front enters as the shot begins
 
 # --- light
 rig = empty("rig")
@@ -78,9 +79,9 @@ cam = camera(lens=90, f=1, focus=2)
 
 def animate(t, f):
     u = (f - 0) / FPS
-    pour(-.42 + .30 * u - .004 * u * u)                     # the front enters as the shot begins
+    if not SHUTTER: sheet_.data.vertices.foreach_set("co", flow(u)); sheet_.data.update()
     eye = Vector((.10 - .035 * u, -1.92 + .03 * u, .66 - .012 * u)); at = Vector((.08 - .01 * u, .06, .02)); look(cam, eye, at)
     cam.data.dof.focus_distance = (Vector((.05, -.10, .03)) - eye).length; cam.data.dof.aperture_fstop = 1.25
     rig.location.x = -.30 + .16 * u
 
-shoot(folder, frames, animate)
+shoot(folder, frames, animate, shape=(sheet_, flow))

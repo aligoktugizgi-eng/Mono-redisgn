@@ -14,7 +14,15 @@
 | Sound: voice places and mix (`FILM_LANG=tr` for Turkish) | `sound/voice.py`, `sound/mix.py`; recordings in `audio/` |
 | Export and files to hand over | `export.py`, `deliver.sh`, `subtitles.py` |
 
-The scripts expect a work folder with `film/` (these files), `web/` (the website branch, for the floor model and its textures), `site/img/` (official photos), `eleven/` (= `audio/`), `mix/` (= `sound/`), and Python packages numpy, scipy, opencv, bpy, OpenEXR, pyoidn, skia-python, numba, soundfile, pyloudnorm, ncnn.
+`floor/` holds the floor model and its textures (from the website), `photo/` the enlarged official photos. The sound scripts expect `eleven/` (= `audio/`) and `mix/` (= `sound/`) in the work folder, and the packages soundfile and pyloudnorm.
+
+## Making it on one PC
+
+`build.py` makes everything: stone textures, 3D shots, lamp layers, edit, sound and the files to hand over, in 4K. It works in steps, stops in time and goes on where it stopped. A graphics card renders the 3D shots with motion blur.
+
+1. Put this `film/` folder into an empty folder, and `xcoat.mp4`, `hangar.mp4` and `epoxy.mp4` (the camera moves, from the ElevenLabs flow below) into `video/` beside it.
+2. Run `bash film/pc.sh 9` until it says that the film is finished. The first run sets up Python and Blender's renderer inside that folder. It needs [uv](https://docs.astral.sh/uv/) and ffmpeg.
+3. The film is in `out/final/`, a look at every shot in `out/look/`. Delete the folder and everything is gone.
 
 ## Sources
 
@@ -25,4 +33,4 @@ The scripts expect a work folder with `film/` (these files), `web/` (the website
 
 ## State
 
-`MONOBLOK_film_v2_1080p.mp4` is a preview: final edit, voice, music, titles and subtitles, but some 3D shots are still small stand-ins (see `jobs/`). Left to do: final 3D renders, polished-concrete close-up with crisp lamp reflections, 4K export, last check of every shot.
+`MONOBLOK_film_v2_1080p.mp4` is a preview: final edit, voice, music, titles and subtitles, but some 3D shots are still small stand-ins.

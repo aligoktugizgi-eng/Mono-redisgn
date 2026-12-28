@@ -56,7 +56,7 @@ def join(folder):
         missing = [p.name for p in parts if not p.exists()]
         assert not missing, missing
         sound = "mix/film_tr.wav" if kind.endswith("-tr") else "mix/film.wav"
-        (folder / f"{kind}.txt").write_text("".join(f"file '{p}'\n" for p in parts))
+        (folder / f"{kind}.txt").write_text("".join(f"file '{p.name}'\n" for p in parts))
         out = folder / (kind.replace("subs", "subtitled") + ".mov")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(folder / f"{kind}.txt"), "-i", str(WORK / sound), "-map", "0:v", "-map", "1:a", "-c", "copy", str(out)], check=True)
         print(out, flush=True)

@@ -56,4 +56,4 @@ def animate(t, f):
     line = 30.0 - 9.4 * u + .2 * u * u
     scan.location.y, wash.location.y = line, line + .02
 
-shoot(folder, frames, animate)
+shoot(folder, frames, animate, crisp=(scan, wash))

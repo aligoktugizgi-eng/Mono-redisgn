@@ -19,14 +19,34 @@ from mathutils import Euler, Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
 WORK = HERE.parent
-TEXTURES = Path(os.environ.get("FLOOR_TEXTURES", WORK / "web/public/textures"))
-MODEL = Path(os.environ.get("FLOOR_MODEL", WORK / "web/assets/floor/raw.glb"))
+TEXTURES = Path(os.environ.get("FLOOR_TEXTURES", HERE / "floor/textures"))
+MODEL = Path(os.environ.get("FLOOR_MODEL", HERE / "floor/raw.glb"))
 FPS = 24
+CARD = os.environ.get("CARD", "0") == "1"                    # render on the graphics card
+SHUTTER = float(os.environ.get("SHUTTER", "0"))              # share of a frame the shutter stays open: 0.5 is a film camera, 0 no motion blur
+UNTIL = float(os.environ.get("UNTIL", "0"))                  # stop in time for this moment (seconds since 1970); the next run goes on from there
 
 WHITE, COOL, NAVY = (1.0, 0.985, 0.965), (0.80, 0.89, 1.0), (0.32, 0.52, 1.0)
 
 
 # ---------------------------------------------------------------------------------------------- set up
+def card():
+    """Finds the graphics card and hands the work to it. Returns what it found, or None."""
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA", "HIP", "METAL", "ONEAPI"):
+        try:
+            prefs.compute_device_type = kind
+        except TypeError:
+            continue
+        getattr(prefs, "refresh_devices", getattr(prefs, "get_devices", None))()
+        found = [d for d in prefs.devices if d.type == kind]
+        if found:
+            for d in prefs.devices:
+                d.use = d.type == kind
+            return f"{kind} {found[0].name}"
+    return None
+
+
 def start(width=1920, height=1080, spp=24, threshold=0.02, bounces=(10, 6, 8, 2), world=((0.75, 0.86, 1.0), 0.0), clamp=6.0, quality="BALANCED"):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     addon_utils.enable("cycles")
@@ -40,12 +60,18 @@ def start(width=1920, height=1080, spp=24, threshold=0.02, bounces=(10, 6, 8, 2)
     if hasattr(image, "media_type"):
         image.media_type = "IMAGE"
     image.file_format, image.color_mode, image.color_depth, image.exr_codec = "OPEN_EXR", "RGB", "16", "ZIP"
-    cycles.device, cycles.samples = "CPU", spp
+    found = card() if CARD else None
+    if CARD:
+        print("@@ card:", found, flush=True)
+        assert found, "no graphics card found"
+    cycles.device, cycles.samples = "GPU" if found else "CPU", spp
     cycles.use_adaptive_sampling, cycles.adaptive_threshold, cycles.adaptive_min_samples = True, threshold, max(6, spp // 4)
     cycles.use_denoising, cycles.denoiser = True, "OPENIMAGEDENOISE"
     cycles.denoising_input_passes, cycles.denoising_prefilter = "RGB_ALBEDO_NORMAL", "FAST"
     if hasattr(cycles, "denoising_quality"):
         cycles.denoising_quality = quality
+    if found:
+        cycles.denoising_use_gpu = True
     cycles.max_bounces, cycles.glossy_bounces, cycles.transmission_bounces, cycles.diffuse_bounces = bounces
     cycles.volume_bounces, cycles.transparent_max_bounces = 0, 8
     cycles.caustics_reflective = cycles.caustics_refractive = False
@@ -411,23 +437,89 @@ def linear_keys():
 
 
 # ---------------------------------------------------------------------------------------------- render
-def shoot(folder, frames, animate=None, name="f"):
-    """Renders the frames that are not there yet. animate(second, frame) poses the scene, one key per frame."""
+def movers(animate, frames):
+    """The objects that change place, found by posing the scene at a dozen moments."""
+    def pose():
+        return {o: (tuple(o.location), tuple(o.rotation_quaternion if o.rotation_mode == "QUATERNION" else o.rotation_euler), tuple(o.scale)) for o in bpy.context.scene.objects}
+    first, found = None, []
+    for f in np.linspace(min(frames) - 6, max(frames) + 6, 14).tolist():
+        animate(f / FPS, f)
+        now = pose()
+        first = first or now
+        found += [o for o in now if now[o] != first[o] and o not in found]
+    return found
+
+
+def key(item, frame):
+    """Keys where an object stands. Turning goes the short way."""
+    path = "rotation_euler"
+    if item.rotation_mode == "QUATERNION":
+        path, now = "rotation_quaternion", item.rotation_quaternion.copy()
+        if "turned" in item and sum(p * q for p, q in zip(item["turned"], now)) < 0:
+            now.negate()
+            item.rotation_quaternion = now
+        item["turned"] = tuple(now)
+    for name in ("location", path, "scale"):
+        item.keyframe_insert(name, frame=frame)
+
+
+def swap(part, path):
+    """Gives a finished file its name. A virus scanner may still be reading it: then try again."""
+    for _ in range(40):
+        try:
+            return os.replace(part, path)
+        except PermissionError:
+            time.sleep(.25)
+    os.replace(part, path)
+
+
+def shoot(folder, frames, animate=None, name="f", crisp=(), shape=None):
+    """Renders the frames that are not there yet. animate(second, frame) poses the scene.
+    With SHUTTER everything that moves is blurred as in a film camera, except the objects in `crisp`.
+    shape = (object, function): a surface that flows; function(second) returns its points."""
     scene = bpy.context.scene
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    frames = [f for f in frames if not (folder / f"{name}{f:04d}.exr").exists()]
-    began = time.time()
+    whole, frames = list(frames), [f for f in frames if not (folder / f"{name}{f:04d}.exr").exists()]
+    if not frames:
+        return
+    moving, flow = [], None
+    if SHUTTER and animate:
+        scene.render.use_motion_blur, scene.render.motion_blur_shutter = True, SHUTTER
+        bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
+        moving = movers(animate, whole)
+        for item in crisp:
+            item.cycles.use_motion_blur = False
+        if shape:
+            item = shape[0]
+            opens, shuts = item.shape_key_add(name="opens"), item.shape_key_add(name="shuts")
+            flow = lambda f: (opens.data.foreach_set("co", shape[1]((f - SHUTTER / 2) / FPS)), shuts.data.foreach_set("co", shape[1]((f + SHUTTER / 2) / FPS)))
+        print("@@ moving:", ", ".join(o.name for o in moving), flush=True)
+    frames.sort(key=lambda f: (f % 24 != 0, f % 8 != 0, f))   # a few from everywhere first, so the shot can be judged early
+    began, longest = time.time(), 0
     for count, f in enumerate(frames, 1):
+        if UNTIL and time.time() + 1.6 * longest + 4 > UNTIL:
+            print(f"@@ {folder.name} pause, {len(frames) - count + 1} left", flush=True)
+            sys.exit(3)
+        tick = time.time()
+        if moving or flow:
+            for at, open_ in ((f - SHUTTER / 2, 0.0), (f + SHUTTER / 2, 1.0)):
+                animate(at / FPS, at)
+                for item in moving:
+                    key(item, at)
+                if flow:
+                    shuts.value = open_
+                    shuts.keyframe_insert("value", frame=at)
+            if flow:
+                flow(f)
         if animate:
             animate(f / FPS, f)
-        scene.frame_current = f
+        scene.frame_set(f)
         path = folder / f"{name}{f:04d}.exr"
         scene.render.filepath = str(folder / f".{name}{f:04d}.part.exr")
-        tick = time.time()
         bpy.ops.render.render(write_still=True)
-        os.replace(scene.render.filepath, path)
-        spent = time.time() - began
+        swap(scene.render.filepath, path)
+        spent, longest = time.time() - began, max(longest, time.time() - tick)
         print(f"@@ {folder.name} {f} {time.time() - tick:.1f}s  {count}/{len(frames)}  left {spent / count * (len(frames) - count) / 60:.1f} min", flush=True)
 
 

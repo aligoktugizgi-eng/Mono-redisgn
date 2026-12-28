@@ -2,10 +2,18 @@
 from studio import *
 
 
+PART, PARTS = (int(x) for x in os.environ.get("BATCH", "0/1").split("/"))      # "1/3": only the second third of the lamps, to save memory
+
+
 def grouped(items):
     """items: {group name: [objects]}. Each group becomes a layer in the picture file."""
-    view = bpy.context.view_layer
+    view, names = bpy.context.view_layer, list(items)
+    mine = names[len(names) * PART // PARTS:len(names) * (PART + 1) // PARTS]
     for name, lamps in items.items():
+        if name not in mine:
+            for lamp in lamps:
+                lamp.hide_render = True
+            continue
         view.lightgroups.add(name=name)
         for lamp in lamps:
             lamp.lightgroup = name
