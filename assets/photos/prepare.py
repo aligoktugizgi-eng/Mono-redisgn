@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import binary_dilation, binary_erosion, gaussian_filter, maximum_filter, minimum_filter, uniform_filter
+from scipy.ndimage import binary_dilation, binary_erosion, gaussian_filter, maximum_filter, minimum_filter, sobel, uniform_filter
 
 root = Path(__file__).resolve().parents[2] / "public" / "photos"
 site = "https://monoblok.com.tr/storage/upload/files/public/site-assets/monoblok/assets/"
@@ -169,14 +169,22 @@ def original(folder, name):
 
 def enlarge(shown, times):
     """
-    For large and dense screens, which would do it themselves and leave it soft. Nothing is invented: detail as fine as a
-    pixel gets its contrast back, never beyond what lies around it, so that no edge gets a halo.
+    For large and dense screens, which would do it themselves and leave it soft. Nothing is invented: edges get their
+    contrast back, never beyond what lies around them, so that none gets a halo. Even surfaces get calmer instead: the
+    finest pattern the originals have there is what their compression left behind.
     """
     height, width = shown.shape[:2]
     size = (round(width * times), round(height * times))
     large = np.stack([np.asarray(Image.fromarray(shown[..., c].astype(np.float32)).resize(size, Image.LANCZOS)) for c in range(3)], axis=-1)
     level = grey(large)[..., 0]
-    crisp = level + 0.9 * (level - gaussian_filter(level, 0.75 * times))
+    soft = gaussian_filter(level, 0.75 * times)
+    fine = level - soft
+    # Along an edge the light changes in one direction, in a pattern in all of them.
+    x, y = sobel(level, 1), sobel(level, 0)
+    xx, xy, yy = (gaussian_filter(v, 2 * times) for v in (x * x, x * y, y * y))
+    straight = np.sqrt((xx - yy) ** 2 + 4 * xy * xy) / (xx + yy + 1e-5)
+    edges = smooth((np.sqrt(gaussian_filter(fine * fine, 2 * times)) * (0.35 + 1.3 * straight) - 0.01) / 0.012)
+    crisp = soft + fine * (0.6 + 1.3 * edges)
     crisp = np.clip(crisp, minimum_filter(level, 3) - 0.01, maximum_filter(level, 3) + 0.01)
     return large + (crisp - level)[..., None]
 

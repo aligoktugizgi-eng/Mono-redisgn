@@ -1,15 +1,16 @@
 import { gsap } from "@/lib/gsap";
 import type { Quality } from "@/lib/three-support";
-import { Pace } from "../pace";
+import { Clock } from "../clock";
+import { Pace, reach, type Budget } from "../pace";
 import { halls } from "./halls";
 import { PITCH, SLAB, Storeys } from "./storeys";
 
 /** Share of the window a hall has to fill for its lamps to come on, and below which they go off again. */
 const share = { on: 0.42, off: 0.18 };
-/** Real pixels per frame, to start with and at most. */
-const pixels = { high: [3.4e6, 5.8e6], low: [1.2e6, 1.9e6] } as const;
-/** Real pixels per pixel of the page, at most. Screens with large pixels get the second, for clean edges. */
-const ratio = { most: 2, fine: 1.5 };
+const budgets = {
+  high: { pixels: [3.4, 5.8, 8.4], ratio: [2, 2] },
+  low: { pixels: [1.2, 1.9, 1.9], ratio: [2, 2] },
+} as const satisfies Record<Quality, Budget>;
 
 /**
  * Takes the window down through the building, one to one with the page. Resolves once everything is ready and calls
@@ -44,14 +45,13 @@ export async function ride(building: HTMLElement, canvas: HTMLCanvasElement, qua
   for (let i = 0; i < images.length && !gone; i++) await drawing.load(i);
   if (gone) return stop;
 
+  const clock = new Clock(drawing.gl);
   let [width, height] = [1, 1];
   let pace = { start: 1, finds: new Pace() };
   const resize = () => {
     [width, height] = [stills[0]!.offsetWidth, stills[0]!.offsetHeight];
-    const real = window.devicePixelRatio || 1;
-    const [first, last] = pixels[quality].map((number) => Math.min(ratio.most, Math.sqrt(number / (width * height)))) as [number, number];
-    const start = Math.min(real, first);
-    pace = { start, finds: new Pace(Math.max(1, Math.min(Math.max(real, ratio.fine), last) / start), undefined, real / start) };
+    const { start, most, full } = reach((width * height) / 1e6, budgets[quality], clock.tells);
+    pace = { start, finds: new Pace(most / start, undefined, full) };
     sharpen();
   };
   const sharpen = () => drawing.resize(width, height, pace.start * pace.finds.share);
@@ -80,7 +80,7 @@ export async function ride(building: HTMLElement, canvas: HTMLCanvasElement, qua
     const next = `${at.toFixed(5)} ${lamps.map(({ light }) => light.toFixed(3)).join()}`;
     const now = performance.now();
     if (next === drawn) return void (last = 0);
-    const change = last ? pace.finds.note((now - last) / 1000) : "same";
+    const change = last ? pace.finds.note((now - last) / 1000, clock.read()) : "same";
     if (change === "lost") {
       stop();
       return onLost();
@@ -89,7 +89,7 @@ export async function ride(building: HTMLElement, canvas: HTMLCanvasElement, qua
     // Another size empties the canvas, so this comes before drawing.
     if (change === "changed") sharpen();
     drawn = next;
-    drawing.draw(at, lamps.map(({ light }) => light));
+    clock.measure(() => drawing.draw(at, lamps.map(({ light }) => light)));
   };
   const again = () => {
     drawn = "";

@@ -61,8 +61,6 @@ const hallFragment = /* glsl */ `
   uniform vec2 uOpening;
   /** How far the lamps have come on, from 0 to 1. */
   uniform float uLamps;
-  /** Radius of the blur while a slab passes in front, in window heights. */
-  uniform float uBlur;
   /** Exposure of the photograph. */
   uniform float uLight;
   /** 1 where words start on the left, -1 on the right. */
@@ -75,20 +73,21 @@ const hallFragment = /* glsl */ `
     return textureGrad( uPhoto, ( at - 0.5 ) * uCrop + 0.5, grad.xy, grad.zw ).rgb * uLight;
   }
 
-  /** Out of focus, or a touch sharper than the file. */
-  vec3 focused( vec2 at, vec2 blur ) {
+  /** A touch sharper than the file. */
+  vec3 crisp( vec2 at ) {
     vec3 sharp = photo( at );
-    float wide = blur.y * uFrame.y;
-    if ( wide < 0.4 ) {
-      vec4 fine = grad;
-      grad = vec4( uCrop.x / uFrame.y * 2.2, 0.0, 0.0, uCrop.y / uFrame.y * 2.2 );
-      vec3 soft = photo( at );
-      grad = fine;
-      return max( sharp + ( sharp - soft ) * 0.45, sharp * 0.5 );
-    }
     vec4 fine = grad;
-    grad *= max( 1.0, wide * 0.5 );
-    vec3 sum = sharp;
+    grad = vec4( uCrop.x / uFrame.y * 2.2, 0.0, 0.0, uCrop.y / uFrame.y * 2.2 );
+    vec3 soft = photo( at );
+    grad = fine;
+    return max( sharp + ( sharp - soft ) * 0.25, sharp * 0.5 );
+  }
+
+  /** As a floor that is not quite a mirror shows it. */
+  vec3 blurred( vec2 at, vec2 blur ) {
+    vec4 fine = grad;
+    grad *= max( 1.0, blur.y * uFrame.y * 0.5 );
+    vec3 sum = photo( at );
     for ( int i = 0; i < 11; i ++ ) {
       float turn = ( float( i ) + 1.0 ) * 2.39996323;
       sum += photo( at + vec2( cos( turn ), sin( turn ) ) * blur * sqrt( ( float( i ) + 1.0 ) / 11.0 ) );
@@ -114,11 +113,10 @@ const hallFragment = /* glsl */ `
   float nearness( float below ) { return clamp( log( max( below, uFar ) / uFar ) / log( ( 1.0 - uHorizon ) / uFar ), 0.0, 1.0 ); }
   vec3 night( float light ) { return mix( vec3( 0.105, 0.128, 0.170 ), vec3( 1.0 ), light ); }
 
-  /** Everything that stands in the hall, at a height it has at home. */
-  vec3 standing( vec2 at, float foot, vec2 blur ) {
+  /** Light on what stands in the hall, at a height it has at home. */
+  vec3 lit( float y, float foot ) {
     // Ceilings hang several times higher over the camera than it stands over the floor.
-    float below = max( foot, ( uHorizon - at.y ) / 3.6 );
-    return focused( at, blur ) * night( lamps( nearness( below ) ) );
+    return night( lamps( nearness( max( foot, ( uHorizon - y ) / 3.6 ) ) ) );
   }
 
   /** How much a polished floor mirrors, seen this far below the horizon. */
@@ -131,7 +129,6 @@ const hallFragment = /* glsl */ `
     float px = 1.0 / uFrame.y;
     float aspect = uFrame.x * px;
     vec2 at = vec2( gl_FragCoord.x / uFrame.x, 1.0 - gl_FragCoord.y * px );
-    vec2 blur = vec2( uBlur / aspect, uBlur );
     float foot = vFoot - uHorizon;
     // Height of the eye over this floor, as a share of its height at home.
     float eye = ( uOpening.y - uHorizon ) / ( 1.0 - uHorizon );
@@ -141,11 +138,11 @@ const hallFragment = /* glsl */ `
     vec3 colour;
     float lift = foot * ( eye - 1.0 );
     if ( at.y < stands || eye < 0.002 ) {
-      colour = standing( vec2( at.x, at.y - lift ), foot, blur );
+      colour = crisp( vec2( at.x, at.y - lift ) ) * lit( at.y - lift, foot );
     } else {
       float below = ( at.y - uHorizon ) / eye;
       grad.w /= clamp( eye, 0.02, 1.0 );
-      colour = focused( vec2( at.x, uHorizon + below ), blur * vec2( 1.0, 1.0 / max( eye, 0.05 ) ) );
+      colour = crisp( vec2( at.x, uHorizon + below ) );
       grad.w = uCrop.y * px;
       colour *= night( lamps( nearness( below ) ) );
       // Seen flatter than the camera saw it, the floor mirrors more.
@@ -157,8 +154,8 @@ const hallFragment = /* glsl */ `
         float deep = 0.30 / max( below, 0.01 );
         vec2 wave = textureLod( uWaves, vec2( at.x * aspect * 1.4, deep ), max( log2( 512.0 * px * deep / max( below * eye, 0.004 ) ), 0.0 ) ).rg - 0.5;
         vec2 to = vec2( at.x + wave.x * away * 0.10, stands - away * ( 1.0 + wave.y * 0.5 ) - lift );
-        float soft = uBlur + away * 0.10 + 0.0015;
-        vec3 image = standing( to, foot, vec2( soft * 0.35 / aspect, soft ) );
+        float soft = away * 0.10 + 0.0015;
+        vec3 image = blurred( to, vec2( soft * 0.35 / aspect, soft ) ) * lit( to.y, foot );
         colour = mix( colour, image, more );
       }
     }
@@ -253,7 +250,7 @@ interface Storey {
  * stand on, sawn through. The cut lies in the plane of the page and moves with it, and the halls follow in perspective.
  */
 export class Storeys {
-  private readonly gl: WebGLRenderer;
+  readonly gl: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera = new Camera();
   private readonly storeys: Storey[];
@@ -290,7 +287,6 @@ export class Storeys {
           uFar: { value: 0.02 },
           uLight: { value: hall.light },
           uLamps: { value: 0 },
-          uBlur: { value: 0 },
         },
         vertexShader: hallVertex,
         fragmentShader: hallFragment,
@@ -389,16 +385,12 @@ export class Storeys {
       mesh.visible = to > 0 && from < 1;
       mesh.material.uniforms.uSpan!.value.set(1 - 2 * (from - px), 1 - 2 * (to + px));
     };
-    // The eye is on the slab while it passes the middle of the window, and on the hall once that fills the window.
-    const passing = Math.min(...this.slabs.map((_, i) => Math.abs(top + i * PITCH + SLAB / 2 - 0.5)));
-    const blur = 0.0042 * smoothstep(0.52, 0.12, passing);
     this.storeys.forEach(({ mesh }, i) => {
       const from = top + i * PITCH + SLAB;
       place(mesh, from, from + 1);
-      const { uOpening, uLamps, uBlur } = mesh.material.uniforms;
+      const { uOpening, uLamps } = mesh.material.uniforms;
       uOpening!.value.set(from, from + 1);
       uLamps!.value = lamps[i] ?? 1;
-      uBlur!.value = blur;
     });
     this.slabs.forEach((mesh, i) => {
       const from = top + i * PITCH;
@@ -439,8 +431,3 @@ function smooth(texture: Texture) {
   texture.colorSpace = NoColorSpace;
   return texture;
 }
-
-const smoothstep = (from: number, to: number, x: number) => {
-  const t = Math.min(Math.max((x - from) / (to - from), 0), 1);
-  return t * t * (3 - 2 * t);
-};

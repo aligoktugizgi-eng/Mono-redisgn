@@ -6,6 +6,7 @@ import { Color, CustomToneMapping, MathUtils, Raycaster, Vector2, Vector3, type 
 import type { SystemId } from "@/lib/floor-systems";
 import { gsap, ScrollTrigger, scrollMotionOk, useGSAP } from "@/lib/gsap";
 import type { Quality } from "@/lib/three-support";
+import { Clock } from "../clock";
 import { FINER, Lens } from "../lens";
 import { Pace } from "../pace";
 import { shows, watch } from "../safety";
@@ -73,6 +74,8 @@ export interface FloorSceneProps {
 
 interface StageProps extends FloorSceneProps {
   pace: Pace;
+  /** How far `pace` may go with a card that says how long it works. */
+  finest: number;
   /** Pixels inside the lens for each pixel on the screen. */
   extra: number;
   onCompiled: () => void;
@@ -80,10 +83,14 @@ interface StageProps extends FloorSceneProps {
 }
 
 function Stage(props: StageProps) {
-  const { quality, surface, slider, system, row, picks, hovered, resets, zooms, exploded, entered, calm, pace, extra } = props;
+  const { quality, surface, slider, system, row, picks, hovered, resets, zooms, exploded, entered, calm, pace, finest, extra } = props;
   const { gl, scene, size, viewport, frameloop, invalidate } = useThree();
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const { floor, pictures } = useFloor(quality);
+  const [clock] = useState(() => new Clock(gl));
+  useEffect(() => {
+    if (clock.tells) pace.raise(finest);
+  }, [clock, pace, finest]);
   const now = useRef({ time: 0, frames: 0, flowing: false, stirred: true, air: 0, limit: 0, left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
   /** Something has changed, so the next picture is a new one. Without this, a frame goes on with the last. */
   const stir = useCallback(() => {
@@ -258,7 +265,7 @@ function Stage(props: StageProps) {
     state.time += seconds;
 
     if (state.flowing && state.frames > 8) {
-      const change = pace.note(delta);
+      const change = pace.note(delta, clock.read());
       if (change === "changed") props.onPace();
       if (change === "lost") props.onLost();
     }
@@ -323,14 +330,17 @@ function Stage(props: StageProps) {
     const live = state.flowing || state.stirred || state.frames < 4;
     state.stirred = false;
     let more = live;
-    if (live) draw();
+    if (live) clock.measure(draw);
     else more = refine();
     if (state.frames === 3) {
-      if (!shows(gl)) return props.onLost();
-      // Already on screen: take over from the still picture exactly as it is. Otherwise wait in the dark.
-      const box = surface.current?.getBoundingClientRect();
-      if (box && (box.top > window.innerHeight * 0.75 || box.bottom < 0)) director.hide();
-      props.onReady();
+      void shows(gl).then((well) => {
+        if (!well) return props.onLost();
+        // Already on screen: take over from the still picture exactly as it is. Otherwise wait in the dark.
+        const box = surface.current?.getBoundingClientRect();
+        if (box && (box.top > window.innerHeight * 0.75 || box.bottom < 0)) director.hide();
+        props.onReady();
+        stir();
+      });
     }
     if (more) invalidate();
   }, 1);
@@ -344,9 +354,10 @@ export default function FloorScene(props: FloorSceneProps) {
   const real = window.devicePixelRatio;
   const fine = quality === "high" && real < 1.5 ? real * 1.5 : real;
   const [start, most] = settings[quality].dpr;
-  const [pace] = useState(() => new Pace(Math.min(fine, most) / Math.min(fine, start)));
+  const begin = Math.min(fine, start);
+  const [pace] = useState(() => new Pace(Math.min(fine, most) / begin, undefined, real / begin));
   const [share, setShare] = useState(1);
-  const sharp = Math.min(fine, start) * share;
+  const sharp = begin * share;
   const [phase, setPhase] = useState<"compiling" | "warming" | "ready">("compiling");
   const [onScreen, setOnScreen] = useState(true);
 
@@ -385,7 +396,7 @@ export default function FloorScene(props: FloorSceneProps) {
         watch(gl, onLost);
       }}
     >
-      <Stage {...props} pace={pace} extra={Math.max(1, sharp / real)} onReady={ready} onCompiled={compiled} onPace={paced} />
+      <Stage {...props} pace={pace} finest={quality === "high" ? Math.max(real, 2) / begin : 1} extra={Math.max(1, sharp / real)} onReady={ready} onCompiled={compiled} onPace={paced} />
     </Canvas>
   );
 }

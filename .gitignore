@@ -13,6 +13,7 @@ assets/floor/scans/
 assets/hero/kit/
 assets/hero/full/
 assets/hero/look.*
+assets/film/out/
 __pycache__
 
 # What tests and tools write down

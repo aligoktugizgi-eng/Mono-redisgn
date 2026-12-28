@@ -6,6 +6,7 @@
 //
 //   --out   folder for the pictures, tests/results/walk if left out. --only pictures or --only movement for half of it.
 //   --by 110: pixels per turn of the wheel. --pause 90: milliseconds between two turns.
+//   --window: in a real window, at the pace of this screen. --rounds 2: down the page twice, the second time with everything known.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { option, start, trace, wait } from "./chrome.mjs";
@@ -31,7 +32,13 @@ try {
   await wait(6000);
   console.log(await run(`(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl?.getExtension("WEBGL_debug_renderer_info"); return gl ? gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "no 3D"; })()`));
 
-  if (only !== "pictures") {
+  for (let round = 1; only !== "pictures" && round <= Number(option("rounds", "1")); round += 1) {
+    if (round > 1) {
+      console.log(`\nRound ${round}`);
+      await run("scrollTo({ top: 0, behavior: 'instant' })");
+      await send("Page.reload");
+      await wait(6000);
+    }
     const all = await parts();
     for (const [i, { name }] of all.entries()) {
       const { result, events, spans, names } = await trace(browser, async () => {
@@ -41,7 +48,7 @@ try {
           const { at, end } = await run(`({ at: scrollY, end: document.documentElement.scrollHeight - innerHeight })`);
           const next = (await parts())[i + 1];
           if (at >= end - 2 || (next && at >= next.top - 40)) break;
-          await mouse("mouseWheel", width / 2, height / 2, { deltaX: 0, deltaY: by });
+          await mouse("mouseWheel", width / 2, Math.min(height / 2, 400), { deltaX: 0, deltaY: by });
           await wait(pause);
         }
         await wait(500);

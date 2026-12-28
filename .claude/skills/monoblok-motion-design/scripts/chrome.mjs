@@ -39,8 +39,9 @@ export async function start({ free = false } = {}) {
 
   const site = serve && spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", "3197"], { stdio: "ignore" });
   const profile = mkdtempSync(join(tmpdir(), "monoblok-speed-"));
+  // --window: a real window on this screen, at the pace of this screen.
   const flags = [
-    "--headless=new",
+    ...(process.argv.includes("--window") ? ["--window-position=0,0", "--no-default-browser-check"] : ["--headless=new"]),
     "--remote-debugging-port=9771",
     `--user-data-dir=${profile}`,
     "--no-first-run",
@@ -78,7 +79,8 @@ export async function start({ free = false } = {}) {
       });
     const { targetId } = await send("Target.createTarget", { url: "about:blank" });
     ({ sessionId } = await send("Target.attachToTarget", { targetId, flatten: true }));
-    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: density, mobile: false });
+    // A real window has the size and the pixels of its screen.
+    if (!process.argv.includes("--window")) await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: density, mobile: false });
     await send("Page.enable");
 
     const run = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result?.value;

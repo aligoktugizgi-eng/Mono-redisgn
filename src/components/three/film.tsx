@@ -5,7 +5,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { CustomToneMapping, type Texture } from "three";
 import type { Quality } from "@/lib/three-support";
 import { follow } from "./follow";
-import { Pace } from "./pace";
+import { Clock } from "./clock";
+import { Pace, reach, type Budget } from "./pace";
 import { shows, watch } from "./safety";
 import { settle } from "./settle";
 
@@ -57,30 +58,21 @@ export interface ReelProps extends FilmProps {
 }
 
 const settings = {
-  /**
-   * pixels: real pixels per frame in millions, to start with and at most. Large screens would otherwise pay for
-   * detail nobody sees.
-   * ratio: real pixels per pixel of the page, likewise. Screens with large pixels get up to `fine`, for clean edges.
-   * rest: how long the air keeps drifting when nobody moves, in seconds.
-   */
-  low: { pixels: [0.85, 1.4], ratio: [1.5, 2], rest: 20 },
-  high: { pixels: [2.6, 5.2], ratio: [1.75, 2], rest: 60 },
-} as const satisfies Record<Quality, object>;
-const fine = 1.5;
+  /** rest: how long the air keeps drifting when nobody moves, in seconds. */
+  low: { pixels: [0.85, 1.4, 1.4], ratio: [1.5, 2], rest: 20 },
+  high: { pixels: [2.6, 5.2, 8.4], ratio: [1.75, 2], rest: 60 },
+} as const satisfies Record<Quality, Budget & { rest: number }>;
 
 /** Runs a film: size, mouse, scrolling and frames. `pictures` are those its surfaces need. */
 export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled, onRatio, onAway }: ReelProps, pictures: Iterable<Texture> = []) {
   const { gl, size, viewport, frameloop, invalidate } = useThree();
-  const { pixels, ratio } = settings[quality];
   const rest = film.lull ?? settings[quality].rest;
+  const [clock] = useState(() => new Clock(gl));
   useEffect(() => () => film.dispose(), [film]);
 
   const now = useRef({ frames: 0, still: 0 });
-  const million = (size.width * size.height * film.weight) / 1e6;
-  const real = window.devicePixelRatio;
-  const start = Math.min(real, ratio[0], Math.sqrt(pixels[0] / million));
-  const most = Math.max(start, Math.min(Math.max(real, fine), ratio[1], Math.sqrt(pixels[1] / million)));
-  const [pace] = useState(() => new Pace(most / start, undefined, real / start));
+  const { start, most, full } = reach((size.width * size.height * film.weight) / 1e6, settings[quality], clock.tells);
+  const [pace] = useState(() => new Pace(most / start, undefined, full));
   const [share, setShare] = useState(1);
   useLayoutEffect(() => onRatio(Math.min(most, start * share)), [start, most, share, onRatio]);
   // A new size or resolution empties the canvas, so draw again before the browser can show that.
@@ -151,7 +143,7 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
     state.frames += 1;
 
     if (state.frames > 8) {
-      const change = pace.note(delta);
+      const change = pace.note(delta, clock.read());
       if (change === "changed") setShare(pace.share);
       if (change === "lost") onLost();
     }
@@ -161,9 +153,9 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
     film.calm = state.still / rest;
     let more = state.still < rest;
     if (!more && film.refine && state.frames > 2) more = film.refine();
-    else film.draw();
+    else clock.measure(() => film.draw());
     onAway(film.away);
-    if (state.frames === 2) latest.current[shows(gl) ? "onReady" : "onLost"]();
+    if (state.frames === 2) void shows(gl).then((well) => latest.current[well ? "onReady" : "onLost"]());
     if (more) invalidate();
   }, 1);
 }
