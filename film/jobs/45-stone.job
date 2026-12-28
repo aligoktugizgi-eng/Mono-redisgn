@@ -1,5 +1,5 @@
 set -e
 [ -s tex_new/broken-px.npy ] || venv/bin/python film/stone_tex.py broken $PWD/tex_new; cp tex_new/broken* tex/
-venv/bin/python film/s2stone.py broken $PWD/render/s2a.exr 2880 1620 32
+venv/bin/python film/s2stone.py broken $PWD/render/s2a.exr 2240 1260 32
 [ ! -L pack/s2a ] || rm pack/s2a
 venv/bin/python film/relight.py render/s2a.exr pack/s2a && rm render/s2a.exr

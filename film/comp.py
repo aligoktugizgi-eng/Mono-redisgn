@@ -228,10 +228,9 @@ class Film:
         return develop(a, stops=0.55, contrast=1.32, glow=0.05, vig=0.55)
 
     def polished(self, u, t):
-        p, k = self.pack("s2d"), u / cut.long("polished")
-        a = p.light(join(p.bar(mix(2, 33, k), 1.7, 1.0, 1.4), {"rim": 0.60}))
-        a = self.drift("s2d", self.space("s2d", p.depth, 85), a, k, (0.06, -0.05), (0.0, 0.26))
-        return develop(a, stops=0.15, contrast=1.24, glow=0.08, size=0.024, vig=0.5)
+        """The rendered frames begin a little before the cut, so the shot already moves inside the wipe."""
+        a = self.sequence("s2d", u + 0.30)
+        return develop(a, stops=0.15, contrast=1.30, glow=0.10, size=0.022, threshold=0.7, vig=0.5)
 
     def steel(self, u, t):
         p, k = self.pack("s2b"), u / cut.long("steel")

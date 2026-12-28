@@ -1,4 +1,4 @@
 set -e
-venv/bin/python film/s3b.py concrete $PWD/render/s3concrete.exr 2880 1620 28
+venv/bin/python film/s3b.py concrete $PWD/render/s3concrete.exr 2240 1260 28
 [ ! -L pack/s3concrete ] || rm pack/s3concrete
 venv/bin/python film/relight.py render/s3concrete.exr pack/s3concrete && rm render/s3concrete.exr

@@ -1,4 +1,4 @@
 set -e
-venv/bin/python film/drops.py $PWD/render/drops.exr 2880 1620 28
+venv/bin/python film/drops.py $PWD/render/drops.exr 2240 1260 28
 [ ! -L pack/drops ] || rm pack/drops
 venv/bin/python film/relight.py render/drops.exr pack/drops && rm render/drops.exr

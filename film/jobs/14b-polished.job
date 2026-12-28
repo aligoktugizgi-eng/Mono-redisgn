@@ -1,0 +1,2 @@
+set -e
+venv/bin/python film/s2deep.py $PWD/render/s2d 0 53 1 1600 900 16

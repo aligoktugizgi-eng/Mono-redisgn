@@ -1,4 +1,0 @@
-set -e
-venv/bin/python film/s2stone.py deep $PWD/render/s2d.exr 2880 1620 28
-[ ! -L pack/s2d ] || rm pack/s2d
-venv/bin/python film/relight.py render/s2d.exr pack/s2d && rm render/s2d.exr
