@@ -16,7 +16,9 @@ export function reveal(block: HTMLElement): (() => void)[] {
   if (block.getBoundingClientRect().top < window.innerHeight) return [];
   const marked = gsap.utils.toArray<HTMLElement>("[data-reveal]", block);
   const of = (kind: string) => marked.filter(({ dataset }) => dataset.reveal === kind);
-  const scrollTrigger = (start = "clamp(top 80%)") => ({ trigger: block, start, once: true });
+  // The text of a hall lies near its lower edge. It has to be there by the time the hall fills the window.
+  const usual = block.closest("[data-storey]") ? "top 93%" : "clamp(top 80%)";
+  const scrollTrigger = (start = usual) => ({ trigger: block, start, once: true });
   /** For what may still be far below when its block comes into view. */
   const onItsOwn = (trigger: HTMLElement) => ({ trigger, start: "clamp(top 86%)", once: true });
   const headings = of("lines");

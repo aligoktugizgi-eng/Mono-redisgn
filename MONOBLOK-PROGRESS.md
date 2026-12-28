@@ -2,7 +2,7 @@
 
 This file says what is finished, what is being worked on and what is still open. It is brought up to date with every saved stage.
 
-Last update: 28 December 2026, 08:20 (UK)
+Last update: 28 December 2026, 08:25 (UK)
 
 ## Exact state
 
@@ -33,7 +33,7 @@ Last update: 28 December 2026, 08:20 (UK)
 - [x] Every page tested in three languages for broken pictures, sideways scrolling and accessibility. That found step texts that were too pale and one wrongly built list. Both are repaired
 - [x] Floor viewer and exploded layers: the clear top coat has a solid cut edge that no longer glitters while the floor turns, the sheet under the concrete is creased like real foil (from a scan), and levelled concrete has irregular marks instead of a woven grid. All pictures of the floors are redrawn from this
 - [x] Brands page: on phones and tablets the photo stands beside or above the text, not under it. On laptops the photos are brighter and the upright names are centred
-- [x] The last hall on the homepage is as bright as the other three
+- [x] The last hall on the homepage is as bright as the other three, and the title of a hall is there as soon as the hall fills the screen (on an iPad held sideways it came too late)
 - [x] All 28 pages checked at PC and iPad Pro size for pictures that are shown larger than they are. Ten were a little soft on the iPad, and eight of them arrive larger now. The check is part of the project (`soft.mjs`)
 - [x] Upright tablets get the sharp wide picture of the hall floor at the foot of every page, with its light beside the button
 - [x] What a visitor types or picks before the page has finished loading is kept, in the contact form and in the project filters. It used to get lost
