@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.." || exit 1
 here=$(cygpath -m "$PWD" 2>/dev/null || pwd)
 export UV_CACHE_DIR="$here/.uv/cache" UV_PYTHON_INSTALL_DIR="$here/.uv/python" UV_LINK_MODE=copy PYTHONUTF8=1
-if [ ! -e venv/ready ]; then
+if [ ! -e venv/ready ] || [ film/requirements.txt -nt venv/ready ]; then
   uv venv -q --allow-existing --python 3.13 venv && uv pip install -q --python venv -r film/requirements.txt && touch venv/ready || exit 1
 fi
 python=venv/Scripts/python.exe

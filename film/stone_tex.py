@@ -15,6 +15,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
+import fast  # noqa: F401
 import numpy as np
 
 WORK = Path(__file__).resolve().parent.parent

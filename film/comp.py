@@ -13,6 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import cv2
+import fast  # noqa: F401
 import numpy as np
 
 import cut
@@ -225,7 +226,7 @@ class Film:
         p, k = self.pack("s2a"), u / cut.long("stone")
         a = p.light(join(p.bar(mix(13.5, 25.5, k ** 0.9), 2.2, 1.35, 1.8), {"rim": 0.8}))
         a = self.drift("s2a", self.space("s2a", p.depth, 60), a, k, (-0.08, 0.06), (0.0, 0.42))
-        return develop(a, stops=0.55, contrast=1.32, glow=0.05, vig=0.55)
+        return develop(a, stops=0.85, contrast=1.32, glow=0.05, vig=0.55)
 
     def polished(self, u, t):
         """The rendered frames begin a little before the cut, so the shot already moves inside the wipe."""

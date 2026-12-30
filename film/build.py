@@ -15,6 +15,7 @@ from pathlib import Path
 
 import cut
 import export
+import fast
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -61,6 +62,8 @@ class Task:
         flags = dict(creationflags=0x00004000 | 0x08000000) if WINDOWS else dict(preexec_fn=lambda: os.nice(10))      # low priority, no window
         self.log = open(ROOT / "log" / f"{self.name}.log", "a" if self.step else "w", encoding="utf-8")
         self.run = subprocess.Popen([str(c) for c in self.commands[self.step]], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT, env=env, **flags)
+        if WINDOWS:
+            fast.full_speed(int(self.run._handle))
         self.tick = self.tick or time.time()
 
 
@@ -109,7 +112,7 @@ for name in ("xcoat", "hangar", "epoxy"):
 
 # --- stills with every lamp on its own layer: rendered once, then cleaned and packed
 # The last number: in how many batches the lamps are rendered. All at once would need more than 13 GB of memory in 4K.
-PACKS = {"s1": ("s1.py", (), 200, (), (), 1), "s1e": ("s1.py", (), 160, ("8.5",), (), 1), "s1x": ("s1.py", (), 160, ("0", "empty"), (), 2), "s2b": ("s2b.py", (), 200, (), (), 2), "s2a": ("s2stone.py", ("broken",), 128, (), ("broken",), 3),
+PACKS = {"s1": ("s1.py", (), 200, (), (), 1), "s1e": ("s1.py", (), 160, ("8.5",), (), 1), "s1x": ("s1.py", (), 160, ("0", "empty"), (), 2), "s2b": ("s2b.py", (), 200, (), (), 2), "s2a": ("s2rock.py", (), 160, (), (), 3),
          "s3surface": ("s3b.py", ("surface",), 128, (), (), 3), "s3concrete": ("s3b.py", ("concrete",), 128, (), (), 3), "s3primer": ("s3b.py", ("primer",), 128, (), (), 3), "s3resin": ("s3b.py", ("resin",), 128, (), (), 3),
          "s3hero": ("s3b.py", ("hero",), 128, (), (), 3), "drops": ("drops.py", (), 160, (), (), 3)}
 MIRRORS = {"s1m": ("0", "mirror"), "s1em": ("8.5", "mirror"), "s1xm": ("0", "empty", "mirror")}         # how deep the floor's mirror image lies
@@ -129,7 +132,7 @@ for name, last in MIRRORS.items():
     still(name, 0, 1, "s1.py", (), (W // 2, H // 2), 1, last, (), memory=3 if big else 1.5, minutes=1, kind="mirror")
 for name in (*PACKS, *MIRRORS):
     exrs = sources[name]
-    task(name, [script("relight.py", ",".join(str(e) for e in exrs), ROOT / f"pack/{name}")], [ROOT / f"pack/{name}/names.json"], [f"render {name}.{k}" for k in range(len(exrs))], cores=8, memory=4 if big else 1.5, minutes=3, kind="layers",
+    task(name, [script("relight.py", ",".join(str(e) for e in exrs), ROOT / f"pack/{name}")], [ROOT / f"pack/{name}/names.json"], [f"render {name}.{k}" for k in range(len(exrs))], cores=4 if CARD == "1" else 8, card=CARD == "1", memory=4 if big else 1.5, minutes=2, kind="layers",
          after=lambda exrs=exrs: [e.write_bytes(b"") for e in exrs])         # the packed layers are all the edit needs
 
 # --- moving shots, frame by frame

@@ -6,3 +6,4 @@ opencv-python-headless==5.1.0.95
 OpenEXR==3.5.5
 pyoidn==2.5.1.0
 skia-python==144.1
+pillow==13.0.0

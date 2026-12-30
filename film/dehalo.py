@@ -6,6 +6,7 @@ import sys, os
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import cv2
+import fast  # noqa: F401
 import numpy as np
 
 cv2.setNumThreads(1)
