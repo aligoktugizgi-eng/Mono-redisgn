@@ -12,12 +12,21 @@ export function Picture(image: ImageProps & { src: string }) {
   );
 }
 
+/** For a <picture>: one that shows where `media` holds, as AVIF or WebP. */
+export function Source({ image: { src, srcSet, sizes }, media }: { image: Framing["wide"]; media: string }) {
+  return (
+    <>
+      <source type="image/avif" media={media} srcSet={avif(srcSet)} sizes={sizes} />
+      <source media={media} srcSet={srcSet ?? src} sizes={sizes} />
+    </>
+  );
+}
+
 /** For a <picture> with an <img> of the upright one: the wide one where `media` holds, each of them as AVIF or WebP. */
 export function Sources({ picture: { wide, tall }, media }: { picture: Framing; media: string }) {
   return (
     <>
-      <source type="image/avif" media={media} srcSet={avif(wide.srcSet)} sizes={wide.sizes} />
-      <source media={media} srcSet={wide.srcSet ?? wide.src} sizes={wide.sizes} />
+      <Source image={wide} media={media} />
       <source type="image/avif" srcSet={avif(tall.srcSet)} sizes={tall.sizes} />
     </>
   );

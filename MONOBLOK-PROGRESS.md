@@ -2,7 +2,7 @@
 
 This file says what is finished, what is being worked on and what is still open. It is brought up to date with every saved stage.
 
-Last update: 28 December 2026, 15:40 (UK)
+Last update: 31 December 2026, 13:15 (UK)
 
 ## Exact state
 
@@ -19,6 +19,15 @@ Last update: 28 December 2026, 15:40 (UK)
 - 3D: the epoxy floor that comes apart, the opening films of the floor pages, the hall on the homepage, the rubber ring you can pick up, the cut-open building, and the References plan.
 - The toolkit: 21 skills, three browser and documentation servers, a `lab/` for React Bits, Motion, React Spring, Theatre.js, Rapier and the others, and tests for keyboard, screen reader and phone use.
 - The page no longer freezes on the first scroll. In the slowest test (no graphics card) the longest wait went from 1.9 seconds to 0.24.
+
+## 31 December
+
+Every page was looked at in a low, wide window (1267 x 641), as on a television with enlarged Windows.
+
+- [x] References: the plan of all floors fits into wide windows. Its texts no longer run into the slabs and no corner is cut off
+- [x] Product pages and MonoDizayn: hardly any photograph is shown twice on one page now, and most fit the text beside them better
+- [x] Product pages: the three figures stand in one row, and galleries of three pictures fit into the window. On tablets no field stays empty
+- [x] Contact: address, phone number and e-mail are set like the other headings, and the address no longer breaks in the wrong place
 
 ## 28 December, during the day
 
@@ -55,7 +64,7 @@ Last update: 28 December 2026, 15:40 (UK)
 
 ## Open
 
-- Where to go on: look closely at Expertise, the product pages, References and Contact in a low, wide window. Home, About, MonoDizayn, Distributors and the panels on Brands are done.
+- Two photographs still appear twice: ADFIL on the floor concrete page (as a step and as a product) and the test laboratory on the testing page.
 - On the Windows PC: bring the copy up to date, build it, and measure how smoothly the painted statements, the closing hall and the brand panels run there. They are newer than the last measurement.
 - The photo floors directly under the sawn slabs of the building are a little soft at full width, and so is one photo on the brands page on an iPad. Sharper ones need larger photographs.
 - The still pictures of the scroll films are 1920 pixels wide. They only show on devices where the live 3D does not run.

@@ -45,8 +45,11 @@ export const scenePicture = (film: SystemId | "range", at: number) =>
 /** The coating with its layers apart, from where the drawing on the MonoDizayn page shows it. */
 export const apartPicture = () => framed("floor-apart", apart, false);
 
-/** All floors in the list on one plan, on the references page. */
-export const planPicture = () => framed("plan", plan, false);
+/** All floors in the list on one plan, on the references page. The low one is for the windows of most computers. */
+export const planPicture = () => ({
+  ...framed("plan", plan, false),
+  low: getImageProps({ alt: "", sizes: "100vw", src: "/images/plan-low.webp", width: 2880, height: 1440 }).props,
+});
 
 /** The finished hall at night, behind the call to action at the end of every page. */
 export const closingPicture = () => framed("closing", { wide: [2880, 1200], tall: [1500, 2000] }, false);

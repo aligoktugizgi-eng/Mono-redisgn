@@ -12,7 +12,9 @@ import { partnerText } from "@/lib/partners";
 import { expertiseNav, partnerIds, type Locale } from "@/lib/routes";
 import { site } from "@/lib/site";
 
-const line = "flex min-h-13 w-fit items-center text-h3 sm:min-h-16 sm:text-h2";
+/** The cut of the headings, for what is as large as they are. */
+const large = "font-[560] [font-stretch:112%]";
+const line = `flex min-h-13 w-fit items-center text-h3 sm:min-h-16 sm:text-h2 ${large}`;
 
 /** Where the call to action at the foot of every other page leads. */
 export function ContactPage({ locale }: { locale: Locale }) {
@@ -50,20 +52,18 @@ export function ContactPage({ locale }: { locale: Locale }) {
       </Section>
 
       <Section aria-labelledby="place" tone="soft">
-        <Reveal className="grid items-end gap-x-16 gap-y-10 lg:grid-cols-[1.4fr_1fr]">
-          <div>
-            <h2 id="place" data-reveal className="text-lead text-muted">
-              {text.place.title}
-            </h2>
-            <address data-reveal="lines" className="mt-4 text-h1 not-italic">
-              {footer.address.map((part) => (
-                <span key={part} className="block">
-                  {part}
-                </span>
-              ))}
-            </address>
-          </div>
-          <div data-reveal className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:justify-end">
+        <Reveal>
+          <h2 id="place" data-reveal className="text-lead text-muted">
+            {text.place.title}
+          </h2>
+          <address data-reveal="lines" className={`mt-4 text-h2 not-italic ${large}`}>
+            {footer.address.map((part) => (
+              <span key={part} className="block">
+                {part}
+              </span>
+            ))}
+          </address>
+          <div data-reveal className="mt-10 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <ButtonLink href={site.map} target="_blank" rel="noopener noreferrer" size="lg" arrow>
               {text.place.map}
             </ButtonLink>

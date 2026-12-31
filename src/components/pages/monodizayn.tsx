@@ -57,7 +57,7 @@ export function MonoDizaynPage({ locale }: { locale: Locale }) {
             {process.text}
           </p>
         </Reveal>
-        <Steps items={process.steps} photos={["instruments", "moisture-meter", "xcoat-half", "laser-screed", "straightedge"]} />
+        <Steps items={process.steps} photos={["card-measuring", "moisture-meter", "xcoat-half", "laser-screed", "straightedge"]} />
       </Section>
 
       <Section aria-labelledby="analysis" tone="soft" className="relative isolate">

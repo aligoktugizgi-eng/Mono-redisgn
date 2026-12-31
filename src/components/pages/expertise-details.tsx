@@ -39,7 +39,7 @@ const statementPhoto: Partial<Record<ExpertiseKey, string>> = {
   concrete: "warehouse",
   xcoat: "xcoat-hall",
   polishing: "polished-concrete",
-  testing: "instruments",
+  testing: "narrow-aisle",
 };
 
 /** The floor these two services find. Both leave the same one behind. */
@@ -81,7 +81,7 @@ export function ExpertiseDetails({ locale, id }: { locale: Locale; id: Expertise
           </p>
           {data &&
             (data.every(([value]) => value.length < 5) ? (
-              <dl className="grid gap-x-8 gap-y-7 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+              <dl className="grid gap-x-8 gap-y-7 sm:grid-cols-3 lg:max-bar:grid-cols-1">
                 {data.map(([value, label]) => (
                   <Figure key={label} data-reveal value={value} label={label} />
                 ))}

@@ -5,13 +5,14 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FilmStage } from "@/components/three/film-stage";
 import type { FilmProps } from "@/components/three/film";
+import { framings, isUpright, LOW, type Framing } from "@/components/three/plan/framing";
 import { Button } from "@/components/ui/button";
 import { Facts } from "@/components/ui/facts";
 import { ArrowIcon } from "@/components/ui/icons";
-import { Sources } from "@/components/ui/picture";
+import { Source, Sources } from "@/components/ui/picture";
 import { Container } from "@/components/ui/section";
 import type { ReferencesText } from "@/content/references";
-import { around, layPlan, type FloorPlan as Layout } from "@/lib/floor-plan";
+import { around, layPlan } from "@/lib/floor-plan";
 import { formatArea, formatNumber } from "@/lib/numbers";
 import { planPicture } from "@/lib/opening-picture";
 import { noPicks, type Picks } from "@/lib/project-search";
@@ -20,8 +21,6 @@ import type { Locale } from "@/lib/routes";
 
 const PlanScene = dynamic(() => import("@/components/three/plan/plan-scene"), { ssr: false });
 
-/** Metres of the plan, across and deep. Chosen by the shape of the section. */
-const shapes = { wide: [5.6, 3.5], tall: [3, 5.2] } as const;
 /** How much of the section has to be in view before the floor is laid. */
 const SHARE = 0.35;
 
@@ -50,7 +49,8 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
   const words = useRef<HTMLDivElement>(null);
   const note = useRef<HTMLParagraphElement>(null);
   /** Undefined until the section is near. */
-  const [plan, setPlan] = useState<Layout>();
+  const [framing, setFraming] = useState<Framing>();
+  const plan = useMemo(() => framing && layPlan(...framing.floor, locale === "ar"), [framing, locale]);
   const [ready, setReady] = useState(false);
   const [entered, setEntered] = useState<"now" | "late">();
   const [over, setOver] = useState<number | null>(null);
@@ -70,15 +70,14 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
         const entry = entries.findLast(({ isIntersecting }) => isIntersecting);
         if (!entry) return;
         const { width, height } = entry.boundingClientRect;
-        const [w, d] = shapes[width < height * 0.95 ? "tall" : "wide"];
-        setPlan(layPlan(w, d, locale === "ar"));
+        setFraming(isUpright(width, height) ? framings.tall : matchMedia(LOW).matches ? framings.low : framings.wide);
         observer.disconnect();
       },
       { rootMargin: "100%" },
     );
     observer.observe(section.current!);
     return () => observer.disconnect();
-  }, [locale]);
+  }, []);
   useEffect(() => {
     if (entered) return;
     const observer = new IntersectionObserver((entries) => entries.some(({ isIntersecting }) => isIntersecting) && setEntered(ready ? "now" : "late"), { threshold: SHARE });
@@ -115,7 +114,7 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
         film.onLost();
         setReady(false);
       }}
-      {...{ plan: plan!, kinds, areaOf, picked, frame, lifted, entered, words, note, onTap }}
+      {...{ plan: plan!, framing: framing!, kinds, areaOf, picked, frame, lifted, entered, words, note, onTap }}
       onHover={setOver}
     />
   );
@@ -124,16 +123,17 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
     <section
       ref={section}
       aria-labelledby="plan"
-      className="relative isolate h-[min(100svh,46rem)] min-h-[34rem] overflow-hidden lg:h-[min(100svh,58rem)]"
+      className="relative isolate h-[min(100svh,46rem)] min-h-[34rem] overflow-hidden lg:h-[min(100svh,max(58rem,48vw))]"
     >
       {/* A window wider than the picture shows a slice of it. A narrower one shows the whole floor, with black above and below it. */}
       <picture className="absolute inset-0 -z-10 [container-type:size] rtl:-scale-x-100">
+        <Source image={still.low} media={LOW} />
         <Sources picture={still} media="(min-width: 48rem)" />
         {/* eslint-disable-next-line @next/next/no-img-element -- next/image cannot switch pictures by screen */}
         <img
           {...still.tall}
           alt=""
-          className="absolute top-1/2 size-full -translate-y-1/2 object-cover md:[@container_(max-aspect-ratio:8/5)]:h-auto md:[@container_(max-aspect-ratio:8/5)]:mask-[linear-gradient(transparent,black_10%,black_90%,transparent)]"
+          className="absolute top-1/2 size-full -translate-y-1/2 object-cover md:[@container_(max-aspect-ratio:8/5)]:h-auto md:[@container_(max-aspect-ratio:8/5)]:mask-[linear-gradient(transparent,black_10%,black_90%,transparent)] low:[@container_(max-aspect-ratio:2/1)]:h-auto low:[@container_(max-aspect-ratio:2/1)]:mask-[linear-gradient(transparent,black_10%,black_90%,transparent)]"
         />
       </picture>
       {plan && (

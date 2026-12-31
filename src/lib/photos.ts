@@ -21,20 +21,20 @@ export const expertisePhoto: Record<ExpertiseKey, string> = {
 export const stepPhotos: Record<ExpertiseKey, string[]> = {
   concrete: [
     "instruments",
-    "instruments",
+    "deflectometer",
     "laser-screed",
     "power-trowels",
     "card-joint",
     "fresh-concrete",
     "partners/adfil",
-    "partners/barikell",
+    "dark-floor",
     "card-concrete",
     "partners/permaban",
   ],
-  coating: ["coating-hall", "epoxy", "coating-work"],
-  xcoat: ["xcoat-texture", "xcoat-half", "coating-work", "xcoat-hall"],
-  polishing: ["dark-floor", "crack-repair", "card-polishing", "polished-concrete"],
-  levelling: ["narrow-aisle", "straightedge", "partners/perfector", "card-racks"],
+  coating: ["moisture-meter", "card-coating", "coating-work"],
+  xcoat: ["schmidt-hammer", "coating-hall", "coating-work", "card-measuring"],
+  polishing: ["dark-floor", "crack-repair", "card-concrete", "card-polishing"],
+  levelling: ["narrow-aisle", "straightedge", "card-racks", "instruments"],
   testing: ["moisture-meter", "schmidt-hammer", "deflectometer"],
   maintenance: ["xcoat-scrubber", "renewed-hall", "crack-repair"],
 };
@@ -51,9 +51,9 @@ export const testPhotos = [
   "partners/monoblok-flooring-test-laboratuvar",
 ];
 
+/** Only what the page does not show elsewhere. */
 export const galleries: Partial<Record<ExpertiseKey, string[]>> = {
-  coating: ["epoxy", "coating-work", "card-coating", "coating-hall"],
+  coating: ["epoxy", "coating-hall", "card-gloss"],
   xcoat: ["xcoat-drops", "xcoat-plant", "xcoat-scrubber", "xcoat-food", "xcoat-texture", "xcoat-half"],
-  polishing: ["polished-concrete", "card-polishing", "card-gloss"],
-  maintenance: ["joint-repair", "renewed-hall", "card-joint"],
+  maintenance: ["crack-repair", "renewed-hall", "card-joint"],
 };

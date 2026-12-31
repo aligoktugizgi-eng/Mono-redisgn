@@ -27,6 +27,7 @@ import type { Quality } from "@/lib/three-support";
 import type { Film } from "../film";
 import { connectHands, Rig } from "../floor/rig";
 import { Lens, type Optics } from "../lens";
+import type { Framing, Margins } from "./framing";
 import { Markings, type Marking } from "./markings";
 import { depth, planMaterial, type PlanUniforms } from "./materials";
 
@@ -40,10 +41,6 @@ const settings = {
 const PAGE = "#050505";
 /** Width of the saw-cut joints. Very small floors get narrower ones. */
 const JOINT = 0.011;
-const FIELD = 26;
-/** The shape of the still picture for wide screens. A wider window shows a slice of it, here as there. */
-const SHAPE = 1.6;
-const tangent = Math.tan(MathUtils.degToRad(FIELD / 2));
 /** Side of the cells that tell whether anything higher stands nearby, in metres. */
 const CELL = 0.14;
 
@@ -61,27 +58,14 @@ const letters = { zone: 0.15, name: 0.12, least: 11, after: 0.55 };
 /** The floor is laid along the same line as in the films: seconds it takes, and until the lamps are all on. */
 const laying = { from: -4.2, to: 4.2, lasts: 3.1, lamps: 2.6 };
 
-/** From where the whole plan is seen, and a part of it, on wide and on upright screens. Then where the camera comes from. */
-const views = {
-  wide: { whole: { az: -0.42, pol: 0.93 }, part: { az: -0.2, pol: 0.82 } },
-  tall: { whole: { az: -0.24, pol: 0.66 }, part: { az: -0.16, pol: 0.66 } },
-  start: -0.78,
-};
+/** Where the camera comes from. */
+const start = { az: -0.78, pol: 0.93 };
 
 /** Slabs wait just below the ground. */
 const unlaid = -depth.ground - 0.012;
 
 const at = new Vector3();
 const ray = { from: new Vector3(), way: new Vector3() };
-
-/** Room that texts take from the picture, as shares of it. */
-export interface Margins {
-  top: number;
-  bottom: number;
-  side: number;
-  /** Taken from the side where the texts start, on top of that, when the camera is close to a part of the plan. */
-  words: number;
-}
 
 /**
  * All listed floors as slabs of polished concrete, to scale. A choice lifts its slabs out of the floor, the others sink
@@ -91,7 +75,7 @@ export class Plan implements Film {
   readonly weight = 1.35;
   readonly away = 0;
   calm = 0;
-  readonly camera = new PerspectiveCamera(FIELD, 1, 0.5, 60);
+  readonly camera = new PerspectiveCamera(26, 1, 0.5, 60);
   readonly optics: Optics = { distance: 9, aperture: 0.004 };
   readonly rig: Rig;
   /** Called after each frame, for whatever the page shows next to a slab. */
@@ -121,7 +105,7 @@ export class Plan implements Film {
   private fresh = Infinity;
   private style?: { family: string; rtl: boolean; area: (project: Project) => string };
   private height = 800;
-  private margins: Margins = { top: 0.12, bottom: 0.1, side: 0.05, words: 0 };
+  private margins: Margins;
   private time = 0;
   private entered = false;
   private aspect = 1;
@@ -131,11 +115,13 @@ export class Plan implements Film {
     private readonly gl: WebGLRenderer,
     { stone, ripple }: { stone: Texture; ripple: Texture },
     private readonly plan: FloorPlan,
+    private readonly framing: Framing,
     quality: Quality,
     /** Seen from the other side in Arabic, where the plan starts on the right. */
     private readonly side: 1 | -1 = 1,
   ) {
-    this.rig = new Rig({ az: views.start * side, pol: views.wide.whole.pol, dist: 12, x: 0, y: 0, z: 0 }, [1.6, 16]);
+    this.margins = framing.margins;
+    this.rig = new Rig({ az: start.az * side, pol: start.pol, dist: 12, x: 0, y: 0, z: 0 }, [1.6, 16]);
     const { taps, reach, anisotropy, texels, letters: size } = settings[quality];
     this.zones = new Markings(size, anisotropy);
     this.names = new Markings(size, anisotropy);
@@ -295,7 +281,7 @@ export class Plan implements Film {
 
   private shot() {
     const { frame, plan } = this;
-    const { whole, part } = plan.w < plan.d ? views.tall : views.wide;
+    const { whole, part } = this.framing;
     // The more of the plan is looked at, the more it is seen as the whole is.
     const near = frame ? MathUtils.clamp((1 - Math.max(frame.w / plan.w, frame.d / plan.d)) * 2.2, 0, 1) : 0;
     const view = { az: MathUtils.lerp(whole.az, part.az, near) * this.side, pol: MathUtils.lerp(whole.pol, part.pol, near) };
@@ -304,13 +290,14 @@ export class Plan implements Film {
 
   /** From how far, and at which point, a part of the plan just fills the free part of the picture. */
   private fit({ x, z, w, d }: Plot, { az, pol }: { az: number; pol: number }, raised: number, near: number) {
-    const aspect = Math.min(this.aspect, SHAPE);
+    const { shape, tangent } = this.framing;
+    const aspect = Math.min(this.aspect, shape);
     // What a wider window cuts off at the top and at the bottom. The whole plan has room for it, a part of it has not.
     const cut = ((1 - aspect / this.aspect) / 2) * near;
     const { side } = this.margins;
     const words = this.margins.words * near;
     const [above, below] = [this.margins.top + cut, this.margins.bottom + cut];
-    const probe = new PerspectiveCamera(FIELD, aspect, 0.1, 100);
+    const probe = new PerspectiveCamera(2 * MathUtils.radToDeg(Math.atan(tangent)), aspect, 0.1, 100);
     const target = { x, y: 0, z };
     const room = { x: 1 - side * 2 - words, y: 1 - above - below };
     let dist = 6;
@@ -343,10 +330,11 @@ export class Plan implements Film {
   }
 
   resize(_upright: boolean, width: number, height: number, ratio: number) {
+    const { shape, tangent } = this.framing;
     this.aspect = width / height;
     this.height = height;
     this.camera.aspect = this.aspect;
-    this.camera.fov = 2 * MathUtils.radToDeg(Math.atan(tangent * Math.min(1, SHAPE / this.aspect)));
+    this.camera.fov = 2 * MathUtils.radToDeg(Math.atan(tangent * Math.min(1, shape / this.aspect)));
     this.camera.updateProjectionMatrix();
     this.lens.setSize(Math.round(width * ratio), Math.round(height * ratio));
     if (this.entered) this.shoot("shot");

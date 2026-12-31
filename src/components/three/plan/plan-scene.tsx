@@ -7,10 +7,12 @@ import { gsap, ScrollTrigger, scrollMotionOk, useGSAP } from "@/lib/gsap";
 import type { Category, Project } from "@/lib/projects";
 import { FilmCanvas, useFilm, type FilmProps, type ReelProps } from "../film";
 import { usePictures } from "../settle";
+import { framings, isUpright, type Framing } from "./framing";
 import { Plan } from "./plan";
 
 export interface PlanSceneProps extends FilmProps {
   plan: FloorPlan;
+  framing: Framing;
   kinds: Record<Category, string>;
   areaOf: (project: Project) => string;
   /** The projects that stand out, by their number, and the part of the plan they lie in. Null for all. */
@@ -35,13 +37,13 @@ const files = {
 };
 
 function Floor({ reel, ...props }: Omit<PlanSceneProps, keyof FilmProps> & { reel: ReelProps }) {
-  const { plan, kinds, areaOf, picked, frame, lifted, entered, words, note } = props;
+  const { plan, framing, kinds, areaOf, picked, frame, lifted, entered, words, note } = props;
   const { gl, size, invalidate } = useThree();
   const pictures = usePictures(files[reel.quality], true);
   const film = useMemo(() => {
     const rtl = document.documentElement.dir === "rtl";
-    return new Plan(gl, pictures, plan, reel.quality, rtl ? -1 : 1);
-  }, [gl, pictures, plan, reel.quality]);
+    return new Plan(gl, pictures, plan, framing, reel.quality, rtl ? -1 : 1);
+  }, [gl, pictures, plan, framing, reel.quality]);
   useFilm(film, reel, Object.values(pictures));
 
   const latest = useRef(props);
@@ -83,11 +85,12 @@ function Floor({ reel, ...props }: Omit<PlanSceneProps, keyof FilmProps> & { ree
 
   // On upright screens the texts stand above the floor. On wide ones they fill the corner that its slant leaves free.
   useEffect(() => {
-    const upright = size.width < size.height * 0.95;
+    const { tall, wide } = framings;
     const text = words.current ? (words.current.offsetTop + words.current.offsetHeight) / size.height : 0.2;
-    film.leave(upright ? { top: text + 0.03, bottom: 0.05, side: 0.05, words: 0 } : { top: 0.13, bottom: 0.11, side: 0.045, words: 0.14 });
+    if (isUpright(size.width, size.height)) film.leave({ ...tall.margins, top: text + 0.03 });
+    else film.leave((framing === tall ? wide : framing).margins);
     invalidate();
-  }, [film, size, words, invalidate]);
+  }, [film, framing, size, words, invalidate]);
 
   // The note follows its slab, in front of whatever the camera does.
   useEffect(() => {
