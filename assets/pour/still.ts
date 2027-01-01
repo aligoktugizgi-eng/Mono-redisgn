@@ -8,7 +8,7 @@ const coats = new Map<Shape, Promise<Coat>>();
 async function still(shape: Shape, done: number, stir = 0) {
   if (!coats.has(shape)) {
     const coat = new Coat(gl, shape);
-    coats.set(shape, coat.load("", () => true).then(() => coat));
+    coats.set(shape, coat.load(innerWidth * devicePixelRatio, () => true).then(() => coat));
   }
   const coat = await coats.get(shape)!;
   canvas.style.cssText = `display:block;width:${innerWidth}px;height:${innerHeight}px`;

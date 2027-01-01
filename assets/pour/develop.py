@@ -4,7 +4,7 @@ Turns what scene.py has rendered into the files of the website:
     public/textures/pour-wide-bare.avif     bare concrete in the hall. Light, not picture: see `pack`
     public/textures/pour-wide-mirror.avif   the hall in a level coat
     public/textures/pour-wide-light.avif    red: how much light falls on the floor. Green: where floor is to be seen
-    -sm is for phones and small windows. The still picture comes from render-still.mjs, as the page's own last frame.
+    -sm is for phones and small windows, -xl of the concrete for the largest screens. The still picture comes from render-still.mjs, as the page's own last frame.
 
     python develop.py wide out              # framing, folder with the renders
 
@@ -21,8 +21,12 @@ from scipy.ndimage import gaussian_filter
 given = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else sys.argv[1:]
 FRAME, FOLDER = given[0], Path(given[1]).resolve()
 OUT = Path(given[2]).resolve() if len(given) > 2 else Path(__file__).resolve().parents[2] / "public" / "textures"
-# The widest file of each picture, and how finely it is stored. What lies out of focus needs less of both.
-FILES = {"bare": (2880, 1440, 60, 54), "mirror": (2400, 1280, 64, 60), "light": (1600, 800, 64, 60)}
+# How wide each file is, and how finely it is stored. What lies out of focus needs less of both.
+FILES = {
+    "bare": {"-xl": (3840, 52), "": (2880, 56), "-sm": (1600, 54)},
+    "mirror": {"": (2400, 64), "-sm": (1280, 60)},
+    "light": {"": (1600, 64), "-sm": (800, 60)},
+}
 # The hall is made of greys, so its brightness is enough, and the film on the page turns the shadows to navy.
 GREY = np.array([0.2126, 0.7152, 0.0722], np.float32)
 
@@ -52,7 +56,7 @@ def pack(light):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for kind, (large, small, fine, less) in FILES.items():
+    for kind, files in FILES.items():
         light = load(kind)
         if kind == "light":
             # Of a surface that throws half of it back.
@@ -62,8 +66,12 @@ def main():
         else:
             values = pack(glare(light))
         whole = Image.fromarray(np.uint8(np.clip(values * 255 + np.random.default_rng(3).random(values.shape), 0, 255)))
-        for width, quality, name in ((large, fine, ""), (small, less, "-sm")):
-            width = min(width, whole.width) if FRAME == "wide" else min(round(width * 0.45), whole.width)
+        for name, (width, quality) in files.items():
+            if FRAME == "tall":
+                # A phone shows all of its width, and has at most 1300 pixels for it.
+                if name == "-xl":
+                    continue
+                width = round(width * 0.47)
             size = (width, round(whole.height * width / whole.width))
             file = OUT / f"pour-{FRAME}-{kind}{name}.avif"
             whole.resize(size, Image.LANCZOS).save(file, quality=quality, subsampling="4:4:4" if kind == "light" else "4:0:0", speed=4)

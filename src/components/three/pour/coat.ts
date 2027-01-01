@@ -155,12 +155,14 @@ export class Coat {
     this.view = views[shape];
   }
 
-  async load(size: "" | "-sm", wanted: () => boolean) {
+  /** For a canvas of this many pixels across. */
+  async load(across: number, wanted: () => boolean) {
     const { gl, shape, view } = this;
-    const file = (kind: string, sized: string = size) => `/textures/pour-${shape}-${kind}${sized}.avif`;
+    const size = across > (shape === "wide" ? 1700 : 800) ? "" : "-sm";
+    const file = (kind: string, sized = size) => `/textures/pour-${shape}-${kind}${sized}.avif`;
     const [program] = await Promise.all([
       build(gl, cover, fragment),
-      fetchLight(gl, file("bare"), 0, wanted),
+      fetchLight(gl, file("bare", shape === "wide" && across > 3100 ? "-xl" : size), 0, wanted),
       fetchLight(gl, file("mirror"), 1, wanted),
       fetchLight(gl, file("light"), 2, wanted),
       fetchLight(gl, "/textures/floor-resin.webp", 3, wanted, true),

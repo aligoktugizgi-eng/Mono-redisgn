@@ -31,7 +31,7 @@ export function PourSection({ locale }: { locale: Locale }) {
         <h2 id="pour" className="max-w-4xl text-h1">
           <span className="block">{before}</span> <span className="pour-late block">{after}</span>
         </h2>
-        <div className="pour-late [--late:0.1]">
+        <div className="pour-late [--late:0.17]">
           <p className="mt-5 max-w-md text-lead text-soft/85">{expertise.coating}</p>
           <Link href={routes.coating[locale]} className="group/link mt-6 inline-flex min-h-11 items-center gap-3 font-medium">
             <span className="link-line">{names.coating}</span>

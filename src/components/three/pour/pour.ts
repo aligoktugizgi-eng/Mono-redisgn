@@ -38,8 +38,8 @@ export async function pour(section: HTMLElement, view: HTMLElement, canvas: HTML
   canvas.addEventListener("webglcontextlost", lost, { once: true });
 
   const coat = new Coat(gl, shape);
-  const large = view.clientWidth * Math.min(window.devicePixelRatio, 3) > (shape === "wide" ? 1700 : 800);
-  await coat.load(large ? "" : "-sm", () => !gone).catch((problem: unknown) => {
+  const { ratio } = budgets[quality];
+  await coat.load(view.clientWidth * Math.min(window.devicePixelRatio, ratio[2]), () => !gone).catch((problem: unknown) => {
     stop();
     throw problem;
   });

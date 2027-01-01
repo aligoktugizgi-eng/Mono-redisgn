@@ -468,7 +468,7 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
   }
 }
 @utility pour-late {
-  --in: clamp(0, (var(--poured, 1) - 0.52 - var(--late, 0)) * 5, 1);
+  --in: clamp(0, (var(--poured, 1) - 0.54 - var(--late, 0)) * 6, 1);
   opacity: var(--in);
   translate: 0 calc((1 - var(--in)) * 1.25rem);
 }
