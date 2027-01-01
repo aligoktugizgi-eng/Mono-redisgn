@@ -3,6 +3,7 @@ import { PageHero } from "@/components/layout/page-hero";
 import { Reveal } from "@/components/motion/marks";
 import { Areas } from "@/components/sections/areas";
 import { FloorSection } from "@/components/sections/floor-section";
+import { PourSection } from "@/components/sections/pour-section";
 import { PartnerWall } from "@/components/sections/partner-wall";
 import { ProjectStrip } from "@/components/sections/project-strip";
 import { HeroStage } from "@/components/three/hero/hero-stage";
@@ -37,6 +38,7 @@ export function HomePage({ locale }: { locale: Locale }) {
         }
       />
       <FloorSection locale={locale} />
+      <PourSection locale={locale} />
       <Section space="tight">
         <Reveal>
           <dl className="grid gap-8 sm:grid-cols-3">

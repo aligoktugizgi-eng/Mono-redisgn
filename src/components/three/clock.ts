@@ -47,7 +47,7 @@ export class Clock {
   /** The question the card has not answered yet. One at a time. */
   private asked?: WebGLQuery;
 
-  constructor(gl: WebGLRenderer) {
+  constructor(gl: Pick<WebGLRenderer, "getContext">) {
     this.context = gl.getContext() as WebGL2RenderingContext;
     this.timer = this.context.getExtension("EXT_disjoint_timer_query_webgl2") as Timer | null;
     this.tells = Boolean(this.timer);

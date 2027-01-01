@@ -2,6 +2,8 @@ import type { Category } from "@/lib/projects";
 import type { Locale } from "@/lib/routes";
 
 export interface HomeText {
+  /** One sentence in two parts: what the floor is, and what the coat makes of it. See PourSection. */
+  pour: { before: string; after: string };
   engineering: { title: string; text: string };
   areas: { title: string; items: { field: string; title: string; text: string; photo: string; category: Category }[]; projects: string };
   references: { title: string; text: string; action: string };
@@ -23,6 +25,7 @@ const areas = (items: [field: string, title: string, text: string][]) =>
 /** Texts of the home page of monoblok.com.tr, below its hero. */
 export const homeText: Record<Locale, HomeText> = {
   tr: {
+    pour: { before: "Ham beton", after: "eksiz tek bir yüzeye dönüşür." },
     engineering: {
       title: "Monoblok, endüstriyel zeminleri yalnızca bir uygulama işi olarak değil, işletme performansını taşıyan altyapı olarak ele alır.",
       text: "Keşif, MonoDizayn, doğru malzeme seçimi, uygulama ve performans testleri aynı teknik zincirin parçalarıdır.",
@@ -45,6 +48,7 @@ export const homeText: Record<Locale, HomeText> = {
     partners: { title: "Distribütör olduğumuz firmalar", action: "Portföyün tamamı" },
   },
   en: {
+    pour: { before: "Bare concrete", after: "becomes one seamless surface." },
     engineering: {
       title: "Monoblok treats industrial floors as infrastructure that carries operational performance, not as a simple surface application.",
       text: "Survey, MonoDizayn, material selection, application and performance testing are managed as one technical chain.",
@@ -67,6 +71,7 @@ export const homeText: Record<Locale, HomeText> = {
     partners: { title: "Companies we distribute", action: "The whole portfolio" },
   },
   ar: {
+    pour: { before: "الخرسانة العارية", after: "تتحول إلى سطح واحد بلا فواصل." },
     engineering: {
       title: "تتعامل Monoblok مع الأرضيات الصناعية بوصفها بنية تحتية تحمل أداء التشغيل، لا مجرد تطبيق سطحي.",
       text: "تُدار المعاينة وMonoDizayn واختيار المواد والتنفيذ واختبارات الأداء كسلسلة تقنية واحدة.",

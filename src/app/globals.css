@@ -419,6 +419,60 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
   transition: color 0s 900ms;
 }
 
+/* Concrete that is coated while the page is scrolled. The window onto it holds still for a while, see components/three/pour.
+   --poured is how far the coat has come, from 0 to 1. Without the scene everything is there at once. */
+.pour {
+  position: relative;
+  height: 205svh;
+  background: var(--color-jet);
+  @media (prefers-reduced-motion: reduce), (scripting: none), (forced-colors: active) {
+    height: auto;
+  }
+  &[data-rests="low"] {
+    height: auto;
+  }
+  [data-pour-view] {
+    mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 80%, transparent);
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to right, --alpha(var(--color-jet) / 64%), --alpha(var(--color-jet) / 32%) 32%, transparent 58%);
+      [dir="rtl"] & {
+        transform: scaleX(-1);
+      }
+      @media (orientation: portrait) {
+        background: linear-gradient(to bottom, --alpha(var(--color-jet) / 70%), --alpha(var(--color-jet) / 38%) 34%, transparent 54%);
+      }
+    }
+  }
+  canvas,
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    [dir="rtl"] & {
+      scale: -1 1;
+    }
+  }
+  canvas {
+    visibility: hidden;
+  }
+  &[data-live] canvas {
+    visibility: visible;
+  }
+  &[data-live] picture {
+    visibility: hidden;
+  }
+}
+@utility pour-late {
+  --in: clamp(0, (var(--poured, 1) - 0.52 - var(--late, 0)) * 5, 1);
+  opacity: var(--in);
+  translate: 0 calc((1 - var(--in)) * 1.25rem);
+}
+
 /* The finished hall at the end of every page. Its roof comes out of the black and its floor goes back into it. Live, the canvas
    draws the same picture with lamps that can be switched, see components/three/closing. */
 .finished-hall {

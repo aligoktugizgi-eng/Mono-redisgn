@@ -51,5 +51,8 @@ export const planPicture = () => ({
   low: getImageProps({ alt: "", sizes: "100vw", src: "/images/plan-low.webp", width: 2880, height: 1440 }).props,
 });
 
+/** Concrete in the hall, half under its coat, on the home page. */
+export const pourPicture = () => framed("pour", { wide: [2880, 1440], tall: [1500, 2400] }, false);
+
 /** The finished hall at night, behind the call to action at the end of every page. */
 export const closingPicture = () => framed("closing", { wide: [2880, 1200], tall: [1500, 2000] }, false);

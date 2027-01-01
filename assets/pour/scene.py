@@ -6,6 +6,7 @@ The website draws the liquid itself. What it needs from here are the pictures th
     bare     the concrete, prepared for the coating, with its saw cuts
     mirror   the hall as a level coat of resin mirrors it, seen from under the floor
     light    how much light falls on the floor, without its stains
+    floor    where floor is to be seen, and not what stands on it
     done     the coat itself, to compare the website with
 
     pip install "bpy>=5" numpy pillow
@@ -150,7 +151,7 @@ def main():
             bpy.data.objects.remove(item)
     left, right, far = hall["LEFT"], hall["RIGHT"], hall["FAR"]
     middle, wide, deep = (left + right) / 2, right - left, far + 12
-    look = {"bare": bare, "mirror": bare, "light": lambda: plain("light", (0.5, 0.5, 0.5), 1.0), "done": lambda: plain("done", COAT, 0.035)}[kind]()
+    look = {"bare": bare, "mirror": bare, "floor": lambda: plain("bright", (0, 0, 0), 1.0), "light": lambda: plain("light", (0.5, 0.5, 0.5), 1.0), "done": lambda: plain("done", COAT, 0.035)}[kind]()
     ground = box(look, middle, far / 2 - 4, -0.1, wide, deep, 0.2)
     if kind == "light":
         look.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0
@@ -160,6 +161,18 @@ def main():
             box(joint, 3.92 + k * SLAB[0], far / 2 - 4, 0.0002, 0.008, deep, 0.0006)
         for k in range(-1, 10):
             box(joint, middle, k * SLAB[1] + 0.62, 0.0002, wide, 0.008, 0.0006)
+    # Nothing shines in from outside, where the mirrored picture looks past the foot of the walls.
+    scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0, 0, 0, 1)
+    if kind == "floor":
+        black = plain("black", (0, 0, 0), 1.0)
+        black.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0
+        for mesh in {item.data for item in scene.collection.objects if item.type == "MESH" and item != ground}:
+            mesh.materials.clear()
+            mesh.materials.append(black)
+        main = look.node_tree.nodes["Principled BSDF"]
+        main.inputs["Emission Color"].default_value, main.inputs["Emission Strength"].default_value = (1, 1, 1, 1), 1.0
+        for item in [item for item in scene.collection.objects if item.type == "LIGHT"]:
+            bpy.data.objects.remove(item)
     if kind == "mirror":
         # From as far under the floor as the eye is above it. The floor still throws its light up into the hall.
         ground.visible_camera = False
@@ -176,7 +189,8 @@ def main():
     lamp.location = (8.2, 2.4, 0.50)
     lamp.rotation_euler = (0, math.radians(86), math.radians(8))
     lamp.visible_camera = lamp.visible_glossy = False
-    scene.collection.objects.link(lamp)
+    if kind != "floor":
+        scene.collection.objects.link(lamp)
 
     eye = hall["shoot"](shot, size, samples)
     eye.data.dof.use_dof = True
