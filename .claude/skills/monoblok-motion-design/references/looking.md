@@ -21,6 +21,7 @@ node look.mjs /en/ --at "[data-reveal=slab]" --frames 0,14,30,60,110 --out /tmp/
 node look.mjs /en/ --at "[data-floor-panel]" --live --frames 260 --out /tmp/floor3d          # with 3D
 node look.mjs / --size 390x844 --touch --out /tmp/phone                               # a phone
 node every-page.mjs /en/                                                              # errors on every page
+node hands.mjs --serve                                                                # presses all live 3D, needs a graphics card
 node soft.mjs /en/ /en/expertise/ --size 1194x834 --density 2                         # pictures shown larger than they are
 ```
 

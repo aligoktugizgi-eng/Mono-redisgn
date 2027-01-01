@@ -98,8 +98,8 @@ subject. The old site has no privacy notice. Add one before the form sends by it
 button works. `use-explorer.ts` reads and writes it.
 
 Above the list lies a plan with every listed floor to scale, grouped by kind of site. `src/lib/floor-plan.ts` works out where
-each slab goes. The visitor flies into a group, and a tap on a slab opens its project. Where 3D cannot run, a still picture
-stands there and the list does the same work.
+each slab goes. A tap on a slab opens its project, and picking a kind of site in the filters flies the visitor into that group.
+Where 3D cannot run, a still picture stands there and the list does the same work.
 
 ## Two pictures and a line
 

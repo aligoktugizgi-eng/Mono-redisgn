@@ -2,7 +2,7 @@
 
 This file says what is finished, what is being worked on and what is still open. It is brought up to date with every saved stage.
 
-Last update: 1 January 2027, 12:05 (UK)
+Last update: 1 January 2027, 12:55 (UK)
 
 ## Exact state
 
@@ -19,6 +19,15 @@ Last update: 1 January 2027, 12:05 (UK)
 - 3D: the epoxy floor that comes apart, the opening films of the floor pages, the hall on the homepage, the cut-open building, and the References plan.
 - The toolkit: 21 skills, three browser and documentation servers, a `lab/` for React Bits, Motion, React Spring, Theatre.js, Rapier and the others, and tests for keyboard, screen reader and phone use.
 - The page no longer freezes on the first scroll. In the slowest test (no graphics card) the longest wait went from 1.9 seconds to 0.24.
+
+## 1 January: maintenance check
+
+- [x] References: one press on the plan of all floors opens the project under it, also while the floor is still being laid. Before, the first press only chose a kind of site
+- [x] References: the X always closes a project. Before, it relied on the browser going back a step, and where the browser does not do that, nothing happened
+- [x] Every button, field and menu on all 86 pages was pressed once, as a laptop and as a phone, and all links were followed
+- [x] Everything that is live 3D was pressed and turned on the Windows PC, by mouse and by finger: the epoxy model, the plan and the floor films
+- [x] The private preview was checked the same way
+- [x] New tests for both faults, and `hands.mjs` in the Monoblok skill, which tries all live 3D on a computer with a graphics card
 
 ## 1 January: last polish before the release
 

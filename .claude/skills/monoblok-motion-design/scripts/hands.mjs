@@ -104,9 +104,10 @@ async function plan(page, finger) {
 async function films(page, finger) {
   for (const path of ["/en/expertise/", "/en/expertise/industrial-floor-coating/"]) {
     await page.goto(base + path);
-    await page.evaluate(() => scrollTo(0, 60));
-    await page.waitForTimeout(2500);
     const stops = page.locator("nav a[data-glide]");
+    // Down to the film first, like a visitor. A press in the same moment as a jump would mislead the scrolling.
+    await page.evaluate(() => scrollTo(0, document.querySelector("[data-scene]").getBoundingClientRect().top + scrollY));
+    await page.waitForTimeout(2500);
     const count = await stops.count();
     for (let i = 0; i < count; i += 1) {
       const target = await stops.nth(i).getAttribute("href");
