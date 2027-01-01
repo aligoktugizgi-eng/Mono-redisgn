@@ -41,7 +41,10 @@ export async function start({ free = false } = {}) {
   const profile = mkdtempSync(join(tmpdir(), "monoblok-speed-"));
   // --window: a real window on this screen, at the pace of this screen.
   const flags = [
-    ...(process.argv.includes("--window") ? ["--window-position=0,0", "--no-default-browser-check"] : ["--headless=new"]),
+    ...(process.argv.includes("--window")
+      ? // Windows stops drawing what another window covers, and the measurement would stand still.
+        ["--window-position=0,0", "--no-default-browser-check", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-features=CalculateNativeWinOcclusion"]
+      : ["--headless=new"]),
     "--remote-debugging-port=9771",
     `--user-data-dir=${profile}`,
     "--no-first-run",
