@@ -65,6 +65,10 @@ interactive parts, the 3D pictures, and most of the Arabic, which a native speak
 To add a project, append a row. Search, filters, the plan and the figures at the top follow. Then render the still picture
 of the plan again (`node assets/plan/render-stills.mjs`).
 
+The typeface is one file of 51 KB, `src/fonts/archivo.woff2`, with only the weights, widths and letters this site sets.
+`python assets/fonts/archivo.py --check` says whether a new text needs a letter it does not have, and without `--check` it makes
+the file again.
+
 Photographs were darkened to fit the site with `assets/photos/prepare.py`. Its list says which original became which file. It
 starts from the lossless files that monoblok.com.tr keeps beside its smaller ones, and gives large and dense screens half as
 many pixels again per side, with the fine contrast that such a change of size costs. Nothing is invented in them.
