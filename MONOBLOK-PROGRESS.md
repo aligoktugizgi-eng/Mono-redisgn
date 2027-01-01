@@ -11,7 +11,7 @@ Last update: 1 January 2027, 12:05 (UK)
 - To test it: `npm test` (every page in three languages, and the ways visitors take through the site).
 - To go back to how it was before the tools were added: the commit is `9c62209`.
 - Nothing is online for the public. There is no hosting and nothing was paid for. There is a private preview page that only its owner can open.
-- The copy on the Windows PC is brought up to date when its owner is there to allow it. It is a few saved stages behind.
+- The copy on the Windows PC is brought up to date when its owner is there to allow it. That was last done on 1 January 2027.
 
 ## Finished
 
