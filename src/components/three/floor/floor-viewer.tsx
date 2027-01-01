@@ -158,7 +158,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                 setAway(null);
               }}
               className={clsx(
-                "relative px-gutter py-4 text-start transition-colors duration-300 focus-visible:outline-offset-[-4px] active:bg-navy-3 active:opacity-100 active:duration-75 lg:px-8 lg:py-6 laptop:py-3.5",
+                "relative px-gutter py-4 text-start transition-colors duration-300 focus-visible:outline-offset-[-4px] active:bg-navy-3 active:opacity-100 active:duration-75 lg:px-8 lg:py-6 laptop:py-3.5 squat:py-2",
                 active ? "bg-navy-1" : "bg-jet-soft hover:bg-jet-raised",
               )}
             >
@@ -333,7 +333,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                     onPointerLeave={() => setOnList(-1)}
                     className={clsx(
                       "relative flex flex-col items-center gap-2.5 px-1 py-4 text-center transition-colors duration-300 focus-visible:outline-offset-[-4px] active:bg-navy-3 active:opacity-100 active:duration-75",
-                      "lg:flex-row-reverse lg:justify-between lg:gap-6 lg:px-8 lg:py-5 lg:text-start laptop:py-2.5",
+                      "lg:flex-row-reverse lg:justify-between lg:gap-6 lg:px-8 lg:py-5 lg:text-start laptop:py-2.5 squat:py-1",
                       active ? "bg-navy-1" : index === hovered ? "bg-jet-raised" : "bg-jet-soft",
                     )}
                   >
@@ -344,7 +344,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
                         active ? "scale-x-100" : "scale-x-0",
                       )}
                     />
-                    <Sample system={system} row={index} className="size-9 lg:size-11 laptop:size-10" />
+                    <Sample system={system} row={index} className="size-9 lg:size-11 laptop:size-10 squat:size-9" />
                     <span className={clsx("text-small font-medium lg:hidden", active ? "text-soft" : "text-muted")}>{layer.short}</span>
                     {/* A new system brings new rows. The key restarts their entrance. */}
                     <span key={system} className="hidden animate-rise lg:block" style={{ animationDelay: `${index * 60}ms` }}>
@@ -357,7 +357,7 @@ export function FloorViewer({ text, systems }: FloorViewerProps) {
             })}
           </ol>
 
-          <div data-reveal className="flex flex-col justify-between gap-7 bg-jet-soft px-gutter py-7 lg:px-8 lg:py-8 laptop:gap-4 laptop:py-5">
+          <div data-reveal className="flex flex-col justify-between gap-7 bg-jet-soft px-gutter py-7 lg:px-8 lg:py-8 laptop:gap-4 laptop:py-5 squat:gap-1 squat:py-3.5">
             {/* Every text shares one grid cell, so the height never changes. */}
             <div aria-live="polite" className="grid">
               {systemIds.flatMap((id) =>

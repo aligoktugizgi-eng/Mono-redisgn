@@ -1,7 +1,7 @@
 import rows from "@/content/projects.json";
 import type { ExpertiseKey, Locale } from "./routes";
 
-/** Kinds of site, sorted by hand from the names in the list. */
+/** Kinds of site. Sorted as in the company's catalogue of 2025 where that says what a project was, and from the names everywhere else. */
 export const categories = {
   logistics: { tr: "Depo ve lojistik", en: "Warehouses & logistics", ar: "المستودعات واللوجستيات" },
   airport: { tr: "Havacılık", en: "Airports & aviation", ar: "المطارات والطيران" },

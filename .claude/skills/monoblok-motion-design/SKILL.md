@@ -64,7 +64,8 @@ Report only what was seen in a browser. Say what was not tested.
 | Taking pictures, measuring speed, checking all pages, second opinions | `references/looking.md` |
 | Choosing a skill, server, library, model or material | `references/toolkit.md` |
 
-The project's `README.md` says where each part of the code is. `/en/design-system/` shows all tokens and components.
+The project's `README.md` says where each part of the code is. `/en/design-system/` shows all tokens and components
+under `npm run dev`.
 
 ## Final check
 

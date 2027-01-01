@@ -705,6 +705,8 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
         float apart = smoothstep( 0.004, 0.09, uLayer.y - uNext.y );
         // The bend at the rim turns lights a long way, but what lies behind the plate hardly at all.
         vec3 d = refract( -v, normalize( mix( n, g, 0.8 * face ) ), 0.667 );
+        // The blade leaves fine upright marks on a side.
+        float kerf = 0.6 * texture2D( uResin, vec2( run * 9.0, y * 0.8 + 0.2 ) ).b + 0.4 * texture2D( uResin, vec2( run * 31.0, y * 1.7 + 0.6 ) ).b;
         vec3 through;
         if ( soft < 2e-5 && face > 0.5 ) through = plate( p, d, uLayer.y, uShape.z, apart );
         else if ( soft < 2e-5 ) {
@@ -718,6 +720,9 @@ export function sheetMaterial(options: Options, surfaces: Surfaces, look: SheetL
             vec3 m = normalize( n + along * to.x * 0.36 + vec3( 0.0, to.y * 0.2, 0.0 ) );
             through += min( plate( p + dx * to.y * 0.5 + dy * to.x * 0.5, refract( -v, m, 0.667 ), uLayer.y, uShape.z, apart ), 2.0 ) / 12.0;
           }
+          // Its light comes in from above and gets lost on the way down.
+          float rise = clamp( y / uShape.z, 0.0, 1.0 );
+          through *= mix( 0.34, 1.25, rise * rise * ( 1.5 - 0.5 * rise ) ) * ( 0.62 + 0.76 * kerf );
         } else {
           // Within one pixel of a rounded edge the look sweeps over half the hall.
           through = vec3( 0.0 );

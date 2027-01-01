@@ -13,7 +13,7 @@ npm run build && npm start
 - 28 pages per language: home, about, expertise with seven pages, MonoDizayn, references, distributors with thirteen
   product lines, brands, contact. `sitemap.ts` lists them all from `src/lib/routes.ts`.
 - A wrong address is answered with status 404 in its own language, see `next.config.ts`.
-- `/en/design-system/` shows every token and component. Search engines are told to leave it out.
+- `/en/design-system/` shows every token and component, with `npm run dev` only. The finished site leaves it out.
 
 ```bash
 npm run build && npm test      # every page and what visitors do, as a phone and as a laptop

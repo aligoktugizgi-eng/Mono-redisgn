@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { PageHero } from "@/components/layout/page-hero";
 import { Reveal } from "@/components/motion/marks";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -57,7 +58,9 @@ function Swatches({ items }: { items: typeof ground }) {
   );
 }
 
+/** For whoever works on the site: `npm run dev` shows it. Visitors of the finished site get the page for wrong addresses. */
 export default function DesignSystemPage() {
+  if (process.env.NODE_ENV === "production") notFound();
   return (
     <>
       <PageHero

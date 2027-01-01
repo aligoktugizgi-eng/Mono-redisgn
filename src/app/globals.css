@@ -3,6 +3,8 @@
 
 /* Laptop windows: wide, but too short for roomy panels. */
 @custom-variant laptop (@media (min-width: 64rem) and (max-height: 56rem));
+/* The lowest windows on a computer, such as a television with enlarged Windows. */
+@custom-variant squat (@media (min-width: 64rem) and (max-height: 45rem));
 /* Windows on a computer, clearly wider than high. As LOW in three/plan/framing.ts. */
 @custom-variant low {
   @media (min-width: 64rem) and (min-aspect-ratio: 7/4), (min-width: 101.5rem) {

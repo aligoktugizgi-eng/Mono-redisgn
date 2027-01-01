@@ -42,7 +42,7 @@ components:
 **This system is locked.** The owner chose it, and the pages, their order and their layout belong to it. Any design tool, skill or
 person working here keeps it and reports weaknesses inside it. A new theme, font, colour or page structure needs the owner's own words.
 
-The values above mirror `src/app/globals.css`, which is the source. `/en/design-system/` shows them in use. The reasons, the motion and
+The values above mirror `src/app/globals.css`, which is the source. `/en/design-system/` shows them in use under `npm run dev`. The reasons, the motion and
 the 3D standards are in the skill `monoblok-motion-design`, which decides whenever two sources disagree.
 
 ## Overview
