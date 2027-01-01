@@ -23,8 +23,8 @@ FRAME, FOLDER = given[0], Path(given[1]).resolve()
 OUT = Path(given[2]).resolve() if len(given) > 2 else Path(__file__).resolve().parents[2] / "public" / "textures"
 # How wide each file is, and how finely it is stored. What lies out of focus needs less of both.
 FILES = {
-    "bare": {"-xl": (3840, 52), "": (2880, 56), "-sm": (1600, 54)},
-    "mirror": {"": (2400, 64), "-sm": (1280, 60)},
+    "bare": {"-xl": (3840, 78), "": (2880, 76), "-sm": (1600, 70)},
+    "mirror": {"": (2400, 72), "-sm": (1280, 66)},
     "light": {"": (1600, 64), "-sm": (800, 60)},
 }
 # The hall is made of greys, so its brightness is enough, and the film on the page turns the shadows to navy.

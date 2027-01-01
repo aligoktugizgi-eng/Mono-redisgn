@@ -215,8 +215,8 @@ export class Coat {
       const before = far.slice();
       for (let i = 0; i < COLUMNS; i += 1) {
         let sum = 0;
-        for (let k = -5; k <= 5; k += 1) sum += before[Math.min(Math.max(i + k, 0), COLUMNS - 1)]!;
-        far[i] = sum / 11;
+        for (let k = -11; k <= 11; k += 1) sum += before[Math.min(Math.max(i + k, 0), COLUMNS - 1)]!;
+        far[i] = sum / 23;
       }
     }
     for (let i = 0; i < COLUMNS; i += 1) {
