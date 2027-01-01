@@ -210,13 +210,14 @@ export class Coat {
       const x = way * guess;
       far[i] = guess + 0.13 * Math.min(1, front) * hills(x * 2.1 + 7, 3) + 0.035 * Math.min(1, front) * hills(x * 7.3, 4);
     }
-    // Where two lobes meet, thick resin closes the gap.
+    // Where two lobes meet, thick resin closes the gap. The upright picture looks at a narrower piece of the edge.
+    const reach = this.shape === "wide" ? 14 : 26;
     for (let round = 0; round < 3; round += 1) {
       const before = far.slice();
       for (let i = 0; i < COLUMNS; i += 1) {
         let sum = 0;
-        for (let k = -11; k <= 11; k += 1) sum += before[Math.min(Math.max(i + k, 0), COLUMNS - 1)]!;
-        far[i] = sum / 23;
+        for (let k = -reach; k <= reach; k += 1) sum += before[Math.min(Math.max(i + k, 0), COLUMNS - 1)]!;
+        far[i] = sum / (2 * reach + 1);
       }
     }
     for (let i = 0; i < COLUMNS; i += 1) {

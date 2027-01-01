@@ -443,7 +443,7 @@ main:has(address) + footer [aria-labelledby="footer-cta"] {
         transform: scaleX(-1);
       }
       @media (orientation: portrait) {
-        background: linear-gradient(to bottom, --alpha(var(--color-jet) / 70%), --alpha(var(--color-jet) / 38%) 34%, transparent 54%);
+        background: linear-gradient(to bottom, --alpha(var(--color-jet) / 84%), --alpha(var(--color-jet) / 68%) 36%, transparent 56%);
       }
     }
   }
