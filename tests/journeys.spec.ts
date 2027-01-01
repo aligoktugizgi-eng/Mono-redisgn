@@ -121,3 +121,21 @@ test("the filters on References count right, and survive a reload", async ({ pag
   await page.reload();
   await expect(count).toContainText(expected);
 });
+
+test("without 3D, what follows the coated floor comes into view in time", async ({ page }) => {
+  await page.addInitScript(() => {
+    const own = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return kind.startsWith("webgl") ? null : Reflect.apply(own, this, [kind, ...rest]);
+    } as typeof own;
+  });
+  await page.goto("/en/");
+  const wall = page.locator("[aria-labelledby=partners] [data-reveal=slab]");
+  // By now the page has worked out where everything starts to appear.
+  await expect(wall).toHaveCSS("opacity", "0");
+  // Once a visitor sets off, the section of that floor finds out that there is no 3D and gets shorter. All below it moves up.
+  await page.evaluate(() => scrollTo({ top: innerHeight, behavior: "instant" }));
+  await expect(page.locator(".pour")).toHaveAttribute("data-rests", "low");
+  await wall.evaluate((element) => scrollTo({ top: element.getBoundingClientRect().top + scrollY - innerHeight * 0.6, behavior: "instant" }));
+  await expect(wall).toHaveCSS("opacity", "1");
+});

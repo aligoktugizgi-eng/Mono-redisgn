@@ -53,6 +53,10 @@ is built in Blender from real parts, and its light is traced once (`assets/hero`
 - **Mirrors show a real room.** The floors in the viewer mirror `assets/hall`, a rendered hall, and not only drawn lamps. A shape
   that visitors recognise in a reflection does more for gloss than any roughness value.
 
+The coated floor on the homepage (`three/pour`) takes this further: bare concrete, and the hall as a level coat mirrors it, are
+two renders from the same spot, one of them from under the floor. The shader only has to work out the liquid: where its edge is,
+how high it stands, and which part of the mirrored picture it shows. That is one triangle and five pictures.
+
 ## Materials
 
 Physically based values in linear colour. The eye forgives a wrong colour sooner than a wrong roughness.

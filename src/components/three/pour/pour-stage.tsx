@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useRef } from "react";
-import { gsap, motionOk, useGSAP } from "@/lib/gsap";
+import { gsap, motionOk, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { detectQuality } from "@/lib/three-support";
 
 interface PourStageProps {
@@ -31,6 +31,8 @@ export function PourStage({ labelledBy, still, children }: PourStageProps) {
           delete section.dataset.live;
           section.dataset.rests = section.getBoundingClientRect().top > window.innerHeight ? "low" : "high";
           section.style.removeProperty("--poured");
+          // Everything below has moved up. Without this it would come into view a whole window too late.
+          ScrollTrigger.refresh();
         };
         const load = async () => {
           const quality = detectQuality();

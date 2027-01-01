@@ -2,7 +2,7 @@
 
 This file says what is finished, what is being worked on and what is still open. It is brought up to date with every saved stage.
 
-Last update: 31 December 2026, 13:15 (UK)
+Last update: 1 January 2027, 12:05 (UK)
 
 ## Exact state
 
@@ -19,6 +19,28 @@ Last update: 31 December 2026, 13:15 (UK)
 - 3D: the epoxy floor that comes apart, the opening films of the floor pages, the hall on the homepage, the cut-open building, and the References plan.
 - The toolkit: 21 skills, three browser and documentation servers, a `lab/` for React Bits, Motion, React Spring, Theatre.js, Rapier and the others, and tests for keyboard, screen reader and phone use.
 - The page no longer freezes on the first scroll. In the slowest test (no graphics card) the longest wait went from 1.9 seconds to 0.24.
+
+## 1 January: last polish before the release
+
+- [x] Homepage: the section with the elastic ring is gone, as you asked. In its place epoxy runs in over bare concrete while you scroll, until the floor is a mirror. The hall was rendered in Blender on the RTX 4070 Ti, the liquid is worked out live
+- [x] Homepage: in the cut-open building and in the floor films the words arrive together with the floor, above all on phones
+- [x] Epoxy model: the sawn edge of the clear top coat has its light from above and fine saw marks, measured against a path-traced picture from Blender. All pictures with it were drawn again
+- [x] Epoxy model: in low windows the model, its four layers, the text and the link fit into one view
+- [x] References: 28 projects now stand under the kind of site that the catalogue of 2025 puts them in
+- [x] Typeface in one file of 51 KB instead of 172, so every first visit is faster
+- [x] All 81 addresses that search engines know from monoblok.com.tr work on the new site
+- [x] The overview of colours and parts is no longer part of the finished site
+- [x] Measured on the Windows PC at 60 pictures a second, all the way down the homepage: 12 of 1,150 pictures late on the first visit, 1 on the second
+
+The catalogue and the website do not agree on a few things. The site keeps what monoblok.com.tr says:
+
+| | monoblok.com.tr and this site | Catalogue 2025 |
+| --- | --- | --- |
+| Experience | 29+ years | 27 years (25 in some texts) |
+| Floors built | 30M+ m² | 25 million m² (20 in some texts) |
+| Vestel, 2nd stage, Manisa (575) | 110,000 m² | 152,000 m² |
+| Alkataş, Tarsus Şişecam (445) | 4,000 m² | 75,000 m² |
+| Projects under way | 7 | 35 |
 
 ## 31 December
 
@@ -65,7 +87,6 @@ Every page was looked at in a low, wide window (1267 x 641), as on a television 
 ## Open
 
 - Two photographs still appear twice: ADFIL on the floor concrete page (as a step and as a product) and the test laboratory on the testing page.
-- On the Windows PC: bring the copy up to date, build it, and measure how smoothly the painted statements, the closing hall and the brand panels run there. They are newer than the last measurement.
 - The photo floors directly under the sawn slabs of the building are a little soft at full width, and so is one photo on the brands page on an iPad. Sharper ones need larger photographs.
 - The still pictures of the scroll films are 1920 pixels wide. They only show on devices where the live 3D does not run.
 - Speed on a real iPad and iPhone is not measured yet. Safari's engine was tested here without a graphics chip.
@@ -75,5 +96,5 @@ Every page was looked at in a low, wide window (1267 x 641), as on a television 
 
 - A service for the contact form, and the privacy (KVKK) notice that goes with it.
 - Real project photographs in a larger size. The ones on monoblok.com.tr are small, and enlarging them does not add detail.
-- A look at the project list (categories, and entry 446, which is marked "teklif"), and a native speaker for the Arabic.
+- A look at the table above, and at entry 446 of the project list, which is marked "teklif" (an offer). A native speaker for the Arabic.
 - Where the site should be hosted, and whether the GitHub repository should be private. It is public now.

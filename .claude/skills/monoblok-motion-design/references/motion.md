@@ -45,6 +45,8 @@ Server components only mark what moves (`marks.tsx`), and `entrances.ts` knows h
 - A new kind of content may get a new entrance if it says something about that content. Add it to the table, or use one of these.
 - The server sends everything visible. Scripts set the hidden state, and only for blocks below the window. So nobody without
   scripts, with reduced motion or with a slow phone waits for text.
+- On touch screens entrances start earlier (`top 90%`) and take two thirds of the time: a thumb moves a page faster than a wheel.
+  The words of a hall set off with the hall, and those of a film follow the thumb (`--told`), not the camera that glides after it.
 - Triggers use `clamp(top 80%)` and `once`. A block taller than the window gives each of its texts its own trigger, because
   otherwise the lower ones play where nobody sees them.
 - Clean up: `clearProps` at the end, and return an undo function for whatever was added to the page. `useGSAP` with
@@ -138,4 +140,6 @@ media.add(motionOk, () => {
 - A CSS variable that changes on a parent in every frame lays out all its children anew. Set `transform` on the thing itself.
 - Something that is only see-through still takes clicks and focus. A closed panel also needs `visibility: hidden`.
 - A CSS transition on something GSAP moves makes both fight. Clear or avoid the transition.
+- Whatever changes its height after loading has to call `ScrollTrigger.refresh()`. The coated floor got shorter without 3D, and
+  everything below it came into view a whole window too late. `tests/journeys.spec.ts` walks past it.
 - A trigger measured while a picture above it had no height fires too early. Every picture gets its width and height.
