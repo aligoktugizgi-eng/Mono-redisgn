@@ -79,6 +79,10 @@ export class Story implements Film {
     return this.at;
   }
 
+  get told() {
+    return this.goal;
+  }
+
   private get scenes() {
     return this.plot.scenes;
   }

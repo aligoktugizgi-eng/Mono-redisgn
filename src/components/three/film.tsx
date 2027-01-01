@@ -26,6 +26,8 @@ export interface Film {
   calm: number;
   /** How far the camera has come from its opening shot, in scenes. The text of the page keeps step with it. */
   readonly away: number;
+  /** Where the page itself has been scrolled to, in scenes. The camera glides after it, but words must not: a thumb is quick. */
+  readonly told?: number;
   /**
    * Lets visitors turn the model on a surface of the page, by mouse, touch and keyboard. Returns how to stop.
    * `wake` asks for frames.
@@ -54,7 +56,7 @@ export interface ReelProps extends FilmProps {
   onCompiled: () => void;
   /** Real pixels per pixel of the page that suit this screen and device. */
   onRatio: (ratio: number) => void;
-  onAway: (away: number) => void;
+  onAway: (away: number, told?: number) => void;
 }
 
 const settings = {
@@ -155,7 +157,7 @@ export function useFilm(film: Film, { quality, flip, onReady, onLost, onCompiled
     let more = state.still < rest;
     if (!more && film.refine && state.frames > 2) more = film.refine();
     else clock.measure(() => film.draw());
-    onAway(film.away);
+    onAway(film.away, film.told);
     if (state.hidden && state.frames > 1) {
       const next = rehearsal.step();
       if (next === "changed") setShare(pace.share);
@@ -189,17 +191,19 @@ export function FilmCanvas({ exposure = 1, children, ...props }: FilmCanvasProps
   }, []);
 
   const onCompiled = useCallback(() => setCompiled(true), []);
-  const away = useRef("0.000");
-  const onAway = useCallback((value: number) => {
-    const next = value.toFixed(3);
-    if (next === away.current) return;
-    away.current = next;
-    holder.current?.closest("section")?.style.setProperty("--away", next);
+  const said = useRef<Record<string, string>>({ "--away": "0.000" });
+  const onAway = useCallback((away: number, told?: number) => {
+    for (const [name, value] of [["--away", away], ["--told", told]] as const) {
+      const next = value?.toFixed(3);
+      if (next === undefined || next === said.current[name]) continue;
+      said.current[name] = next;
+      holder.current?.closest("section")?.style.setProperty(name, next);
+    }
   }, []);
   // Without the live scene, nothing fades.
   useEffect(() => {
     const section = holder.current?.closest("section");
-    return () => void section?.style.removeProperty("--away");
+    return () => ["--away", "--told"].forEach((name) => section?.style.removeProperty(name));
   }, []);
 
   return (

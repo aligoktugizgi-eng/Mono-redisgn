@@ -16,11 +16,15 @@ export function reveal(block: HTMLElement): (() => void)[] {
   if (block.getBoundingClientRect().top < window.innerHeight) return [];
   const marked = gsap.utils.toArray<HTMLElement>("[data-reveal]", block);
   const of = (kind: string) => marked.filter(({ dataset }) => dataset.reveal === kind);
-  // The text of a hall lies near its lower edge. It has to be there by the time the hall fills the window.
-  const usual = block.closest("[data-storey]") ? "top 93%" : "clamp(top 80%)";
-  const scrollTrigger = (start = usual) => ({ trigger: block, start, once: true });
+  // The words of a hall lie near its lower edge. They set off with the hall itself, or a flick of the thumb would be there first.
+  const hall = block.closest<HTMLElement>("[data-storey]");
+  const thumb = window.matchMedia("(pointer: coarse)").matches;
+  const usual = hall ? "top 82%" : thumb ? "clamp(top 90%)" : "clamp(top 80%)";
+  const scrollTrigger = (start = usual) => ({ trigger: hall ?? block, start, once: true });
   /** For what may still be far below when its block comes into view. */
-  const onItsOwn = (trigger: HTMLElement) => ({ trigger, start: "clamp(top 86%)", once: true });
+  const onItsOwn = (trigger: HTMLElement) => ({ trigger, start: thumb ? "clamp(top 94%)" : "clamp(top 86%)", once: true });
+  /** A thumb moves a page faster than a wheel does, so words take less time there. */
+  const quick = hall || thumb ? 0.62 : 1;
   const headings = of("lines");
   const rules = of("rule");
 
@@ -31,7 +35,7 @@ export function reveal(block: HTMLElement): (() => void)[] {
       linesClass: "reveal-line",
       autoSplit: true,
       onSplit: ({ lines }) =>
-        gsap.from(lines, { yPercent: 115, duration: 1.25, stagger: gathered(0.1), ease: "power4.out", scrollTrigger: scrollTrigger() }),
+        gsap.from(lines, { yPercent: 115, duration: 1.25 * quick, stagger: gathered(0.1 * quick), ease: "power4.out", scrollTrigger: scrollTrigger() }),
     });
   }
 
@@ -54,14 +58,14 @@ export function reveal(block: HTMLElement): (() => void)[] {
     if (rule) sheets.set(rule, [...(sheets.get(rule) ?? []), text]);
     else free.push(text);
   }
-  if (block.offsetHeight > window.innerHeight) for (const text of free) sweep([text], { scrollTrigger: onItsOwn(text) });
-  else if (free.length) sweep(free, { delay: headings.length ? 0.2 : 0, stagger: gathered(0.12), scrollTrigger: scrollTrigger() });
+  if (block.offsetHeight > window.innerHeight) for (const text of free) sweep([text], { scrollTrigger: onItsOwn(text) }, quick);
+  else if (free.length) sweep(free, { delay: headings.length && quick === 1 ? 0.2 : 0, stagger: gathered(0.12 * quick), scrollTrigger: scrollTrigger() }, quick);
   const lines = rules.length - 1;
   sheets.forEach((texts, rule) => slide(texts, rule, { delay: 0.3 + ROWS * lines * gathering(rules.indexOf(rule) / (lines || 1)), scrollTrigger: scrollTrigger() }));
 
   for (const list of of("each")) {
     const { length } = list.children;
-    sweep([...list.children], { delay: 0.2, duration: 1, stagger: { amount: Math.min(1, length * 0.08), ease: gathering }, scrollTrigger: scrollTrigger() });
+    sweep([...list.children], { delay: 0.2 * quick, duration: quick, stagger: { amount: Math.min(1, length * 0.08) * quick, ease: gathering }, scrollTrigger: scrollTrigger() }, quick);
   }
 
   const wide = of("widen");
@@ -86,10 +90,10 @@ export function reveal(block: HTMLElement): (() => void)[] {
 const ROWS = 0.14;
 const isRtl = () => document.documentElement.dir === "rtl";
 
-/** Light passes over it in the direction of reading, as over a floor that is being checked. */
-function sweep(texts: Element[], vars: gsap.TweenVars) {
+/** Light passes over it in the direction of reading, as over a floor that is being checked. In a hurry it does not build up speed first. */
+function sweep(texts: Element[], vars: gsap.TweenVars, quick = 1) {
   const mask = (edge: number) => `linear-gradient(${isRtl() ? -102 : 102}deg, rgba(0, 0, 0, 1) ${edge - 40}%, rgba(0, 0, 0, 0) ${edge}%)`;
-  gsap.fromTo(texts, { maskImage: mask(0) }, { maskImage: mask(140), duration: 1.4, ease: "power2.inOut", clearProps: "maskImage", ...vars });
+  gsap.fromTo(texts, { maskImage: mask(0) }, { maskImage: mask(140), duration: 1.4 * quick, ease: quick < 1 ? "power2.out" : "power2.inOut", clearProps: "maskImage", ...vars });
 }
 
 /** The line a text hangs from, if there is one in its row. */

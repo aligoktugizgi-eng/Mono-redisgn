@@ -6,7 +6,7 @@ import { halls } from "./halls";
 import { PITCH, SLAB, Storeys } from "./storeys";
 
 /** Share of the window a hall has to fill for its lamps to come on, and below which they go off again. */
-const share = { on: 0.42, off: 0.18 };
+const share = { on: 0.22, off: 0.08 };
 const budgets = {
   high: { pixels: [3.4, 5.8, 8.4], ratio: [2, 2, 3] },
   low: { pixels: [1.2, 1.9, 1.9], ratio: [2, 2, 2] },
@@ -68,7 +68,7 @@ export async function ride(building: HTMLElement, canvas: HTMLCanvasElement, qua
       if (wanted === lamp.on && !now) return;
       lamp.on = wanted;
       if (now) lamp.light = Number(wanted);
-      else gsap.to(lamp, { light: Number(wanted), duration: wanted ? 1.7 : 1, ease: "none", overwrite: true });
+      else gsap.to(lamp, { light: Number(wanted), duration: wanted ? 1.1 : 0.9, ease: "none", overwrite: true });
     });
 
   let drawn = "";

@@ -388,10 +388,11 @@ html[data-turn="match"] {
   }
 }
 
-/* Text in step with a film: --away is where the film is, --at the scene it belongs to. Without a film it simply stands there. */
+/* Text in step with a film: --told is where the page has been scrolled to, --at the scene it belongs to. It is there as soon as
+   it comes up over the edge of the window, and fades on its way out. Without a film it simply stands there. */
 @utility scene-text {
-  --off: calc(var(--away, var(--at)) - var(--at));
-  opacity: clamp(0, calc(2.3 - 5 * max(var(--off), -1 * var(--off))), 1);
+  --off: calc(var(--told, var(--away, var(--at))) - var(--at));
+  opacity: clamp(0, min(3.5 + 5 * var(--off), 2.3 - 5 * var(--off)), 1);
   translate: 0 calc(var(--off) * -4rem);
 }
 
