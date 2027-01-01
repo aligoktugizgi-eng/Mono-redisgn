@@ -53,6 +53,3 @@ export const planPicture = () => ({
 
 /** The finished hall at night, behind the call to action at the end of every page. */
 export const closingPicture = () => framed("closing", { wide: [2880, 1200], tall: [1500, 2000] }, false);
-
-/** The stage with things to pick up, on the home page. */
-export const benchPicture = () => framed("bench", plan, false);

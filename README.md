@@ -40,7 +40,6 @@ is locked in `DESIGN.md`. `lab/` is a workbench with its own packages for trying
 | `src/components/layout/logo.tsx` | The official white logo |
 | `src/components/three/hero` | Live 3D hero |
 | `src/components/three/floor` | Interactive floor systems |
-| `src/components/three/bench` | Elastic ring to pick up, stretch and drop |
 | `src/components/three/cutaway` | The cut-open building on the home page |
 | `src/components/three/plan` | The floor plan of all projects |
 | `src/components/three/marking` | The floor that a page's main statement is painted on |
@@ -136,14 +135,6 @@ Held for a moment, a layer comes along with the hand. Heavy ones follow more slo
 go, it swings back to its place, or drops if the floor is assembled. Pinching, two buttons and the keys + and - zoom.
 With reduced motion it stays interactive, but the camera does not travel. How the model is made: `assets/floor/README.md`.
 
-## Things to pick up
-
-On the home page an elastic ring lies on a floor. Fingers or the mouse pick it up, stretch and throw it, and a button does
-the same for the keyboard. One of the four systems is the floor. The physics is our own (`world.ts`, `rubber.ts`). The ring is built from small tetrahedra that resist stretching a
-little and losing volume a lot, so whatever is pulled long gets thin. Lying on the floor it creeps back into its round
-shape (`recall`), so it never stays kinked. Beside the ring, a finger scrolls the page. The still picture comes from
-`node assets/bench/render-stills.mjs`.
-
 ## Statements on the floor
 
 The main statement of a page is painted on a concrete floor, and scrolling takes a lamp down over it, the way a finished floor
@@ -187,7 +178,7 @@ back to the middle of the page, before the film has loaded.
 
 ## What shines mirrors a real hall
 
-The glossy layers, the ring and its floor mirror one hall with roof, trusses, racks and dock doors. Blender traced its light
+The glossy layers mirror one hall with roof, trusses, racks and dock doors. Blender traced its light
 once (`assets/hall/hall.py`), and the shaders look into that picture from wherever they are. Its long lights are worked out
 exactly on top (`studio.ts`), so they stay sharp at any size. The stone in the concrete was scanned: see `assets/floor/README.md`.
 
@@ -203,7 +194,7 @@ On the pages for levelling, testing and maintenance, a laser goes down the same 
 renewed (`upkeep.ts`). The reflection of the lamps shows the difference.
 Visitors keep the still picture if they prefer reduced motion, save data, have little memory, lack WebGL 2 or get slow frames.
 All 3D pictures go through one lens, `lens.ts`: focus, glow, grain, and a shutter that smears what a fast camera passes.
-Where nothing moves any more, the floor viewer and the ring go on with the picture (`refine`): 64 exposures add up, each
+Where nothing moves any more, the floor viewer goes on with the picture (`refine`): 64 exposures add up, each
 seen through another spot of the lens and a fraction of a pixel to the side. Blur then falls behind outlines as in a real
 camera, and edges come out clean. After that nothing is drawn until something moves again.
 `pace.ts` finds the sharpest picture each device can draw in time: more pixels while frames come on time, fewer when not.

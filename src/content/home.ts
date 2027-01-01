@@ -2,16 +2,6 @@ import type { Category } from "@/lib/projects";
 import type { Locale } from "@/lib/routes";
 
 export interface HomeText {
-  /** The stage with things to pick up, see BenchStage. */
-  bench: {
-    title: string;
-    text: string;
-    surface: string;
-    hint: string;
-    lift: string;
-    floors: string;
-    note: string;
-  };
   engineering: { title: string; text: string };
   areas: { title: string; items: { field: string; title: string; text: string; photo: string; category: Category }[]; projects: string };
   references: { title: string; text: string; action: string };
@@ -33,15 +23,6 @@ const areas = (items: [field: string, title: string, text: string][]) =>
 /** Texts of the home page of monoblok.com.tr, below its hero. */
 export const homeText: Record<Locale, HomeText> = {
   tr: {
-    bench: {
-      title: "Kaldırın. Esnetin. Bırakın.",
-      text: "Elastik bir halka, seçtiğiniz zeminin üzerinde.",
-      surface: "Zemin üzerinde elastik bir halka bulunan 3D sahne. Bakış açısını ok tuşlarıyla, yakınlığı artı ve eksi tuşlarıyla değiştirin.",
-      hint: "Halkayı tutup kaldırın. Çevresine bakmak için boşluktan sürükleyin.",
-      lift: "Kaldırıp bırakın",
-      floors: "Zemin sistemi",
-      note: "Sahne bir canlandırmadır, test sonucu değildir.",
-    },
     engineering: {
       title: "Monoblok, endüstriyel zeminleri yalnızca bir uygulama işi olarak değil, işletme performansını taşıyan altyapı olarak ele alır.",
       text: "Keşif, MonoDizayn, doğru malzeme seçimi, uygulama ve performans testleri aynı teknik zincirin parçalarıdır.",
@@ -64,15 +45,6 @@ export const homeText: Record<Locale, HomeText> = {
     partners: { title: "Distribütör olduğumuz firmalar", action: "Portföyün tamamı" },
   },
   en: {
-    bench: {
-      title: "Lift it. Stretch it. Let it go.",
-      text: "An elastic ring, on the floor you choose.",
-      surface: "3D scene with an elastic ring on a floor. Look around with the arrow keys, move closer with plus and minus.",
-      hint: "Pick the ring up. Drag beside it to look around.",
-      lift: "Lift and drop",
-      floors: "Floor system",
-      note: "The scene is an illustration, not a test result.",
-    },
     engineering: {
       title: "Monoblok treats industrial floors as infrastructure that carries operational performance, not as a simple surface application.",
       text: "Survey, MonoDizayn, material selection, application and performance testing are managed as one technical chain.",
@@ -95,15 +67,6 @@ export const homeText: Record<Locale, HomeText> = {
     partners: { title: "Companies we distribute", action: "The whole portfolio" },
   },
   ar: {
-    bench: {
-      title: "ارفعها. مدّها. أفلتها.",
-      text: "حلقة مرنة على الأرضية التي تختارها.",
-      surface: "مشهد ثلاثي الأبعاد فيه حلقة مرنة على أرضية. غيّر زاوية النظر بمفاتيح الأسهم والقرب بمفتاحي زائد وناقص.",
-      hint: "التقط الحلقة. واسحب بجانبها لتغيير زاوية النظر.",
-      lift: "ارفع وأفلت",
-      floors: "نظام الأرضية",
-      note: "المشهد توضيحي وليس نتيجة اختبار.",
-    },
     engineering: {
       title: "تتعامل Monoblok مع الأرضيات الصناعية بوصفها بنية تحتية تحمل أداء التشغيل، لا مجرد تطبيق سطحي.",
       text: "تُدار المعاينة وMonoDizayn واختيار المواد والتنفيذ واختبارات الأداء كسلسلة تقنية واحدة.",

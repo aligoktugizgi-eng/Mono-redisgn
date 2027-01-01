@@ -8,6 +8,8 @@ same picture with more lamps in it. All sizes are in metres: x across, y into th
     python hall.py wide out/wide 0.25 32       # framing, folder, size (1 is final), samples
 
 A fifth and sixth value render only a part of the height, for a close look: 0.2 0.5 is from 20 to 50 % seen from below.
+
+`../pour/scene.py` builds the same hall for the floor that is coated on the homepage, and stands closer to the ground.
 """
 import math
 import random
@@ -17,12 +19,6 @@ from pathlib import Path
 import bpy
 import addon_utils
 from mathutils import Matrix, Vector
-
-HERE = Path(__file__).resolve().parent
-FRAME = sys.argv[1]
-OUT = Path(sys.argv[2]).resolve()
-SIZE = float(sys.argv[3])
-SAMPLES = int(sys.argv[4])
 
 # Pixels, height of the eye, where it stands, how it turns, focal length on a 36 mm frame, and the shift of the lens.
 FRAMES = {
@@ -337,53 +333,66 @@ for item in scene.collection.objects:
     if item.name.startswith("night"):
         item.lightgroup = "night"
 
-shot = FRAMES[FRAME]
-lens = bpy.data.cameras.new("eye")
-lens.sensor_fit = "HORIZONTAL"
-lens.lens = shot["lens"]
-lens.shift_x, lens.shift_y = shot["shift"]
-eye = bpy.data.objects.new("eye", lens)
-eye.location = shot["eye"]
-eye.rotation_euler = (math.pi / 2, 0, shot["turn"])
-scene.collection.objects.link(eye)
-scene.camera = eye
 
-render = scene.render
-render.engine = "CYCLES"
-render.resolution_x, render.resolution_y = (round(v * SIZE) for v in shot["size"])
-render.resolution_percentage = 100
-if len(sys.argv) > 6:
-    render.use_border = render.use_crop_to_border = True
-    render.border_min_y, render.border_max_y = float(sys.argv[5]), float(sys.argv[6])
-    render.border_min_x, render.border_max_x = 0.60, 0.95
-cycles = scene.cycles
-cycles.samples = SAMPLES
-cycles.use_adaptive_sampling = False
-cycles.use_denoising = False
-cycles.max_bounces, cycles.diffuse_bounces, cycles.glossy_bounces = 7, 4, 5
-cycles.sample_clamp_indirect = 8
-cycles.caustics_reflective = False
-cycles.device = "CPU"
-for kind in ("OPTIX", "CUDA", "HIP", "METAL"):
-    try:
-        cards = bpy.context.preferences.addons["cycles"].preferences
-        cards.compute_device_type = kind
-        cards.get_devices()
-        if any(device.type == kind for device in cards.devices):
-            for device in cards.devices:
-                device.use = device.type == kind
-            cycles.device = "GPU"
-            break
-    except TypeError:
-        continue
-layer.cycles.denoising_store_passes = True
-image = render.image_settings
-if hasattr(image, "media_type"):
-    image.media_type = "MULTI_LAYER_IMAGE"
-image.file_format = "OPEN_EXR_MULTILAYER"
-image.color_depth = "16"
-image.exr_codec = "ZIP"
-OUT.mkdir(parents=True, exist_ok=True)
-render.filepath = str(OUT / "hall.exr")
-bpy.ops.render.render(write_still=True)
-print("written", render.filepath, cycles.device)
+def shoot(shot, size, samples):
+    """Puts up the camera and sets Cycles up, on the graphics card where there is one."""
+    lens = bpy.data.cameras.new("eye")
+    lens.sensor_fit = "HORIZONTAL"
+    lens.lens = shot["lens"]
+    lens.shift_x, lens.shift_y = shot["shift"]
+    eye = bpy.data.objects.new("eye", lens)
+    eye.location = shot["eye"]
+    eye.rotation_euler = (math.pi / 2, 0, shot["turn"])
+    scene.collection.objects.link(eye)
+    scene.camera = eye
+
+    render = scene.render
+    render.engine = "CYCLES"
+    render.resolution_x, render.resolution_y = (round(v * size) for v in shot["size"])
+    render.resolution_percentage = 100
+    cycles = scene.cycles
+    cycles.samples = samples
+    cycles.use_adaptive_sampling = False
+    cycles.use_denoising = False
+    cycles.max_bounces, cycles.diffuse_bounces, cycles.glossy_bounces = 7, 4, 5
+    cycles.sample_clamp_indirect = 8
+    cycles.caustics_reflective = False
+    cycles.device = "CPU"
+    for kind in ("OPTIX", "CUDA", "HIP", "METAL"):
+        try:
+            cards = bpy.context.preferences.addons["cycles"].preferences
+            cards.compute_device_type = kind
+            cards.get_devices()
+            if any(device.type == kind for device in cards.devices):
+                for device in cards.devices:
+                    device.use = device.type == kind
+                cycles.device = "GPU"
+                break
+        except TypeError:
+            continue
+    return eye
+
+
+def main():
+    frame, out, size, samples = sys.argv[1], Path(sys.argv[2]).resolve(), float(sys.argv[3]), int(sys.argv[4])
+    shoot(FRAMES[frame], size, samples)
+    render = scene.render
+    if len(sys.argv) > 6:
+        render.use_border = render.use_crop_to_border = True
+        render.border_min_y, render.border_max_y = float(sys.argv[5]), float(sys.argv[6])
+        render.border_min_x, render.border_max_x = 0.60, 0.95
+    layer.cycles.denoising_store_passes = True
+    image = render.image_settings
+    if hasattr(image, "media_type"):
+        image.media_type = "MULTI_LAYER_IMAGE"
+    image.file_format = "OPEN_EXR_MULTILAYER"
+    image.color_depth = "16"
+    image.exr_codec = "ZIP"
+    out.mkdir(parents=True, exist_ok=True)
+    render.filepath = str(out / "hall.exr")
+    bpy.ops.render.render(write_still=True)
+    print("written", render.filepath, scene.cycles.device)
+
+
+if __name__ == "__main__":
+    main()

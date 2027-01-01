@@ -37,7 +37,8 @@ Do not bring these back in another form:
   warehouses. They looked broken. Photographs stay rigid there.
 - The same rise and fade on every section. It reads as a template.
 - Bright or saturated blue. Navy has to read as black until something is picked, hovered or pressed.
-- Steel ball and cube beside the elastic ring. Only the ring stays.
+- Toys: an elastic ring, a steel ball and a cube to pick up and throw on a floor. The owner found it childish. What visitors
+  move here are floors, lamps and plans.
 
 ## The loop
 

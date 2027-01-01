@@ -123,9 +123,7 @@ moves (1/75 s). There is no second effects library, because each one would draw 
 - Something held follows the hand like a real weight: light parts quickly (38 per second), heavy ones slowly (13). It never
   passes through its neighbours, which give way on a cushion of air.
 - Released parts swing back on a soft spring, or drop if the floor is assembled. Heavy things bounce once, barely.
-- Rubber is a body of small tetrahedra (`bench/rubber.ts`): it resists stretching a little and losing volume a lot, so what is pulled
-  long gets thin. It remembers its round shape and creeps back within seconds.
-- Fixed steps (1/600 s for rubber, 1/240 s for layers) with what is left over carried on. A step that follows the frame rate behaves
+- Fixed steps (1/240 s) with what is left over carried on. A step that follows the frame rate behaves
   differently on every device.
 - Clamp speeds and what a hand can pull. Check that nothing gets stuck, leaves the floor or shakes at rest.
 - Physics belongs where visitors expect to grab something. Not in photographs, and not in text.
@@ -153,7 +151,7 @@ moves (1/75 s). There is no second effects library, because each one would draw 
 ## When to add a tool
 
 The scenes need no physics, effects or animation library now. Tried with this project's versions on 28 December 2026, packed size for
-visitors: Rapier 0.21 with soft bodies 1.6 MB (our own ring 4 KB), React Three Rapier 0.8 MB without soft bodies, React
+visitors: Rapier 0.21 with soft bodies 1.6 MB, React Three Rapier 0.8 MB without soft bodies, React
 Postprocessing 45 KB and another full picture per effect, Motion 55 KB, React Spring 17 KB. These would change that:
 
 - Many bodies that collide, or things that tear: Rapier, on that page only and loaded when it is needed.

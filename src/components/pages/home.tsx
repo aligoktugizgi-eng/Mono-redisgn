@@ -2,7 +2,6 @@ import { CompanyData } from "@/components/layout/company-data";
 import { PageHero } from "@/components/layout/page-hero";
 import { Reveal } from "@/components/motion/marks";
 import { Areas } from "@/components/sections/areas";
-import { BenchSection } from "@/components/sections/bench-section";
 import { FloorSection } from "@/components/sections/floor-section";
 import { PartnerWall } from "@/components/sections/partner-wall";
 import { ProjectStrip } from "@/components/sections/project-strip";
@@ -38,7 +37,6 @@ export function HomePage({ locale }: { locale: Locale }) {
         }
       />
       <FloorSection locale={locale} />
-      <BenchSection locale={locale} />
       <Section space="tight">
         <Reveal>
           <dl className="grid gap-8 sm:grid-cols-3">

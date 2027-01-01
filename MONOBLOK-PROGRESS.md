@@ -16,7 +16,7 @@ Last update: 31 December 2026, 13:15 (UK)
 ## Finished
 
 - 28 pages in each of the three languages (Turkish, English, Arabic), with a working menu, links, project filters and a contact form that says honestly that no service is connected yet.
-- 3D: the epoxy floor that comes apart, the opening films of the floor pages, the hall on the homepage, the rubber ring you can pick up, the cut-open building, and the References plan.
+- 3D: the epoxy floor that comes apart, the opening films of the floor pages, the hall on the homepage, the cut-open building, and the References plan.
 - The toolkit: 21 skills, three browser and documentation servers, a `lab/` for React Bits, Motion, React Spring, Theatre.js, Rapier and the others, and tests for keyboard, screen reader and phone use.
 - The page no longer freezes on the first scroll. In the slowest test (no graphics card) the longest wait went from 1.9 seconds to 0.24.
 
@@ -46,7 +46,7 @@ Every page was looked at in a low, wide window (1267 x 641), as on a television 
 
 ## The night of 27 to 28 December
 
-- [x] Glossy layers and the rubber ring mirror a real hall with its roof, trusses, racks and doors, not only strips of light
+- [x] Glossy layers mirror a real hall with its roof, trusses, racks and doors, not only strips of light
 - [x] Concrete, quartz and resin made from real scans in far higher resolution
 - [x] All 53 photographs rebuilt from the lossless originals of monoblok.com.tr, sent in up to 2560 pixels
 - [x] The band at the foot of every page is black with white light, no longer steel blue

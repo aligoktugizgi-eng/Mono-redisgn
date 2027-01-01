@@ -68,7 +68,7 @@ measured time.
 
 | Library | Good for | What the site uses today |
 | --- | --- | --- |
-| Rapier, React Three Rapier | Many bodies that collide, piles, things that tear | Own soft body for the ring, 4 KB instead of 0.8 to 1.6 MB |
+| Rapier, React Three Rapier | Many bodies that collide, piles, things that tear | Quartz grains were settled with it once, in `lab/`. Nothing on the site needs it live |
 | React Postprocessing | Trying an effect in minutes | Own lens: blur, shutter, tone and 64 samples at rest |
 | Motion, React Spring | Comparing a spring | GSAP and own springs. One animation engine is enough |
 | React Bits | An idea for one effect | Rebuilt in our light. Licence: not for sale as a component |

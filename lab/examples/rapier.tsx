@@ -1,5 +1,5 @@
 // Rapier 0.21: a soft ring falls onto the slab. A click throws it up again.
-// Its surface is drawn as beads. The site's own ring (src/components/three/bench/rubber.ts) does this with 4 KB instead of 1.6 MB.
+// Its surface is drawn as beads.
 import RAPIER from "@dimforge/rapier3d-compat";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, use, useLayoutEffect, useMemo, useRef } from "react";
