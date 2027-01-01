@@ -83,7 +83,7 @@ export const referencesText: Record<Locale, ReferencesText> = {
     plan: {
       title: "Bütün zeminler, tek planda",
       text: "Her plak listedeki bir proje. Büyüklüğü, listede yazan alanıyla orantılı.",
-      hint: "Zeminde bir alan türü seçin, sonra bir plağa dokunup projesini açın.",
+      hint: "Projesini açmak için bir plağa dokunun.",
       surface: "Bütün zeminlerin 3B planı. Sürükleyerek veya ok tuşlarıyla çevirin.",
       back: "Bütün plan",
     },
@@ -138,7 +138,7 @@ export const referencesText: Record<Locale, ReferencesText> = {
     plan: {
       title: "Every floor, on one plan",
       text: "Each slab is one project in the list, as large as the area given there.",
-      hint: "Pick a kind of site on the floor, then tap a slab to open its project.",
+      hint: "Tap any slab to open its project.",
       surface: "3D plan of all floors. Drag it or use the arrow keys to turn it.",
       back: "Whole plan",
     },
@@ -193,7 +193,7 @@ export const referencesText: Record<Locale, ReferencesText> = {
     plan: {
       title: "كل الأرضيات على مخطط واحد",
       text: "كل بلاطة مشروع في القائمة، وحجمها بحسب المساحة المذكورة فيها.",
-      hint: "اختر نوع الموقع على الأرضية، ثم المس بلاطة لفتح مشروعها.",
+      hint: "المس أي بلاطة لفتح مشروعها.",
       surface: "مخطط ثلاثي الأبعاد لجميع الأرضيات. اسحبه أو استخدم مفاتيح الأسهم لتدويره.",
       back: "المخطط كاملاً",
     },

@@ -41,8 +41,8 @@ interface FloorPlanProps {
 const still = planPicture();
 
 /**
- * Every floor in the list as one slab, all to the same scale. From afar the kinds of site are pressed, from close by the
- * projects. It always shows what the search below has found.
+ * Every floor in the list as one slab, all to the same scale. A press on any of them opens its project. It always shows
+ * what the search below has found.
  */
 export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open, onOpen }: FloorPlanProps) {
   const section = useRef<HTMLElement>(null);
@@ -90,16 +90,13 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
     if (!plan) return [];
     const { slabs } = plan;
     if (open) return slabs.flatMap(({ project }, i) => (project.n === open ? [i] : []));
-    if (over === null) return [];
-    return filtered ? [over] : slabs.flatMap(({ project }, i) => (project.category === slabs[over]!.project.category ? [i] : []));
-  }, [plan, open, over, filtered]);
+    return over === null ? [] : [over];
+  }, [plan, open, over]);
 
   const projectsIn = (n: number) => count.replace("{n}", formatNumber(n, locale));
   const areaOf = useCallback(({ area }: Project) => (area ? formatArea(area, locale) : ""), [locale]);
   const onTap = (at: number) => {
-    const { project } = plan!.slabs[at]!;
-    if (filtered) onOpen(project.n);
-    else pick({ category: project.category });
+    onOpen(plan!.slabs[at]!.project.n);
     setOver(null);
   };
 
@@ -203,9 +200,9 @@ export function FloorPlan({ locale, text, count, kinds, picks, pick, found, open
         <span className="mb-3 block rounded-cut border border-line-strong bg-jet/90 px-4 py-2.5 text-center text-small backdrop-blur-sm">
           {slab && (
             <>
-              <span className="block font-medium">{filtered ? slab.project.name : kinds[slab.project.category]}</span>
+              <span className="block font-medium">{slab.project.name}</span>
               <span className="block text-muted tabular-nums">
-                {filtered ? <Facts items={[placeOf(slab.project), areaOf(slab.project)]} /> : projectsIn(lifted.length)}
+                <Facts items={[placeOf(slab.project), areaOf(slab.project)]} />
               </span>
             </>
           )}

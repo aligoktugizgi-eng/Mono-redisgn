@@ -501,7 +501,8 @@ export class Plan implements Film {
       };
       clip(from.x, way.x, mx - w / 2, mx + w / 2);
       clip(from.z, way.z, mz - d / 2, mz + d / 2);
-      clip(from.y, way.y, -depth.ground, this.state.getX(i));
+      // A slab that is still on its way counts as if it lay in its place.
+      clip(from.y, way.y, -depth.ground, Math.max(this.state.getX(i), moods.left.top));
       if (enter < leave) [nearest, found] = [enter, i];
     });
     return found;
@@ -550,7 +551,7 @@ export class Plan implements Film {
         onMove: wake,
         onDrag: point,
         onTap: (x, y) => {
-          pressed = this.stands ? this.under(x, y) : null;
+          pressed = this.entered ? this.under(x, y) : null;
         },
         onHover: (x, y) => {
           point(x, y);

@@ -11,6 +11,13 @@ const address = (picks: Picks, project?: number) => {
   return `${location.pathname}${params.size ? `?${params}` : ""}`;
 };
 
+/** Some frames and busy browsers refuse to change the address. The page has to work without it. */
+const write = (how: "pushState" | "replaceState", state: unknown, to: string) => {
+  try {
+    history[how](state, "", to);
+  } catch {}
+};
+
 /** What was set in the fields before the scripts were there to hear it. */
 const early = (fields: HTMLElement) => {
   const set = [...fields.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[name]")].filter(({ name, value }) => value !== noPicks[name as keyof Picks]);
@@ -19,19 +26,20 @@ const early = (fields: HTMLElement) => {
 
 /**
  * What is searched for, and the project that is open. Both stand in the address of the page: a view can be shared
- * and survives a reload, and the browser's back button closes a project.
+ * and survives a reload, and the browser's back button closes a project. What is on screen never waits for the address.
  */
 export function useExplorer() {
   const [picks, setPicks] = useState(noPicks);
   const [open, setOpen] = useState<number>();
   const late = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
   const fields = useRef<HTMLDivElement>(null);
 
   const pick = useCallback((change: Partial<Picks>) => {
     setPicks((now) => {
       const next = { ...now, ...change };
       clearTimeout(late.current);
-      late.current = setTimeout(() => history.replaceState(null, "", address(next)), pause);
+      late.current = setTimeout(() => write("replaceState", null, address(next)), pause);
       return next;
     });
   }, []);
@@ -51,30 +59,33 @@ export function useExplorer() {
     return () => {
       window.removeEventListener("popstate", read);
       clearTimeout(late.current);
+      clearTimeout(leaving.current);
     };
   }, [pick]);
 
   const show = useCallback(
     (project: number) => {
-      clearTimeout(late.current);
-      // Only the first one is a step of its own. Leafing through the others stays on that step.
-      if (open) history.replaceState({ ...history.state }, "", address(picks, project));
-      else {
-        history.replaceState(null, "", address(picks));
-        history.pushState({ opened: true }, "", address(picks, project));
-      }
       setOpen(project);
+      clearTimeout(late.current);
+      clearTimeout(leaving.current);
+      // Only the first one is a step of its own. Leafing through the others stays on that step.
+      if (open || history.state?.opened) write("replaceState", { ...history.state }, address(picks, project));
+      else {
+        write("replaceState", null, address(picks));
+        write("pushState", { opened: true }, address(picks, project));
+      }
     },
     [open, picks],
   );
 
   const close = useCallback(() => {
-    if (history.state?.opened) history.back();
-    else {
-      // The visitor came straight to this project.
-      history.replaceState(null, "", address(picks));
-      setOpen(undefined);
-    }
+    setOpen(undefined);
+    const tidy = () => write("replaceState", null, address(picks));
+    // The visitor came straight to this project.
+    if (!history.state?.opened) return tidy();
+    history.back();
+    // Where a browser does not go back, the project leaves the address this way.
+    leaving.current = setTimeout(() => history.state?.opened && tidy(), 600);
   }, [picks]);
 
   return { fields, picks, pick, open, show, close };

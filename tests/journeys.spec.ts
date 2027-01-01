@@ -139,3 +139,33 @@ test("without 3D, what follows the coated floor comes into view in time", async 
   await wall.evaluate((element) => scrollTo({ top: element.getBoundingClientRect().top + scrollY - innerHeight * 0.6, behavior: "instant" }));
   await expect(wall).toHaveCSS("opacity", "1");
 });
+
+for (const refuses of [false, true]) {
+  test(`a project closes by button, Escape and way back${refuses ? ", even if the browser does not go back" : ""}`, async ({ page }) => {
+    // Some frames and apps that show a page do not let it go back in its history.
+    if (refuses) await page.addInitScript(() => (history.back = () => {}));
+    await page.goto(routes.references.en);
+    const sheet = page.locator("dialog.side-sheet");
+    const open = async (at: number) => {
+      await page.locator("main ol a[href*=\"project=\"]").nth(at).click();
+      await expect(sheet).toBeVisible();
+      await expect(page).toHaveURL(/project=\d+/);
+    };
+    const closed = async () => {
+      await expect(sheet).toBeHidden();
+      await expect(page).not.toHaveURL(/project=/);
+    };
+    await open(0);
+    await sheet.getByRole("button").first().click();
+    await closed();
+    await open(1);
+    await page.keyboard.press("Escape");
+    await closed();
+    await open(2);
+    // Leafing through the others is no step of its own.
+    await sheet.locator("nav button").last().click();
+    if (refuses) await sheet.getByRole("button").first().click();
+    else await page.goBack();
+    await closed();
+  });
+}
